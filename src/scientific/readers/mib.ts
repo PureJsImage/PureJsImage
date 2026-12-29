@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { headerText, throwMissing } from '../../host-globals.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
@@ -80,12 +81,7 @@ const resolveLimits = (input: MibReaderLimits = {}): Readonly<ResolvedLimits> =>
   })
 
 const parseHeader = (bytes: Uint8Array): MibHeader => {
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replaceAll('\0', '')
-  } catch {
-    throw invalidInput('MIB frame header is not valid UTF-8')
-  }
+  const text = headerText(bytes, 'MIB frame header is not valid UTF-8').replaceAll('\0', '')
   const fields = Object.freeze(text.split(',').map((field) => field.trim()))
   if (fields.length < 10) throw invalidInput('MIB frame header is truncated')
   const headerBytes = Number(fields[2])
@@ -168,12 +164,7 @@ const optionalHdr = async (
     resource.source.size,
     context.signal === undefined ? {} : { signal: context.signal },
   )
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('MIB HDR sidecar is not valid UTF-8')
-  }
+  const text = headerText(bytes, 'MIB HDR sidecar is not valid UTF-8')
   const fields: Record<string, string> = {}
   for (const line of text.split(/\r?\n|\r/u)) {
     if (line.startsWith('HDR') || line.startsWith('End\t') || line.trim().length === 0) continue
@@ -379,6 +370,7 @@ export const createMibReader = (options: Readonly<MibReaderOptions> = {}): Scien
           reason: `MIB ${header.dataCode} frame structure matches`,
         })
       } catch (error) {
+        throwMissing(error)
         if (error instanceof Error && error.message.includes('R64')) {
           const hinted = resourceHasHint(
             context.primary,

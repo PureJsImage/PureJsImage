@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
 import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import {
@@ -188,11 +189,7 @@ const decodeString = (
     }
     return value
   }
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput(`${label} is not valid UTF-8`)
-  }
+  return headerText(bytes, `${label} is not valid UTF-8`)
 }
 
 const accountMetadata = (state: ParseState, bytes: number): void => {

@@ -689,6 +689,33 @@ describe('streaming resize', () => {
     }
   })
 
+  it('rounds complete and split 2x2 RGBA boxes alike on unaligned padded rows', async () => {
+    const stride = 17
+    const data = new Uint8Array(1 + stride + 16).fill(255).subarray(1)
+    data.set([1, 255, 1, 49, 201, 99, 17, 0, 21, 0, 0, 0, 0, 22, 0, 0])
+    data.set([99, 22, 11, 0, 2, 0, 0, 49, 0, 0, 23, 0, 24, 0, 0, 0], stride)
+    for (const height of [1, 2]) {
+      async function* input(): AsyncGenerator<PixelBlock> {
+        for (let y = 0; y < 2; y += height) {
+          yield {
+            x: 0,
+            y,
+            width: 4,
+            height,
+            stride,
+            format: 'rgba8',
+            data: data.subarray(y * stride, (y + height) * stride),
+          }
+        }
+      }
+      const resize = createResizeTransform(4, 2, 'rgba8', { width: 2 })
+      const pixels: number[] = []
+      for await (const block of resize.apply(input())) pixels.push(...block.data)
+      // Multiplying by 1/98 puts red just below 1.5 and blue just below 0.5.
+      expect(pixels).toEqual([1, 127, 0, 25, 0, 0, 0, 0])
+    }
+  })
+
   it('averages unaligned RGBA boxes across padded rows without including padding', async () => {
     const width = 16
     const height = 8

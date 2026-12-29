@@ -1,3 +1,4 @@
+import { isUrl } from '../host-globals.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput, splitPicture } from '../picture.ts'
 import type { ImageInput } from '../source.ts'
 import { discover } from './discover.ts'
@@ -7,7 +8,7 @@ import { checkOptions } from './options.ts'
 import type { PreviewOptions } from './preview.ts'
 import type { SelectionOptions } from './selection.ts'
 import type { InspectionSession } from './session.ts'
-import { inspectionInput, openUrlSession } from './source.ts'
+import { httpInput, inspectionInput } from './source.ts'
 import type { InspectionOptions } from './types.ts'
 
 export { InspectionError } from './inspect.ts'
@@ -96,7 +97,10 @@ export async function openInspection(
   options: InspectionOptions = {},
 ): Promise<InspectionSession> {
   checkOptions('openInspection', options)
-  if (input instanceof URL) return openUrlSession(input, options, openInspection)
+  if (isUrl(input)) {
+    const remote = await httpInput(input, options)
+    return (await import('./session.ts')).openUrlSession(remote, openInspection)
+  }
   const { interactive } = await import('./session.ts')
   return interactive(
     await acquire(input, options, discover),

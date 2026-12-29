@@ -12,6 +12,7 @@ export class InspectionError extends ImageError {
           ? 'UNSUPPORTED_FORMAT'
           : 'INVALID_INPUT',
       inspection.message ?? 'Cannot open the selected input',
+      inspection,
     )
     this.name = 'InspectionError'
     this.inspection = inspection

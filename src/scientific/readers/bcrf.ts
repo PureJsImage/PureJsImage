@@ -1,13 +1,14 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument } from './instrument-array.ts'
 import { heightField } from './surface-array.ts'
 export const bcrfReaderDescriptor = instrument('bcrf', 'BCR float heights', ['bcrf'])
 export const bcrfReader = arrayReader(
   bcrfReaderDescriptor,
-  (b) => new TextDecoder('utf-16le').decode(b).startsWith('fileformat = bcrf_unicode'),
+  (b) => decoderFor('utf-16le').decode(b).startsWith('fileformat = bcrf_unicode'),
   (bytes) => {
     const fields = new Map<string, string>()
-    const header = new TextDecoder('utf-16le').decode(bytes.subarray(0, 4096))
+    const header = decoderFor('utf-16le').decode(bytes.subarray(0, 4096))
     for (const line of header.split('\n')) {
       const [k, v] = line.split('=')
       if (k && v) fields.set(k.trim(), v.trim())

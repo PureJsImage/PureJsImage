@@ -1,5 +1,6 @@
 import { throwIfAborted, waitForPromise } from './abort.ts'
-import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from './errors.ts'
+import { ImageError, invalidInput, limitExceeded } from './errors.ts'
+import { portable } from './host-globals.ts'
 import { cancelReader } from './stream-cancel.ts'
 
 /** Pass every chunk to `write`, like `pipeTo()`, but stop safely after an error or an abort. */
@@ -33,30 +34,44 @@ export const inflateBytes = async (
   signal?: AbortSignal,
   expected = 0,
 ): Promise<Uint8Array<ArrayBuffer>> => {
-  if (typeof DecompressionStream !== 'function')
-    throw unsupportedOperation(`Provide DecompressionStream to read ${label}.`)
-  if (typeof Blob !== 'function') throw unsupportedOperation(`Provide Blob to read ${label}.`)
+  throwIfAborted(signal)
+  const check = (n: number) => {
+    if (n > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
+  }
+  check(expected)
   const known = new Uint8Array(expected)
   const extra: Uint8Array[] = []
   let filled = 0
   let length = 0
-  try {
-    await drainStream(
-      new Blob([Uint8Array.from(encoded)]).stream().pipeThrough(new DecompressionStream(format)),
-      (chunk) => {
-        length += chunk.length
-        if (length > maximum) throw limitExceeded(`${label} output exceeds ${maximum} bytes`)
-        if (length > expected) extra.push(chunk)
-        else {
-          known.set(chunk, filled)
-          filled = length
-        }
-      },
-      signal,
-    )
-  } catch (error) {
-    throwIfAborted(signal)
-    throw error instanceof ImageError ? error : invalidInput(`${label} stream is invalid`)
+  const write = (chunk: Uint8Array) => {
+    length += chunk.length
+    check(length)
+    if (length > expected) extra.push(chunk)
+    else {
+      known.set(chunk, filled)
+      filled = length
+    }
+  }
+  const missing =
+    typeof DecompressionStream !== 'function'
+      ? 'DecompressionStream'
+      : typeof Blob !== 'function'
+        ? 'Blob'
+        : undefined
+  if (missing) {
+    await portable.inflate(missing, encoded, format, maximum, label, write, signal)
+  } else {
+    try {
+      await drainStream(
+        new Blob([Uint8Array.from(encoded)]).stream().pipeThrough(new DecompressionStream(format)),
+        write,
+        signal,
+      )
+    } catch (error) {
+      throwIfAborted(signal)
+      if (error instanceof RangeError) throw error
+      throw error instanceof ImageError ? error : invalidInput(`${label} stream is invalid`)
+    }
   }
   if (length === expected) return known
   const output = new Uint8Array(length)

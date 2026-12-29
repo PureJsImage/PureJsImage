@@ -400,6 +400,7 @@ export const createImageWorker = (
 }
 
 const serving = Symbol.for('purejsimage.worker')
+const isListener = (value: unknown): value is EventListener => typeof value === 'function'
 
 /** Install in a dedicated worker with the application's explicit codec registration. */
 export const serveImageWorker = (
@@ -427,14 +428,10 @@ export const serveImageWorker = (
   const { maxCacheBytes } = options
   if (maxCacheBytes !== undefined) nonnegative(maxCacheBytes, 'maxCacheBytes')
   let busy = false
-  // Safari runs the main file of a module worker again when another file of its bundle imports from
-  // it. The last copy answers, because codecs that load later belong to it.
-  const token = {}
-  Reflect.set(globalThis, serving, token)
-  globalThis.addEventListener('message', async ({ data, origin }: MessageEvent<unknown>) => {
+  const receive = async ({ data, origin }: MessageEvent<unknown>) => {
     // Messages of the page that made this worker have no origin.
     if (origin && origin !== globalThis.origin) return
-    if (Reflect.get(globalThis, serving) !== token) return
+    if (Reflect.get(globalThis, serving) !== receive) return
     if (!record(data) || typeof data.id !== 'number') return
     const { id, input } = data
     if (busy) {
@@ -507,5 +504,11 @@ export const serveImageWorker = (
     } finally {
       busy = false
     }
-  })
+  }
+  // Safari can run the main module again when a codec imports it. Release the previous
+  // listener and its library. The last copy has the codecs that load later.
+  const previous: unknown = Reflect.get(globalThis, serving)
+  if (isListener(previous)) globalThis.removeEventListener('message', previous)
+  Reflect.set(globalThis, serving, receive)
+  globalThis.addEventListener('message', receive)
 }

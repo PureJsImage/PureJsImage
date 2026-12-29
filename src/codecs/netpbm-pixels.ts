@@ -1,18 +1,19 @@
 import type { DecodeRequest, EncodeRequest, ImageDecoder, ImageEncoder } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
+import { savedEncoder } from '../host-globals.ts'
 import type { ImageLimits } from '../limits.ts'
 import { hasCompleteRows, type PixelBlock, type PixelFormat } from '../pixel.ts'
 import type { ImageSink } from '../sink.ts'
 import { type ImageSource, readExactly } from '../source.ts'
 import {
-  type NetpbmKind,
-  type NetpbmDescription,
-  NetpbmTokenReader,
-  describeNetpbm,
   bytesPerSample,
+  describeNetpbm,
+  type NetpbmDescription,
+  type NetpbmKind,
+  NetpbmTokenReader,
 } from './netpbm.ts'
 
-const textEncoder = new TextEncoder()
+const textEncoder = savedEncoder()
 
 interface Region {
   readonly x: number

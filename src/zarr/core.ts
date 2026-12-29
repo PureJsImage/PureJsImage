@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import type { DecodeCounter, RasterSampleType } from '../raster.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import {
@@ -2167,8 +2168,9 @@ export const discoverZarrRoot = async (
 }
 
 const decodeZarrJsonText = (bytes: Uint8Array): string | undefined => {
+  const decoder = decoderFor('utf-8', { fatal: true })
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    const text = decoder.decode(bytes)
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
   } catch {
     return undefined

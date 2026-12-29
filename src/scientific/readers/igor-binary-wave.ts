@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock, RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
@@ -71,7 +72,7 @@ const fixedString = (bytes: Uint8Array): string => {
   const content = bytes.subarray(0, nul < 0 ? bytes.byteLength : nul)
   if (content.some((byte) => byte < 0x20 || byte > 0x7e))
     throw invalidInput('IBW fixed string contains non-ASCII data')
-  return new TextDecoder('ascii').decode(content)
+  return decoderFor('ascii').decode(content)
 }
 
 const unit = (inline: Uint8Array, extended: Uint8Array): string | undefined => {
@@ -223,11 +224,12 @@ const parseIbw = async (
     labelSizes.reduce((sum, value) => sum + value, 0),
     readOptions,
   )
+  const decoder = decoderFor('utf-8', { fatal: true })
   let note: string
   try {
-    note = new TextDecoder('utf-8', { fatal: true }).decode(noteBytes).replaceAll('\r', '\n')
+    note = decoder.decode(noteBytes).replaceAll('\r', '\n')
   } catch {
-    note = new TextDecoder('windows-1252').decode(noteBytes).replaceAll('\r', '\n')
+    note = decoderFor('windows-1252').decode(noteBytes).replaceAll('\r', '\n')
   }
   const dataUnit = unit(headers.subarray(waveOffset + 148, waveOffset + 152), dataExtendedUnit)
   const dimensionUnits = dimensions.map((_, index) =>

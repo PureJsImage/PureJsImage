@@ -3,6 +3,7 @@ import { sourceFacts } from '../codec.ts'
 import { nextTurn } from '../engine/turn.ts'
 import { ImageError, invalidInput } from '../errors.ts'
 import { fingerprint } from '../fingerprint.ts'
+import { checkHost } from '../host-globals.ts'
 import { displayPicture } from '../inspect/display-picture.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { photoGeometry } from '../inspect/geometry.ts'
@@ -129,7 +130,7 @@ async function photograph(
   const digest = platform.sha256?.() ?? new IncrementalSha256()
   let type = ''
   let gray: (Gray & { detail?: Uint8Array }) | undefined
-  await image[readPixels](options, async (blocks, width, height, format) => {
+  await image[readPixels](options, true, async (blocks, width, height, format) => {
     const boxes = grayBoxes(width, height, edge)
     const { line } = boxes
     const detail = !reduced && width >= 192 && height >= 192 ? new Uint8Array(64 * 576) : undefined
@@ -322,7 +323,8 @@ async function plane(
       width: edge,
       height: edge,
     })
-    const raw = await image.toRaw({ format: 'rgba8', ...options })
+    const { result: raw } = await image[readPixels]({ format: 'rgba8', ...options }, true)
+    if (!raw) throw invalidInput('Expected pixels to compare')
     const values = new Float32Array(raw.width * raw.height)
     const d = raw.data
     for (let i = 0, p = 0; i < values.length; i++, p += 4) {
@@ -343,6 +345,7 @@ async function plane(
         : '',
     }
   } catch (error) {
+    checkHost(error)
     if (!pixels || !(error instanceof ImageError) || options.signal?.aborted) throw error
     return {
       width,
@@ -508,6 +511,7 @@ export async function describe(
           picked = { facts, gray, pixels, hash: hash(gray) }
         } catch (error) {
           throwIfAborted(options.signal)
+          checkHost(error)
           if (only || file === name) throw error
           if (error instanceof ImageError && error.code === 'LIMIT_EXCEEDED') meter.beginExecution()
           skipped.push({

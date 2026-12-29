@@ -28,6 +28,7 @@ async function drawing(
   page: number,
   result: TextOfPage,
   words: readonly Word[],
+  strokes: Set<Word>,
   signal?: AbortSignal,
   look?: Look,
 ) {
@@ -40,26 +41,44 @@ async function drawing(
   let needed = false
   const marks = paintOrder.get(drawn.dataset) ?? []
   for (const mark of marks) {
-    if (needed) break
+    if (left < 0) break
     if (mark.letter !== undefined) {
-      needed = mark.opacity < 1 || (mark.color & 0xf0f0f0) === 0xf0f0f0 || !!mark.soft
+      needed ||= mark.opacity < 1 || (mark.color & 0xf0f0f0) === 0xf0f0f0 || !!mark.soft
       continue
     }
     const box = mark.shape
-    for (const row of lines) {
-      for (const [, x, y, w, h] of row) {
-        if (
-          --left < 0 ||
-          (box.right >= x &&
-            box.left <= x + w &&
-            box.bottom >= y + 0.15 * h &&
-            box.top <= y + 0.85 * h)
-        ) {
-          needed = true
-          break
-        }
+    for (const word of words) {
+      if (--left < 0) {
+        needed = true
+        break
       }
-      if (needed) break
+      const { x, y, width: w, height: h } = word
+      if (
+        box.right >= x &&
+        box.left <= x + w &&
+        box.bottom >= y + 0.15 * h &&
+        box.top <= y + 0.85 * h
+      )
+        needed = true
+      // A drawn minus can stop outside the word. Check those pixels too.
+      const pad = 2 * Math.max(w, h)
+      const wide = box.right - box.left
+      const high = box.bottom - box.top
+      const isNear =
+        box.right >= x - pad &&
+        box.left <= x + w + pad &&
+        box.bottom >= y - pad &&
+        box.top <= y + h + pad &&
+        Math.max(wide, high) <= Math.max(w, h)
+      // In a wide cell the minus can stand far away on the same line.
+      const isFar =
+        (wide > high ? box.bottom >= y && box.top <= y + h : box.right >= x && box.left <= x + w) &&
+        Math.min(wide, high) <= 0.3 * Math.min(w, h) &&
+        Math.max(wide, high) <= 1.3 * Math.min(w, h)
+      if ((isNear || isFar) && /^[$€£¥]?[.,]?\d/u.test(word.text)) {
+        strokes.add(word)
+        needed = true
+      }
     }
   }
   if (!needed) return
@@ -106,6 +125,7 @@ export async function doubtsOf(
 ) {
   const { lines, notes, confidence } = result
   const doubts: Doubt[] = []
+  const strokes = new Set<Word>()
   let colors: Colors | undefined
   const words = lines.flatMap((row, line) =>
     row.map(([text, x, y, width, height]): Word => ({ text, x, y, width, height, line })),
@@ -117,7 +137,7 @@ export async function doubtsOf(
     lines.some((row) => row.some((w) => !invisibleWords.has(w)))
   ) {
     try {
-      colors = await drawing(pages, page, result, words, signal, look)
+      colors = await drawing(pages, page, result, words, strokes, signal, look)
     } catch {
       throwIfAborted(signal)
       notes.push('Could not check for covered or crossed words. Check the page picture.')
@@ -128,10 +148,18 @@ export async function doubtsOf(
   }
   const { crossing, drawnThrough } = colors ? await import('../cite/crossed.ts') : {}
   const visibility = colors && (await import('../cite/visibility.ts'))
+  const separate =
+    words.length <= 3000 && words.some((word) => /^[-\u00ad\u2010−–—+<>≤≥~≈±∓()]$/u.test(word.text))
+  const upright =
+    separate || strokes.size ? (await import('../cite/direction.ts')).placed(words, result) : []
+  const { numberMark, possibleMinus, possiblePlus, separateSign } = upright.length
+    ? await import('../cite/number-marks.ts')
+    : {}
   let unchecked = false
   let at = 0
   for (const [line, row] of lines.entries())
     for (const [word, entry] of row.entries()) {
+      const count = doubts.length
       const one = words[at++]
       const score = confidence?.[line]?.[word]
       if (invisibleWords.has(entry)) {
@@ -167,6 +195,17 @@ export async function doubtsOf(
           })
         else if (issue && issue.kind !== 'page')
           doubts.push({ line, word, kind: issue.kind, reason: issue.reason })
+      }
+      const own = upright[at - 1]
+      if (own && one && doubts.length === count) {
+        const mark = numberMark?.(upright, at - 1, own.turn, strokes.has(one) ? colors : undefined)
+        if (mark && (mark === possibleMinus || mark === possiblePlus || mark === separateSign))
+          doubts.push({
+            line,
+            word,
+            kind: 'unsure',
+            reason: 'Check the sign beside this number in the picture.',
+          })
       }
       if (typeof score === 'number' && score < sure) {
         const last = doubts.at(-1)

@@ -1048,6 +1048,10 @@ npm run bench:jimp -- --profile full
 
 ### Real AWS Lambda
 
+To compare two packed versions of PureJsImage on Lambda, use the
+[packed runner](aws-lambda/README.md#run-it-on-aws-lambda). It covers a JPEG thumbnail, a PNG
+resize and a PDF page. The commands below measure older jobs from source.
+
 The Lambda deployment creates temporary Node.js 22 functions in `us-east-1`:
 x86_64 at 256, 512, and 1024 MiB, plus ARM64 at 512 MiB. The original runner
 measures the x86_64 memory-tier profile. The ARM/WASM runner compares x86_64 and

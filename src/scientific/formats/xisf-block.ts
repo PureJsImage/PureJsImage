@@ -1,7 +1,13 @@
 import { throwIfAborted } from '../../abort.ts'
 import { decodeLz4Block } from '../../compression/lz4/block.ts'
 import { decodeZstd } from '../../compression/zstd/index.ts'
-import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import {
+  ImageError,
+  invalidInput,
+  limitExceeded,
+  truncatedInput,
+  unsupportedOperation,
+} from '../../errors.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { type XmlElement, xmlChildren } from '../../xml.ts'
 import { inflateBlock } from './deflate-block.ts'
@@ -239,7 +245,11 @@ export const loadXisfBlock = async (
   let encoded = block.inline
   if (checksum) {
     if (!globalThis.crypto?.subtle)
-      throw unsupportedOperation('XISF checksum verification requires Web Crypto')
+      throw new ImageError(
+        'UNSUPPORTED_OPERATION',
+        'XISF checksum verification requires Web Crypto',
+        { details: { missing: 'crypto' } },
+      )
     encoded ??= Uint8Array.from(await readExactly(source, block.offset, block.encoded, options))
     throwIfAborted(signal)
     const digest = new Uint8Array(

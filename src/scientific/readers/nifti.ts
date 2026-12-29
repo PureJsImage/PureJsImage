@@ -1,11 +1,12 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
-import { cancelReader } from '../../stream-cancel.ts'
 import type { ScientificAxisDescriptor, ScientificMetadataObject } from '../dataset.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
+import { gzipPrefix } from '../formats/gzip-prefix.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
@@ -94,7 +95,9 @@ const int64 = (view: DataView, offset: number, littleEndian: boolean, label: str
 
 const zeroTerminated = (bytes: Uint8Array): string => {
   const end = bytes.indexOf(0)
-  return new TextDecoder('latin1').decode(end < 0 ? bytes : bytes.subarray(0, end)).trim()
+  return decoderFor('latin1')
+    .decode(end < 0 ? bytes : bytes.subarray(0, end))
+    .trim()
 }
 
 const requireFiniteArray = (values: readonly number[], label: string): readonly number[] => {
@@ -454,40 +457,6 @@ const axesFor = (parsed: ParsedNifti, resourceId: string): NiftiAxes => {
   })
 }
 
-const partialGunzipHeader = async (
-  input: Uint8Array,
-  signal?: AbortSignal,
-): Promise<Uint8Array | undefined> => {
-  try {
-    const reader = new Blob([Uint8Array.from(input)])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip'))
-      .getReader()
-    const chunks: Uint8Array[] = []
-    let length = 0
-    while (length < 540) {
-      throwIfAborted(signal)
-      const next = await reader.read()
-      if (next.done) break
-      chunks.push(next.value)
-      length += next.value.byteLength
-    }
-    await cancelReader(reader)
-    if (length < 4) return undefined
-    const output = new Uint8Array(Math.min(length, 540))
-    let offset = 0
-    for (const chunk of chunks) {
-      const amount = Math.min(chunk.byteLength, output.byteLength - offset)
-      output.set(chunk.subarray(0, amount), offset)
-      offset += amount
-      if (offset === output.byteLength) break
-    }
-    return output
-  } catch {
-    return undefined
-  }
-}
-
 export const niftiReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/nifti',
   version: '1.0.0',
@@ -518,9 +487,7 @@ export const createNiftiReader = (options: Readonly<NiftiReaderOptions> = {}): S
             context.signal === undefined ? {} : { signal: context.signal },
           )
         : bytes
-      const header = compressed
-        ? await partialGunzipHeader(headerBytes, context.signal)
-        : headerBytes
+      const header = compressed ? await gzipPrefix(headerBytes, 540, context.signal) : headerBytes
       const detected = header === undefined ? undefined : detectHeader(header)
       if (detected === undefined)
         return Object.freeze({ confidence: 0, reason: 'NIfTI header is absent' })

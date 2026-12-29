@@ -1,13 +1,28 @@
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
+import { thumbnail, recipe as uploadRecipe } from '../examples/image-memory/thumbnail.ts'
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
+import * as portable from '../src/convert/index.ts'
+import { convert, explainConvert } from '../src/convert/node.ts'
+import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
+import { sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { encodeWithBudget, explainVariants, variants } from '../src/variants.ts'
 
+import { encoderStorage } from '../src/working-memory.ts'
 import { jpegWithExifOrientation } from './helpers/jpegxl-untagged-input.ts'
+
+import {
+  adobeRgbProfile,
+  displayP3RgbProfile,
+  grayGammaProfile,
+  rgbLegacyLutProfile,
+  rgbLutOnlyProfile,
+  sampledSrgbProfile,
+} from './icc-fixtures.ts'
 
 const images = createImageLibrary([jpegCodec, pngCodec])
 const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
@@ -20,6 +35,62 @@ const fixture = (progressive = false) =>
     .toBuffer()
 
 describe('JPEG working memory', () => {
+  it('counts the ICC profile under decoder for both images and variants', async () => {
+    const input = await sharp(await fixture())
+      .withIccProfile('srgb')
+      .jpeg()
+      .toBuffer()
+    const image = await images.open(input)
+    const output = { width: 80, format: 'jpeg' } as const
+    const [pass] = await explainVariants(image, { photo: output }, budget)
+    const { managedMemory } = await explainConvert(input, output, { maxManagedBytes: 1 })
+    const decoder = managedMemory?.buffers.find((b) => b.kind === 'decoder')
+    const icc = managedMemory?.buffers.find((b) => b.kind === 'icc')
+    if (!decoder || !icc || !pass?.workingMemory) throw Error('Missing JPEG memory plan')
+    const { workingMemory } = await explainImage(
+      image.resize({ width: output.width }).jpeg(),
+      budget,
+    )
+    if (!workingMemory) throw Error('Missing image memory plan')
+    for (const { buffers, requiredBytes } of [workingMemory, pass.workingMemory]) {
+      expect(buffers.map((b) => b.kind)).not.toContain('icc')
+      expect(buffers.find((b) => b.kind === 'decoder')?.bytes).toBe(decoder.bytes + icc.bytes)
+      expect(buffers.reduce((sum, b) => sum + b.bytes, 0)).toBe(requiredBytes)
+    }
+  })
+
+  it.each([1, 50, 80, 95, 100])('bounds stuffed JPEG scans at quality %i', async (quality) => {
+    const width = 97
+    const height = 49
+    // Full DC swings, alternating signs at the highest frequency, and
+    // saturated colors. The last strip and the right edge need padding.
+    const pixels = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const pixel = Math.floor(i / 3)
+      const x = pixel % width
+      const y = Math.floor(pixel / width)
+      if (y < 16) return x & 8 ? 0 : 255
+      if (y < 32) return (x + y) & 1 ? 255 : 0
+      return ((i * 977) ^ (i >> 2)) & 128 ? 255 : 0
+    })
+    const image = images.fromRaw(pixels, { width, height, format: 'rgb8' })
+    for (const chromaSubsampling of ['420', '422', '444'] as const) {
+      for (const optimize of [false, true]) {
+        for (const progressive of [false, true]) {
+          const options = { quality, chromaSubsampling, optimize, progressive, restartInterval: 1 }
+          const bytes = await image.jpeg(options).toBuffer()
+          const { file } = encoderStorage({ width, height, options })
+          expect(bytes.length).toBeLessThanOrEqual(file)
+          expect(Buffer.from(bytes).indexOf(Buffer.from([255, 208]))).toBeGreaterThan(0)
+          const blocks =
+            Math.ceil(width / (chromaSubsampling === '444' ? 8 : 16)) *
+            Math.ceil(height / (chromaSubsampling === '420' ? 16 : 8)) *
+            (chromaSubsampling === '444' ? 3 : chromaSubsampling === '422' ? 4 : 6)
+          expect(file).toBeLessThan(4096 + blocks * (progressive ? 1024 : 512))
+        }
+      }
+    }
+  })
+
   it.each([false, true])(
     'plans and enforces the exact pass boundary, progressive=%s',
     async (progressive) => {
@@ -48,6 +119,21 @@ describe('JPEG working memory', () => {
     },
   )
 
+  it.each([false, true])('counts both chroma grids at 1/8, progressive=%s', async (progressive) => {
+    const image = await images.open(await fixture(progressive))
+    const requests = {
+      tiny: { format: 'jpeg', width: 16 },
+      larger: { format: 'jpeg', width: 32 },
+    } as const
+    const [pass] = await explainVariants(image, requests, budget)
+    const memory = pass?.workingMemory
+    if (!memory) throw Error('Missing memory plan')
+    expect(memory.buffers.filter((b) => b.kind === 'decode-bands')).toHaveLength(2)
+    const outputs = await variants(image, requests, { maxWorkingBytes: memory.requiredBytes })
+    expect(outputs.tiny).toEqual(await image.resize({ width: 16 }).jpeg().toBuffer())
+    expect(outputs.larger).toEqual(await image.resize({ width: 32 }).jpeg().toBuffer())
+  })
+
   it('counts a shared resize and decoder once, then splits and retains earlier results', async () => {
     const image = await images.open(await fixture(true))
     const requests = {
@@ -72,6 +158,24 @@ describe('JPEG working memory', () => {
     expect(await variants(image, requests, tight)).toEqual(await variants(image, requests))
   })
 
+  it('names the limit when the budget is too small for the header', async () => {
+    const image = await images.open(await fixture())
+    const maxWorkingBytes = 1024 * 1024
+    const request = image.resize({ width: 80 }).jpeg()
+    const error: unknown = await encodeWithBudget(request, { maxWorkingBytes }).catch(
+      (reason: unknown) => reason,
+    )
+    if (!(error instanceof ImageError)) throw error
+    expect(error.code).toBe('LIMIT_EXCEEDED')
+    expect(error.details).toEqual({
+      stage: 'plan',
+      limit: 'maxWorkingBytes',
+      unit: 'bytes',
+      allowed: maxWorkingBytes,
+      bytesWritten: 0,
+    })
+  })
+
   it('rejects an impossible later pass before opening an earlier sink', async () => {
     const image = await images.open(await fixture())
     const sink = new Uint8ArraySink()
@@ -82,10 +186,19 @@ describe('JPEG working memory', () => {
       small: { width: 80, format: 'jpeg', sink },
       large: { width: 3000, format: 'jpeg' },
     } as const
-    const plan = await explainVariants(image, requests, budget)
+    const tight = { maxWorkingBytes: 32 * 1024 * 1024 }
+    const plan = await explainVariants(image, requests, tight)
     expect(plan.map((pass) => pass.workingMemory?.fits)).toEqual([true, false])
-    await expect(variants(image, requests, budget)).rejects.toMatchObject({
+    await expect(variants(image, requests, tight)).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'plan',
+        limit: 'maxWorkingBytes',
+        unit: 'bytes',
+        allowed: tight.maxWorkingBytes,
+        required: plan[1]?.workingMemory?.requiredBytes,
+        bytesWritten: 0,
+      },
     })
     expect(write).not.toHaveBeenCalled()
     expect(close).not.toHaveBeenCalled()
@@ -195,9 +308,8 @@ describe('JPEG working memory', () => {
     const bytes = await fixture()
     const image = await images.open(bytes)
     const custom = await createImageLibrary([{ ...jpegCodec }]).open(bytes)
-    const tagged = await images.open(await sharp(bytes).withIccProfile('srgb').jpeg().toBuffer())
     const png = await images.open(await sharp(bytes).png().toBuffer())
-    for (const source of [image.keepExif(), image.grayscale(), custom, tagged, png]) {
+    for (const source of [image.keepExif(), image.grayscale(), custom, png]) {
       const request = source.resize({ width: 40 }).jpeg()
       await expect(explainImage(request, budget)).rejects.toMatchObject({
         code: 'UNSUPPORTED_OPERATION',
@@ -215,4 +327,439 @@ describe('JPEG working memory', () => {
       ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     }
   })
+})
+
+const upload = (format: 'jpeg' | 'png' = 'jpeg') =>
+  sharp({
+    create: { width: 960, height: 48, channels: 3, background: 'orange' },
+  })
+    .toFormat(format)
+    .toBuffer()
+
+it.each([uploadRecipe, { format: 'png', width: 480 } as const])(
+  'saves the same $format upload once and stops when even a sink is over budget',
+  async (recipe) => {
+    const input = await upload(recipe.format)
+    const ordinary = await convert(input, recipe)
+    const { managedMemory } = await explainConvert(input, recipe, {
+      maxManagedBytes: 1,
+      destination: 'sink',
+    })
+    const required = managedMemory?.requiredBytes
+    if (!required) throw new Error('Missing sink bound')
+    for (const limit of [undefined, required]) {
+      const output = new Uint8ArraySink()
+      const close = vi.spyOn(output, 'close')
+      const result = await thumbnail(input, output, limit, recipe)
+      expect(close).toHaveBeenCalledOnce()
+      expect({ ...result, bytes: output.toUint8Array() }).toEqual(ordinary)
+    }
+    const output = new Uint8ArraySink()
+    const write = vi.spyOn(output, 'write')
+    const abort = vi.spyOn(output, 'abort')
+    await expect(thumbnail(input, output, required - 1, recipe)).rejects.toMatchObject({
+      details: { required, bytesWritten: 0 },
+    })
+    expect(write).not.toHaveBeenCalled()
+    expect(abort).toHaveBeenCalledOnce()
+  },
+)
+
+it('aborts a failed upload write without retrying', async () => {
+  const output = new Uint8ArraySink()
+  const failure = new Error('Storage is full')
+  const write = vi.spyOn(output, 'write').mockRejectedValue(failure)
+  const abort = vi.spyOn(output, 'abort')
+  await expect(thumbnail(await upload(), output)).rejects.toBe(failure)
+  expect(write).toHaveBeenCalledOnce()
+  expect(abort).toHaveBeenCalledWith(failure)
+})
+
+it('plans the same JPEG resize for a sink and for collection', async () => {
+  const input = await fixture()
+  const recipe = { format: 'jpeg', width: 80, quality: 80 } as const
+  const maxManagedBytes = 8 * 1024 * 1024
+  const plan = await explainConvert(input, recipe, { maxManagedBytes, destination: 'sink' })
+  expect(plan.managedMemory).toMatchObject({
+    status: 'fits',
+    destination: 'sink',
+    maxBytes: maxManagedBytes,
+  })
+  const sink = new Uint8ArraySink()
+  await convert(input, recipe, { maxManagedBytes, sink })
+  const result = await convert(input, recipe, { maxManagedBytes })
+  expect(sink.toUint8Array()).toEqual(result.bytes)
+})
+
+describe('managed conversion', () => {
+  const recipe = { format: 'jpeg', width: 128, quality: 87 } as const
+  const maxManagedBytes = 16 * 1024 * 1024
+  const destinationSink = () => ({
+    write: vi.fn(async (_chunk: Uint8Array) => {}),
+    abort: vi.fn(async (_error: unknown) => {}),
+    close: vi.fn(async () => {}),
+  })
+
+  it.each([false, true])('enforces both exact boundaries, progressive=%s', async (progressive) => {
+    const input = jpegWithExifOrientation(await fixture(progressive), 6)
+    const ordinary = await convert(input, recipe, { limits: { maxWorkingBytes: 1 } })
+    expect((await explainConvert(input, recipe)).managedMemory).toBeUndefined()
+    const required = async (destination: 'collect' | 'sink') => {
+      const { managedMemory: plan } = await explainConvert(input, recipe, {
+        maxManagedBytes: 1,
+        destination,
+      })
+      if (!plan?.requiredBytes) throw new Error(plan?.reason)
+      expect(plan.status).toBe('over')
+      expect(plan.buffers.reduce((total, buffer) => total + buffer.bytes, 0)).toBe(
+        plan.requiredBytes,
+      )
+      const kinds = plan.buffers.map((b) => b.kind)
+      expect(kinds).toEqual(
+        expect.arrayContaining(['headers', 'orientation', 'decoder', 'encoder']),
+      )
+      expect(kinds.includes('coefficients')).toBe(progressive)
+      expect(kinds.includes('collection')).toBe(destination === 'collect')
+      return plan.requiredBytes
+    }
+    const collect = await required('collect')
+    const stream = await required('sink')
+    expect(stream).toBeLessThan(collect)
+    expect(await convert(input, recipe, { maxManagedBytes: collect })).toEqual(ordinary)
+    await expect(convert(input, recipe, { maxManagedBytes: collect - 1 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'plan',
+        limit: 'maxManagedBytes',
+        unit: 'bytes',
+        required: collect,
+        allowed: collect - 1,
+        bytesWritten: 0,
+        alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: stream }],
+      },
+    })
+    const sink = destinationSink()
+    await expect(
+      convert(input, recipe, { sink, maxManagedBytes: stream - 1 }),
+    ).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { required: stream, bytesWritten: 0 },
+    })
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.close).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledTimes(1)
+    const exact = new Uint8ArraySink()
+    await convert(input, recipe, { sink: exact, maxManagedBytes: stream })
+    expect(exact.toUint8Array()).toEqual(ordinary.bytes)
+  })
+
+  it('offers a sink only when its whole pass fits', async () => {
+    const input = await fixture()
+    const { managedMemory } = await explainConvert(input, recipe, {
+      maxManagedBytes,
+      destination: 'sink',
+    })
+    const sink = managedMemory?.requiredBytes
+    if (!sink) throw new Error('Missing sink bound')
+    const collect = await explainConvert(input, recipe, { maxManagedBytes: sink - 1 })
+    expect(collect.managedMemory?.requiredBytes).toBeGreaterThan(sink)
+    const refused = convert(input, recipe, { maxManagedBytes: sink - 1 })
+    await expect(refused).rejects.toMatchObject({
+      message: expect.stringContaining(`A sink needs ${sink} bytes`),
+      details: { required: sink, allowed: sink - 1 },
+    })
+    await expect(refused).rejects.not.toHaveProperty('details.alternatives')
+    await expect(convert(input, recipe, { maxManagedBytes: sink })).rejects.toMatchObject({
+      details: { alternatives: [{ change: 'sink', sameOutput: true, requiredBytes: sink }] },
+    })
+  })
+
+  it('counts the coefficient planes and both copies of the collected output', async () => {
+    const input = await fixture(true)
+    const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes })
+    if (!managedMemory?.requiredBytes) throw new Error('Missing progressive bound')
+    // Keep every new backing store for this small fixture. This overcounts live storage.
+    const allocations = new Set<ArrayBufferLike>([input.buffer])
+    const writes = vi.spyOn(Uint8ArraySink.prototype, 'write')
+    const types = [
+      Uint8Array,
+      Uint8ClampedArray,
+      Uint16Array,
+      Uint32Array,
+      Int8Array,
+      Int16Array,
+      Int32Array,
+      Float32Array,
+      Float64Array,
+    ]
+    try {
+      for (const type of types) {
+        vi.stubGlobal(
+          type.name,
+          new Proxy(type, {
+            construct(target, args) {
+              const view: unknown = Reflect.construct(target, args)
+              if (!ArrayBuffer.isView(view)) throw new Error('Expected a typed array')
+              allocations.add(view.buffer)
+              return view
+            },
+          }),
+        )
+      }
+      const result = await convert(input, recipe, { maxManagedBytes })
+      allocations.delete(input.buffer)
+      expect(allocations.has(result.bytes.buffer)).toBe(true)
+      const sizes = Array.from(allocations, (buffer) => buffer.byteLength)
+      expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(
+        managedMemory.requiredBytes,
+      )
+      // 4x4 luma and 8x8 chroma each cover 160x120 samples.
+      expect(sizes.filter((size) => size === 160 * 120 * 2)).toHaveLength(3)
+      expect(sizes).not.toContain(320 * 240 * 2)
+      expect(managedMemory.buffers.find((b) => b.kind === 'coefficients')?.bytes).toBe(
+        3 * 160 * 120 * 2 + 40 * 30 * 16,
+      )
+      const chunks = writes.mock.calls.map(([chunk]) => chunk.byteLength)
+      expect(chunks.reduce((sum, size) => sum + size, 0)).toBe(result.size)
+      // Each sink write copies its chunk before the final contiguous allocation.
+      for (const n of chunks) {
+        expect(sizes).toContain(n)
+        sizes.splice(sizes.indexOf(n), 1)
+      }
+      expect(sizes).toContain(result.size)
+      const collection = managedMemory.buffers.find((buffer) => buffer.kind === 'collection')
+      expect(collection?.bytes).toBeGreaterThanOrEqual(2 * result.size)
+    } finally {
+      writes.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('refuses an ICC profile between progressive scans without suggesting partial decoding', async () => {
+    const jpeg = await fixture(true)
+    const scan = Buffer.from([255, 218])
+    const second = jpeg.indexOf(scan, jpeg.indexOf(scan) + 2)
+    expect(second).toBeGreaterThan(0)
+    const profile = displayP3RgbProfile()
+    const length = profile.length + 16
+    const input = Buffer.concat([
+      jpeg.subarray(0, second),
+      Buffer.from([255, 226, length >> 8, length & 255]),
+      Buffer.from('ICC_PROFILE\0\x01\x01'),
+      profile,
+      jpeg.subarray(second),
+    ])
+    expect((await convert(input, recipe)).size).toBeGreaterThan(0)
+    const { managedMemory } = await explainConvert(input, recipe, {
+      destination: 'sink',
+      maxManagedBytes,
+    })
+    const allowed = managedMemory?.requiredBytes
+    if (!allowed) throw new Error(managedMemory?.reason)
+    for (const tolerantDecoding of [false, 'partial'] as const) {
+      const sink = destinationSink()
+      const result = convert(
+        input,
+        { ...recipe, tolerantDecoding },
+        { sink, maxManagedBytes: allowed },
+      )
+      await expect(result).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        message: expect.stringContaining('ICC profile'),
+        details: { stage: 'plan', limit: 'maxManagedBytes', allowed, bytesWritten: 0 },
+      })
+      await expect(result).rejects.not.toThrow(/partial|tolerantDecoding/)
+      expect(sink.write).not.toHaveBeenCalled()
+      expect(sink.abort).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('uses one source session and reads only headers for a progressive plan', async () => {
+    const input = await fixture(true)
+    const frame = input.indexOf(Buffer.from([255, 194]))
+    const bytes = input.subarray(0, frame + 2 + input.readUInt16BE(frame + 2))
+    const source = {
+      size: bytes.length,
+      async read(offset: number, length: number) {
+        return bytes.subarray(offset, offset + length)
+      },
+      [sourceSessionStart]: vi.fn(),
+      [sourceSessionEnd]: vi.fn(async () => {}),
+    }
+    const plan = await portable.explainConvert(source, recipe, { maxManagedBytes })
+    expect(plan.managedMemory?.status).toBe('fits')
+    expect(source[sourceSessionStart]).toHaveBeenCalledTimes(1)
+    expect(source[sourceSessionEnd]).toHaveBeenCalledTimes(1)
+    await expect(portable.convert(bytes, recipe, { maxManagedBytes })).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+    })
+  })
+
+  it('keeps pixels and reports for every turn, grayscale, CMYK and color JPEGs', async () => {
+    const rgb = await fixture()
+    const inputs = [
+      rgb,
+      await sharp(rgb).toColourspace('b-w').jpeg().toBuffer(),
+      await sharp(rgb).toColourspace('cmyk').jpeg().toBuffer(),
+      await sharp(rgb).jpeg({ progressive: true, chromaSubsampling: '4:4:4' }).toBuffer(),
+    ]
+    for (let turn = 1; turn <= 8; turn++) {
+      const input = jpegWithExifOrientation(inputs[turn % 4] ?? rgb, turn)
+      const result = await portable.convert(input, recipe, { maxManagedBytes })
+      expect(result).toEqual(await convert(input, recipe))
+      const metadata = await sharp(result.bytes).metadata()
+      expect([metadata.width, metadata.height]).toEqual([result.width, result.height])
+    }
+  })
+
+  it.each(['maxBytes', 'maxBase64Bytes'] as const)(
+    'bounds fixed-size trials with %s',
+    async (field) => {
+      const input = await fixture()
+      const fixed = { ...recipe, width: 64, height: 48, fit: 'fill' } as const
+      const low = await convert(input, { ...fixed, quality: 52 })
+      const limit = Math.ceil(low.size / 3)
+      const request = { ...fixed, [field]: limit * (field === 'maxBytes' ? 3 : 4) }
+      const ordinary = await convert(input, request)
+      expect(ordinary.recipe.quality).toBeLessThan(recipe.quality)
+      const { managedMemory } = await explainConvert(input, request, { maxManagedBytes: 1 })
+      const required = managedMemory?.requiredBytes
+      if (!required) throw new Error(managedMemory?.reason)
+      expect(managedMemory?.buffers.find((b) => b.kind === 'trials')?.bytes).toBe(
+        2 * limit * 3 + 101,
+      )
+      expect(await convert(input, request, { maxManagedBytes: required })).toEqual(ordinary)
+      const sink = new Uint8ArraySink()
+      await convert(input, request, { maxManagedBytes: required, sink })
+      expect(sink.toUint8Array()).toEqual(ordinary.bytes)
+      const short = destinationSink()
+      await expect(
+        convert(input, request, { maxManagedBytes: required - 1, sink: short }),
+      ).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+        details: { required, bytesWritten: 0 },
+      })
+      expect(short.write).not.toHaveBeenCalled()
+      expect(short.abort).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('declines unknown paths without publishing any bytes', async () => {
+    const input = await fixture()
+    for (const request of [
+      { ...recipe, maxBytes: 5000 },
+      { ...recipe, maxBase64Bytes: 6000 },
+      { format: 'jpeg' },
+      { format: 'png', width: 12 },
+      { accept: ['jpeg'], width: 16 },
+    ] as const) {
+      const { managedMemory: plan } = await explainConvert(input, request, { maxManagedBytes })
+      expect(plan?.status).toBe('unknown')
+      expect(plan?.requiredBytes).toBeUndefined()
+      const sink = destinationSink()
+      await expect(convert(input, request, { maxManagedBytes, sink })).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        message: plan?.reason,
+        details: {
+          stage: 'plan',
+          limit: 'maxManagedBytes',
+          allowed: maxManagedBytes,
+          bytesWritten: 0,
+        },
+      })
+      expect(sink.abort).toHaveBeenCalledTimes(1)
+      expect(sink.write).not.toHaveBeenCalled()
+      expect(sink.close).not.toHaveBeenCalled()
+    }
+  })
+
+  it.each([
+    ['Display P3', displayP3RgbProfile()],
+    ['sRGB', sampledSrgbProfile()],
+    ['Adobe RGB', adobeRgbProfile()],
+    ['gray', grayGammaProfile('XYZ ', 2.2)],
+    ['mft1', rgbLegacyLutProfile(1)],
+    ['mft2', rgbLegacyLutProfile(2)],
+    ['mAB', rgbLutOnlyProfile()],
+  ] as const)('reserves the %s profile before decoding', async (name, profile) => {
+    const jpeg =
+      name === 'gray'
+        ? await sharp(await fixture())
+            .toColourspace('b-w')
+            .jpeg()
+            .toBuffer()
+        : await fixture(name === 'Adobe RGB')
+    const length = profile.length + 16
+    const input = Buffer.concat([
+      jpeg.subarray(0, 2),
+      Buffer.from([255, 226, length >> 8, length & 255]),
+      Buffer.from('ICC_PROFILE\0\x01\x01'),
+      profile,
+      jpeg.subarray(2),
+    ])
+    const { managedMemory } = await explainConvert(input, recipe, { maxManagedBytes: 1 })
+    const required = managedMemory?.requiredBytes
+    if (!required) throw new Error(managedMemory?.reason)
+    expect(managedMemory?.buffers.find((b) => b.kind === 'icc')?.bytes).toBeGreaterThan(
+      2 * profile.length,
+    )
+    const exact = await convert(input, recipe, { maxManagedBytes: required })
+    expect(exact).toEqual(await convert(input, recipe))
+    await expect(convert(input, recipe, { maxManagedBytes: required - 1 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { required, bytesWritten: 0 },
+    })
+  })
+
+  it('rejects bad budgets and stops before reading under a tiny budget', async () => {
+    const read = vi.fn(async () => new Uint8Array())
+    const source = { size: 9999, read }
+    for (const n of [0, -1, 0.1, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(convert(source, recipe, { maxManagedBytes: n })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+      await expect(explainConvert(source, recipe, { maxManagedBytes: n })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+    }
+    await expect(convert(source, recipe, { maxManagedBytes: 1 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it.each(['before', 'during', 'failure', 'slow'])(
+    'awaits each sink write and ends once for %s',
+    async (mode) => {
+      const input = await fixture()
+      const sink = destinationSink()
+      const controller = new AbortController()
+      const error = new Error(mode)
+      if (mode === 'before') controller.abort(error)
+      let active = 0
+      let bytes = 0
+      sink.write.mockImplementation(async (chunk) => {
+        expect(++active).toBe(1)
+        await new Promise((resolve) => setTimeout(resolve, 1))
+        if (bytes && mode === 'during') controller.abort(error)
+        if (bytes && mode === 'failure') throw error
+        bytes += chunk.length
+        active--
+      })
+      const operation = convert(input, recipe, { maxManagedBytes, sink, signal: controller.signal })
+      if (mode === 'slow') {
+        const result = await operation
+        expect(result.size).toBe(bytes)
+        expect(sink.write.mock.calls.length).toBeGreaterThan(1)
+        expect(sink.close).toHaveBeenCalledTimes(1)
+        expect(sink.abort).not.toHaveBeenCalled()
+      } else {
+        await expect(operation).rejects.toBe(error)
+        expect(sink.write).toHaveBeenCalledTimes(mode === 'before' ? 0 : 2)
+        expect(sink.close).not.toHaveBeenCalled()
+        expect(sink.abort).toHaveBeenCalledTimes(1)
+        expect(sink.abort).toHaveBeenCalledWith(error)
+      }
+    },
+  )
 })

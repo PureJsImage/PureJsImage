@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor, headerText } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import {
@@ -23,7 +24,7 @@ export const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export const jsonPrefix = (prefix: Uint8Array) => {
-  const start = new TextDecoder().decode(prefix).trimStart()
+  const start = decoderFor().decode(prefix).trimStart()
   return !start || start.startsWith('{')
 }
 
@@ -32,7 +33,7 @@ export const jsonPrefix = (prefix: Uint8Array) => {
 export const probeDirectory = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   const bytes = await readExactly(source, 0, Math.min(source.size, 1024), context)
-  const text = new TextDecoder().decode(bytes).trimStart()
+  const text = decoderFor().decode(bytes).trimStart()
   if (!text.startsWith('{')) return
   if (bytes.length < source.size) return text
   try {
@@ -47,9 +48,10 @@ export const directoryMetadata = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   if (source.size > 1048576) throw limitExceeded('Array metadata exceeds 1 MiB')
   const bytes = await readExactly(source, 0, source.size, context)
+  const text = headerText(bytes, 'Invalid JSON array metadata')
   let metadata: unknown
   try {
-    metadata = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    metadata = JSON.parse(text)
   } catch {
     throw invalidInput('Invalid JSON array metadata')
   }

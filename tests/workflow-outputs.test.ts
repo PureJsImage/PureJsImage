@@ -8,6 +8,7 @@ import { buffer } from 'node:stream/consumers'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { avifCodec } from '../src/codec-entries/avif.ts'
+import { gifCodec } from '../src/codec-entries/gif.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
@@ -16,6 +17,7 @@ import { createImageLibrary, FileSource, Uint8ArraySink } from '../src/index.ts'
 import { nodeSink, nodeSource } from '../src/node-streams.ts'
 import { responseSource, streamSource, webSink } from '../src/streams.ts'
 import { explainVariants, variants } from '../src/variants.ts'
+import { restorePreviousGif } from './helpers/animated-fixtures.ts'
 
 const lib = createImageLibrary([jpegCodec, pngCodec, avifCodec])
 const photo = lib.create({ width: 18, height: 12, background: '#4488cc' })
@@ -106,11 +108,18 @@ it('writes a Node stream and opens fragmented bytes including page boundaries', 
   expect((await input.read(many.length, 1000)).length).toBe(0)
 })
 it('processes an HTTP upload and streams the thumbnail into the server response', async () => {
+  const errors: Error[] = []
   const server = createServer(async (request, response) => {
     try {
       const upload = await lib.open(await nodeSource(request))
       response.setHeader('Content-Type', 'image/png')
-      await upload.resize({ width: 9 }).png().toSink(nodeSink(response))
+      const controller = new AbortController()
+      response.on('error', (error) => errors.push(error))
+      response.once('finish', () => controller.abort())
+      await upload
+        .resize({ width: 9 })
+        .png()
+        .toSink(nodeSink(response), { signal: controller.signal })
     } catch (error) {
       if (response.headersSent) response.destroy()
       else response.writeHead(500).end(String(error))
@@ -127,6 +136,7 @@ it('processes an HTTP upload and streams the thumbnail into the server response'
       signal: AbortSignal.timeout(5000),
     })
     const bytes = Buffer.from(await result.arrayBuffer())
+    expect(errors).toEqual([])
     expect(result.status, result.ok ? undefined : bytes.toString()).toBe(200)
     expect(result.headers.get('content-type')).toBe('image/png')
     expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 9, height: 6 })
@@ -342,6 +352,48 @@ it('rejects a replacement upload when a render needs more than the cached header
   }
 })
 
+it('keeps the first output error when sink cleanup fails', async () => {
+  const first = new Error('write failed')
+  const input = await lib.open(await photo.jpeg().toBuffer())
+  const gif = await createImageLibrary([gifCodec]).open(restorePreviousGif(), { animated: true })
+  for (const image of [photo.png(), input.jpeg({ preserveCoefficients: true }), gif.gif()]) {
+    let aborts = 0
+    await expect(
+      image.toSink({
+        async write() {
+          throw first
+        },
+        async close() {},
+        async abort() {
+          aborts++
+          throw new Error('cleanup failed')
+        },
+      }),
+    ).rejects.toBe(first)
+    expect(aborts).toBe(1)
+  }
+})
+
+it('ignores cancellation from a Node finish listener', async () => {
+  for (const target of [
+    new Writable({
+      write(_chunk, _encoding, done) {
+        done()
+      },
+    }),
+    new PassThrough(),
+  ]) {
+    const controller = new AbortController()
+    const errors: Error[] = []
+    target.on('error', (error) => errors.push(error))
+    target.once('finish', () => controller.abort())
+    await photo.png().toSink(nodeSink(target), { signal: controller.signal })
+    expect(errors).toEqual([])
+    if (target instanceof PassThrough)
+      expect(await buffer(target)).toEqual(await photo.png().toBuffer())
+  }
+})
+
 it('keeps queued duplex output readable after either signal is cancelled following success', async () => {
   const pass = new PassThrough()
   const adapter = new AbortController()
@@ -350,6 +402,29 @@ it('keeps queued duplex output readable after either signal is cancelled followi
   job.abort()
   adapter.abort()
   expect(await buffer(pass)).toEqual(await photo.png().toBuffer())
+})
+
+it('reports the signal reason when a Node stream is still closing', async () => {
+  for (const batch of [false, true]) {
+    const controller = new AbortController()
+    const reason = new Error('stop')
+    const sink = nodeSink(
+      new Writable({
+        write(_chunk, _encoding, done) {
+          done()
+        },
+        final(done) {
+          controller.abort(reason)
+          setImmediate(done)
+        },
+      }),
+    )
+    const options = { signal: controller.signal }
+    const work = batch
+      ? variants(photo, { small: { format: 'png', width: 9, sink } }, options)
+      : photo.png().toSink(sink, options)
+    await expect(work).rejects.toBe(reason)
+  }
 })
 
 it('still interrupts a blocked duplex writer before writable completion', async () => {

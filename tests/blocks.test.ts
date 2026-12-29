@@ -913,9 +913,24 @@ describe('outlines, files and look', () => {
       expect(error).toMatchObject({
         code: 'LIMIT_EXCEEDED',
         message: expect.stringContaining(advice),
+        details: { stage: 'encode', limit: 'maxBytes', allowed: 100, bytesWritten: 0 },
       })
       expect(String(error)).not.toContain('maxWorkingBytes')
     }
+    await expect(chain.file({ format: 'png', maxBase64Bytes: 128 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringMatching(
+        /^[^.]+\. No file fits with "maxBase64Bytes" set to 128 \(96 file bytes\)\. The smallest was [^.]+\. Raise maxBase64Bytes, choose a smaller region or use webp or jpeg\.$/u,
+      ),
+      details: {
+        stage: 'encode',
+        limit: 'maxBase64Bytes',
+        unit: 'bytes',
+        allowed: 128,
+        smallest: Buffer.from(png.bytes).toString('base64').length,
+        bytesWritten: 0,
+      },
+    })
     await expect(chain.file({ quality: 80 })).rejects.toThrow('"png" has no "quality" setting')
     // @ts-expect-error A camera format cannot be written.
     await expect(chain.file({ format: 'heic' })).rejects.toThrow('"format" is "heic". Use one of')

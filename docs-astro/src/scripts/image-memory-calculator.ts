@@ -1,4 +1,7 @@
+import type { ManagedMemory as Plan } from '../../../src/convert/index.ts'
 import { estimateBuffers, examples, formatMiB } from '../utils/image-memory-calculator.ts'
+import type { Action, Reply, Resize } from './image-memory-worker.ts'
+import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 function resultField(id: string) {
   const field = document.getElementById(`memory-${id}`)
@@ -7,6 +10,7 @@ function resultField(id: string) {
 }
 
 export function startImageMemoryCalculator() {
+  startResize()
   const form = document.getElementById('memory-calculator')
   if (!(form instanceof HTMLFormElement)) return
 
@@ -94,4 +98,299 @@ export function startImageMemoryCalculator() {
     })
   }
   update()
+}
+
+const mib = 1024 * 1024
+
+function showPlans(collect: Plan, drain: Plan) {
+  const body = resultField('buffers')
+  body.replaceChildren()
+  function row(name: string, first: string, second: string) {
+    const line = document.createElement('tr')
+    const title = document.createElement('th')
+    title.scope = 'row'
+    title.textContent = name
+    line.append(title)
+    line.insertCell().textContent = first
+    line.insertCell().textContent = second
+    body.append(line)
+  }
+  const kinds = new Set([...collect.buffers, ...drain.buffers].map((b) => b.kind))
+  const names: Partial<Record<Plan['buffers'][number]['kind'], string>> = {
+    icc: 'Color profile (ICC)',
+    trials: 'Quality trials',
+  }
+  for (const kind of kinds) {
+    const amount = (plan: Plan) => {
+      const buffers = plan.buffers.filter((b) => b.kind === kind)
+      return buffers.length ? formatMiB(buffers.reduce((sum, b) => sum + b.bytes, 0)) : 'None'
+    }
+    row(names[kind] ?? kind.replaceAll('-', ' '), amount(collect), amount(drain))
+  }
+  const total = (plan: Plan) =>
+    plan.requiredBytes === undefined ? 'Unknown' : formatMiB(plan.requiredBytes)
+  row('Total', total(collect), total(drain))
+  row('Budget', collect.status, drain.status)
+  resultField('plans').hidden = false
+}
+
+function startResize() {
+  const form = resultField('live')
+  const file = resultField('file')
+  const choice = resultField('sample')
+  const limit = resultField('limit')
+  const target = resultField('target')
+  const height = resultField('height')
+  const fileLimit = resultField('file-limit')
+  const preview = resultField('preview')
+  const run = resultField('run')
+  if (
+    !(
+      height instanceof HTMLInputElement &&
+      fileLimit instanceof HTMLInputElement &&
+      target instanceof HTMLInputElement &&
+      choice instanceof HTMLSelectElement &&
+      form instanceof HTMLFormElement &&
+      file instanceof HTMLInputElement &&
+      limit instanceof HTMLInputElement &&
+      preview instanceof HTMLImageElement &&
+      run instanceof HTMLButtonElement
+    )
+  )
+    return
+  const cancel = resultField('cancel')
+  const status = resultField('status')
+  const retry = resultField('drain')
+  const verify = resultField('verify')
+  const code = resultField('code')
+  const info = resultField('result-info')
+  let current: AbortController | undefined
+  let sample: Blob | undefined
+  let referenceBudget = 0
+  let digest = ''
+  let canDrain = false
+  let widthEdited = false
+  let advice = ''
+  let format = ''
+  let drainCode = ''
+
+  const stop = () => {
+    current?.abort()
+    current = undefined
+    cancel.hidden = true
+    run.disabled = false
+  }
+  const clear = (message: string) => {
+    stop()
+    if (preview.src) URL.revokeObjectURL(preview.src)
+    preview.removeAttribute('src')
+    preview.hidden = true
+    resultField('plans').hidden = true
+    resultField('copied').textContent = ''
+    retry.hidden = true
+    verify.hidden = true
+    info.textContent = ''
+    digest = ''
+    canDrain = false
+    advice = ''
+    status.textContent = message
+  }
+  const start = async (action: Action) => {
+    if (current || !form.reportValidity()) return
+    if (action === 'collect') clear('')
+    const maxManagedBytes = action === 'reference' ? referenceBudget : limit.valueAsNumber * mib
+    const input = file.files?.[0]
+    if (input && input.size > 32 * mib) {
+      status.textContent = 'Choose a file up to 32 MiB.'
+      file.focus()
+      return
+    }
+    if (Boolean(height.value) !== Boolean(fileLimit.value)) {
+      status.textContent = 'Set both the fixed height and file limit, or clear both fields.'
+      const missing = height.value ? fileLimit : height
+      missing.closest('details')?.setAttribute('open', '')
+      missing.focus()
+      return
+    }
+    const controller = new AbortController()
+    const { signal } = controller
+    current = controller
+    run.disabled = true
+    retry.hidden = true
+    verify.hidden = true
+    cancel.hidden = false
+    cancel.focus()
+    const finish = (message: string) => {
+      stop()
+      status.textContent = message
+      status.focus()
+    }
+    try {
+      if (!input && !sample) {
+        status.textContent = 'Loading the sample…'
+        const response = await fetch(choice.value, { signal })
+        if (!response.ok)
+          throw new Error('Could not load the sample. Retry or choose your own file.')
+        const blob = await response.blob()
+        if (signal.aborted) return
+        sample = blob
+      }
+      status.textContent =
+        action === 'reference'
+          ? 'Collecting a separate reference…'
+          : action === 'drain'
+            ? 'Draining and hashing the image…'
+            : 'Checking both memory plans…'
+      const worker = new Worker(new URL('./image-memory-worker.ts', import.meta.url), {
+        type: 'module',
+      })
+      signal.addEventListener('abort', () => worker.terminate(), { once: true })
+      worker.onerror = () => {
+        if (!signal.aborted) finish('Could not run the worker. Retry the resize.')
+      }
+      worker.onmessage = (event: MessageEvent<Reply>) => {
+        if (signal.aborted || !isDedicatedWorkerMessage(event)) return
+        const { data } = event
+        if (data.type === 'plans') {
+          resultField('source-info').textContent = data.source
+          drainCode = data.drainCode
+          format = data.format
+          code.textContent = data.code
+          showPlans(data.collect, data.drain)
+          canDrain = data.drain.status === 'fits'
+          advice = data.advice
+          referenceBudget =
+            Math.max(
+              16,
+              Math.ceil((data.collect.requiredBytes ?? 0) / mib),
+              maxManagedBytes / mib + 1,
+            ) * mib
+          status.textContent = 'Trying to collect the image…'
+          return
+        }
+        if (data.type === 'error') {
+          retry.hidden = !(action === 'collect' && data.refused && canDrain)
+          if (advice && data.refused) {
+            finish(`Refused. ${advice}`)
+            return
+          }
+          const next = !retry.hidden
+            ? 'Retry without keeping the output.'
+            : data.refused
+              ? 'Increase the budget or choose a smaller image.'
+              : ''
+          const sizes =
+            data.required === undefined
+              ? ''
+              : `Needs ${formatMiB(data.required)} with ${formatMiB(maxManagedBytes)} available.`
+          finish(
+            [data.refused ? 'Refused.' : 'Resize failed.', sizes, next, data.message]
+              .filter(Boolean)
+              .join(' '),
+          )
+          return
+        }
+        if (data.preview) {
+          preview.src = URL.createObjectURL(data.preview)
+          preview.hidden = false
+          preview.alt =
+            action === 'reference'
+              ? `${format} from the separate reference resize`
+              : `Preview of the collected ${format}`
+        }
+        const size = `${data.dimensions} px · ${data.bytes.toLocaleString('en-US')} bytes`
+        if (action === 'reference') {
+          finish(
+            `Reference at ${formatMiB(maxManagedBytes)} · ${size}. ${data.digest === digest ? 'SHA-256 matches the drained image.' : 'SHA-256 differs from the drained image.'}`,
+          )
+          return
+        }
+        info.textContent = `${size} · SHA-256 ${data.digest}`
+        if (action === 'drain') {
+          digest = data.digest
+          verify.hidden = referenceBudget > 128 * mib
+          resultField('cost').textContent =
+            `Run again at ${formatMiB(referenceBudget)} to compare SHA-256 and preview the reference. This collects the whole image and uses extra browser memory for display.`
+          finish(
+            verify.hidden
+              ? 'Drained. The reference needs more than the 128 MiB demo limit.'
+              : 'Drained. No output chunks were kept.',
+          )
+        } else finish('Collected. The browser uses extra memory to display this preview.')
+      }
+      const source = input ?? sample
+      if (!source) throw Error('Choose a file or a sample.')
+      const width = target.valueAsNumber
+      if (action === 'drain') code.textContent = drainCode
+      const fixed = height.value
+        ? { height: height.valueAsNumber, maxBytes: fileLimit.valueAsNumber }
+        : undefined
+      worker.postMessage({
+        action,
+        file: source,
+        maxManagedBytes,
+        width,
+        ...(fixed && { fixed }),
+      } satisfies Resize)
+    } catch (error) {
+      if (!signal.aborted)
+        finish(error instanceof Error ? error.message : 'Could not start the resize.')
+    }
+  }
+  for (const field of [height, fileLimit]) {
+    field.oninvalid = (event) => {
+      event.preventDefault()
+      if (form.querySelector(':invalid') !== field) return
+      field.closest('details')?.setAttribute('open', '')
+      requestAnimationFrame(() => field.focus())
+      const name = field === height ? 'Fixed height' : 'File limit'
+      status.textContent = `${name} must be a whole number from ${field.min} to ${field.max}.`
+    }
+  }
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    void start('collect')
+  }
+  retry.onclick = () => void start('drain')
+  resultField('reference').onclick = () => void start('reference')
+  cancel.onclick = () => {
+    clear('Cancelled. You can run the resize again.')
+    run.focus()
+  }
+  form.onreset = () => {
+    widthEdited = false
+    sample = undefined
+    clear('Reset to Old Faithful and 8 MiB.')
+    run.focus()
+  }
+  form.oninput = (event) => {
+    if (event.target === target) widthEdited = true
+    if (event.target === choice || event.target === file) {
+      if (event.target === choice) file.value = ''
+      else choice.selectedIndex = file.files?.length ? -1 : 0
+      sample = undefined
+      if (!widthEdited)
+        target.value =
+          choice.selectedIndex === 1 ? '160' : choice.selectedIndex === 2 ? '400' : '800'
+    }
+    clear('Settings changed. Run the resize again.')
+  }
+  for (const preset of form.querySelectorAll<HTMLButtonElement>('[data-budget]')) {
+    preset.onclick = () => {
+      limit.value = preset.dataset.budget ?? ''
+      clear(`Budget set to ${limit.value} MiB. Run the resize again.`)
+    }
+  }
+  resultField('copy-code').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent ?? '')
+      resultField('copied').textContent = 'Copied.'
+    } catch {
+      resultField('copied').textContent = 'Select the code and copy it manually.'
+    }
+  }
+  window.addEventListener('pagehide', () => {
+    sample = undefined
+    clear('Run the resize again.')
+  })
 }

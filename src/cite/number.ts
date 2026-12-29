@@ -9,6 +9,7 @@ import type { OpenedFile } from './host.ts'
 import { lookAt, type SeenPart } from './image.ts'
 import { type Recipe, recipeFrom } from './recipe.ts'
 import { said, sampleAt, statisticOf, tableNumber } from './samples.ts'
+import type { Spectral } from './spectral.ts'
 import type { Citation, CitedValue, CiteOptions, PictureChoice, PictureOptions } from './types.ts'
 
 export { recipeOf } from './recipe.ts'
@@ -32,9 +33,10 @@ async function calculate(
   recipe: Recipe,
   options: Pick<PictureOptions, 'limits' | 'signal'>,
   region: CropOptions | undefined,
+  readers: Spectral,
 ): Promise<Calculated> {
   if (recipe.by === 'request') {
-    const { measureRequest } = await import('./measurement.ts')
+    const { measureRequest } = await readers.measurements()
     return measureRequest(file, recipe.request, recipe.point, options)
   }
   const { choice } = recipe
@@ -114,6 +116,7 @@ export async function citeNumber(
   file: OpenedFile,
   recipe: Recipe,
   options: CiteOptions,
+  readers: Spectral,
 ): Promise<Seen | { readonly why: string }> {
   if (file.pdf && 'choice' in recipe && recipe.choice.dataset === undefined)
     throw invalidInput(
@@ -127,7 +130,13 @@ export async function citeNumber(
         ? await look(file, recipe.choice, recipe.region, options)
         : undefined
   if (early?.warning) return { seen: early, reason: early.warning }
-  const { found, choice, region, notes } = await calculate(file, recipe, options, early?.region)
+  const { found, choice, region, notes } = await calculate(
+    file,
+    recipe,
+    options,
+    early?.region,
+    readers,
+  )
   if ('why' in found) return { why: found.why }
   const seen = early ?? (await look(file, choice, region, options))
   const { value } = found
@@ -155,6 +164,7 @@ export async function calculateAgain(
   { picture, regions: [place], size }: Citation,
   then: CitedValue,
   { limits, signal }: Pick<PictureOptions, 'limits' | 'signal'>,
+  readers: Spectral,
 ): Promise<Again> {
   const unsure = (doubt: string): Again => ({ wrong: [], doubts: [doubt] })
   if (!place) return unsure('The citation has no place.')
@@ -168,6 +178,7 @@ export async function calculateAgain(
       recipe,
       { ...(limits ? { limits } : {}), signal: combineAbortSignals(clock, signal) },
       place,
+      readers,
     )
   } catch (error) {
     signal?.throwIfAborted()

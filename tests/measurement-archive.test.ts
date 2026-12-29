@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   maxZipBytes,
   maxZipEntries,
@@ -159,4 +159,29 @@ describe('measurement lab ZIP transport', () => {
     for (let i = 0; i < 64; i++) payloads.set(String(i), block)
     expect(() => storeZip(payloads)).toThrow(/64 MiB/)
   })
+})
+
+it('loads the measurement readers without text globals and names the missing one on use', async () => {
+  const files = new Map([['sample', sequence]])
+  const archive = writeMeasurementZip(files)
+  vi.resetModules()
+  vi.stubGlobal('TextEncoder', undefined)
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    const lab = await import('../src/analysis/registered/index.ts')
+    for (const [missing, run] of [
+      ['TextEncoder', () => lab.writeMeasurementZip(files)],
+      ['TextDecoder', () => lab.readMeasurementZip(archive)],
+    ] as const) {
+      expect(run).toThrow(
+        expect.objectContaining({
+          code: 'UNSUPPORTED_OPERATION',
+          details: { missing },
+        }),
+      )
+    }
+  } finally {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  }
 })

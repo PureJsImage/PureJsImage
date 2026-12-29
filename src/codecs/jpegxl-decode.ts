@@ -37,6 +37,7 @@ import { type JpegXlFrameFeatures, readJpegXlFrameFeatures } from './jpegxl-fram
 import { readJpegXlIcc } from './jpegxl-icc.ts'
 import { defaultJpegXlLimits, type JpegXlLimits } from './jpegxl-limits.ts'
 import { applyJpegXlSplines } from './jpegxl-splines.ts'
+import { utf8Text } from './plain-text.ts'
 
 type JpegXlIccLimits = Pick<JpegXlLimits, 'maxIccCompressedBytes' | 'maxIccBytes'> &
   Partial<Pick<JpegXlLimits, 'maxInternalFrames'>>
@@ -173,7 +174,9 @@ const readName = (reader: JpegXlBitReader): string => {
   const bytes = new Uint8Array(length)
   for (let index = 0; index < length; index++) bytes[index] = reader.readBits(8)
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return typeof TextDecoder === 'function'
+      ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      : utf8Text(bytes)
   } catch {
     throw invalidJpegXlInput('name is not UTF-8')
   }

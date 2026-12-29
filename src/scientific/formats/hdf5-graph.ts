@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedEncoder } from '../../host-globals.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import { type Hdf5DenseGroupLimits, readHdf5DenseGroup } from './hdf5-dense-group.ts'
 import { type Hdf5LegacyGroupLimits, readHdf5LegacyGroup } from './hdf5-legacy-group.ts'
@@ -81,7 +82,8 @@ const defaultLimits: ResolvedGraphLimits = Object.freeze({
 const resolveLimits = (options: Readonly<Hdf5ObjectGraphLimits>): ResolvedGraphLimits =>
   numericLimits('HDF5 graph', defaultLimits, options)
 
-const pathBytes = (value: string): number => new TextEncoder().encode(value).byteLength
+const encoder = savedEncoder()
+const pathBytes = (value: string): number => encoder.encode(value).byteLength
 
 const parsePath = (value: string, maximumBytes: number, requireAbsolute: boolean): ParsedPath => {
   if (value.includes('\0')) throw invalidInput('HDF5 object path contains a NUL byte')

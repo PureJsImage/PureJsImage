@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
@@ -110,13 +111,8 @@ const findBytes = (data: Uint8Array, needle: Uint8Array): number => {
   return -1
 }
 
-const decodedText = (bytes: Uint8Array, name: string): string => {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput(`CBF ${name} is not valid UTF-8 text`)
-  }
-}
+const decodedText = (bytes: Uint8Array, name: string): string =>
+  headerText(bytes, `CBF ${name} is not valid UTF-8 text`)
 
 const parseMimeHeaders = (text: string): ReadonlyMap<string, string> => {
   const boundary = text.lastIndexOf(sectionBoundary)

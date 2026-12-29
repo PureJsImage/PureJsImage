@@ -1,7 +1,8 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import { checkExtent, uint64, viewOf } from './microscopy-shared.ts'
 
-const ascii = new TextDecoder()
+const ascii = savedDecoder()
 export const cziLabel = (bytes: Uint8Array) => {
   let length = bytes.length
   while (length && bytes[length - 1] === 0) length--

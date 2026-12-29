@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { MemorySource } from '../../source.ts'
 import { detectorScalar, readEigerSegment } from '../formats/eiger.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
@@ -32,7 +33,7 @@ export const arinaReader: ScientificReader = Object.freeze({
     )
       return { confidence: 0 }
     return {
-      confidence: new TextDecoder()
+      confidence: decoderFor()
         .decode(await primary.source.read(0, 16384, context))
         .includes('Dectris ARINA')
         ? 0.99

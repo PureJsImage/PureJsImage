@@ -1,0 +1,58 @@
+---
+import photo from '../../../../benchmark/agent-tasks/inputs/geyser.jpg?url'
+import { compiledContent, getHeadings } from '../../../../docs/image-memory.md'
+import guide from '../../../../docs/image-memory.md?raw'
+import { guidePrograms } from '../../../../scripts/package-guides.ts'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const [example] = guidePrograms('image-memory', guide)
+if (!example) throw new Error('Missing photo example')
+// Replace the manual assembly step on the web with the complete runnable example.
+const [intro, rest] = (await compiledContent()).split(
+  /<p>[^<]*<a href="[^"]*\/geyser\.jpg".*?<\/p>/su,
+)
+if (!intro || !rest) throw new Error('Missing photo download paragraph')
+const sections = getHeadings().filter((heading) => heading.depth === 2)
+---
+<SiteLayout
+  title="Will this image job fit? | PureJsImage"
+  description="Limit memory for a photo upload, retry with a sink and check the bytes. Measure process memory before choosing a host for Node.js, Lambda or a Worker."
+  canonical="https://purejsimage.com/guides/image-memory/"
+  current="guides/"
+  markdownPath="/guides/image-memory.md"
+>
+  <main id="main" class="container docs-layout">
+    <nav class="side-nav" aria-label="Guide sections">
+      <div class="nav-group">
+        <a href="/guides/">Guides</a>
+        <strong>On this page</strong>
+        {sections.map(({ slug, text }) => <a href={`#${slug}`}>{text}</a>)}
+        <a href="/guides/image-memory.md" type="text/markdown">Markdown</a>
+      </div>
+    </nav>
+    <article class="content">
+      <Fragment set:html={intro} />
+      <p>Download <a download="photo.mjs" href={`data:text/javascript;charset=utf-8,${encodeURIComponent(example.code)}`}>photo.mjs</a> and <a download="geyser.jpg" href={photo}>geyser.jpg</a>. Run <code>node photo.mjs</code> in their folder.</p>
+      <p>For this photo, compare <a href="/benchmarks/memory/#lambda">warm times and peak memory on AWS Lambda</a> before choosing a function size.</p>
+      <Fragment set:html={rest} />
+    </article>
+  </main>
+</SiteLayout>
+
+<style>
+  article :global(h1) { font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.1; letter-spacing: -.035em; }
+  article :global(h2) { margin-top: 1.5em; }
+  article :global(pre) { padding: 1rem; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: .88rem; }
+  article :global(p), article :global(li) { overflow-wrap: anywhere; }
+  @media (min-width: 761px) {
+    article :global(td:first-child) { min-width: 14rem; }
+  }
+  @media (max-width: 760px) {
+    article :global(thead) { position: absolute; clip-path: inset(50%); }
+    article :global(tr) { display: block; padding: .75rem 0; border-top: 1px solid var(--line); }
+    article :global(td) { display: block; border: 0; padding: .15rem 0; font-size: .9rem; }
+    article :global(td:first-child) { font-weight: 600; }
+    article :global(td:nth-child(2))::before { content: "Default · "; }
+    article :global(pre) { font-size: .81rem; }
+  }
+</style>

@@ -1,5 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
-import { ImageError } from '../../errors.ts'
+import { ImageError, missingGlobal } from '../../errors.ts'
 import type { File } from '../../readers/pdf/file.ts'
 import {
   bad,
@@ -338,6 +338,9 @@ export async function openPageFont(
       decoded <= 65535
     )
       text = String.fromCharCode(decoded)
+    // An embedded font draws a known CID without its letter.
+    const unread = mapped === undefined || (cid && !text && (textOnly || !embedded))
+    if (cjk?.unread && !conflict && unread) missingGlobal('TextDecoder')
     let shape: Shape | undefined, procedure: Type3Procedure | undefined, own: number | undefined
     const letter = character ?? text ?? ''
     // Another font needs the vertical form of a mark, or a quarter turn. A code that

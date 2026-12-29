@@ -13,11 +13,29 @@ export interface JpegSamplingInfo {
   readonly [jpegSubsampling]?: JpegSubsampling | undefined
 }
 
-// The reduced IDCT shrinks every plane by the same factor. The coarsest
-// plane determines how much detail survives along each axis.
+// Only 2x2,1x1,1x1 can use a larger square chroma IDCT on the luma grid.
+export const sampling420 = { x: 2, y: 2 }
+
+// When one DC value per block is enough even for chroma, keep the faster
+// DC-only decoder and its original samples.
+export const needsChromaDetail = (
+  { components, width, height }: Pick<JpegWorkingFrame, 'components' | 'width' | 'height'>,
+  plan: DecodeScalePlan[typeof plannedDecodeScale],
+) =>
+  components.length === 3 &&
+  components.every(
+    (c, i) => c.horizontalSampling === (i ? 1 : 2) && c.verticalSampling === (i ? 1 : 2),
+  ) &&
+  plan?.(width, height, false, sampling420) !== 8
+
+export const componentSide = (side: number, matched: boolean, index: number) =>
+  matched && index && side < 8 ? side * 2 : side
+
 export const subsampling = (
   components: JpegWorkingFrame['components'],
+  matched = false,
 ): JpegSubsampling | undefined => {
+  if (matched) return { x: 1, y: 1 }
   const x = components.map((c) => c.horizontalSampling)
   const y = components.map((c) => c.verticalSampling)
   const horizontal = Math.max(...x) / Math.min(...x)
@@ -26,6 +44,7 @@ export const subsampling = (
 }
 
 export interface DecodeScalePlan {
+  readonly matchChroma?: boolean
   readonly [jpegWorkingFrame]?: JpegFrameCheck
   // Only the TypeScript coefficient renderer can reconstruct a full-resolution crop.
   readonly [plannedDecodeScale]?: (
@@ -40,6 +59,7 @@ export interface DecodeScalePlan {
 export const decodeScales = Symbol('purejsimage.decodeScales')
 export type DecodeScales = (
   scales: readonly (1 | 2 | 4 | 8)[],
+  dcOnly?: boolean,
 ) => AsyncIterable<import('./pixel.ts').PixelBlock>
 
 // The budget planner must see sampling and scan storage before coefficient allocation.
@@ -50,12 +70,15 @@ export interface JpegWorkingFrame {
     readonly horizontalSampling: number
     readonly verticalSampling: number
   }[]
+  readonly matchChroma?: boolean
+  readonly iccBytes?: number
   readonly storage: 'bands' | 'progressive' | 'sequential'
 }
 export const jpegWorkingFrame = Symbol('purejsimage.jpegWorkingFrame')
 export interface JpegFrameCheck {
   readonly header?: import('./codec.ts').ImageDecoder
   readonly inspectOnly: boolean
+  checkProfile(bytes: number): void
   check(frame: JpegWorkingFrame): void
 }
 export const referenceJpegCodecs = new WeakMap<

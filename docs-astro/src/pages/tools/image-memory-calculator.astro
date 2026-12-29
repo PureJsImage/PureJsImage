@@ -1,4 +1,5 @@
 ---
+import sample from '../../../../benchmark/agent-tasks/inputs/geyser.jpg?url'
 import ToolLayout from '../../layouts/ToolLayout.astro'
 import {
   examples,
@@ -10,6 +11,7 @@ import {
 ---
 
 <ToolLayout slug="image-memory-calculator">
+  <p>Estimate pixel buffers below or <a href="#live">run a live JPEG or PNG resize</a>.</p>
   <div class="memory-grid">
     <form id="memory-calculator" class="tool-card" aria-labelledby="memory-inputs" autocomplete="off">
       <h2 id="memory-inputs">Resize settings</h2>
@@ -98,6 +100,78 @@ import {
       </div>
     </section>
   </div>
+  <section class="memory-grid live" id="live" aria-labelledby="live-title">
+    <form class="tool-card" id="memory-live" autocomplete="off">
+      <h2 id="live-title">Try a live JPEG or PNG resize</h2>
+      <p>Resize <a href="https://commons.wikimedia.org/wiki/File:Old_Faithful_(121394).jpg">Old Faithful</a> (USGS, public domain), a 24 MP JPEG, to 800 px wide at quality 80. Try collecting the output at 8 MiB first.</p>
+      <label>Sample
+        <select id="memory-sample">
+          <option value={sample}>Old Faithful · 6000 × 4000</option>
+          <option value="/demo-data/jpegxl-progressive-yuv420.jpg">Progressive · 320 × 240</option>
+          <option value="/assets/ome-zarr-open-graph.png">PNG · 1200 × 630</option>
+        </select>
+      </label>
+      <label>Or choose a local JPEG or PNG (up to 32 MiB and 32 MP)
+        <input id="memory-file" type="file" accept="image/jpeg,image/png" />
+      </label>
+      <div class="settings">
+        <label>Target width (px)
+          <input id="memory-target" type="number" min="1" max="2400" required value="800" />
+        </label>
+        <label>Working memory (2 to 128 MiB)
+          <input id="memory-limit" type="number" min="2" max="128" required value="8" />
+        </label>
+      </div>
+      <details>
+        <summary>Limit the JPEG file size</summary>
+        <p>Set both fields to try different quality levels. The image stretches to fill the box, which shrinks to fit the source.</p>
+        <div class="settings">
+          <label>Fixed height (px)<input type="number" min="1" max="2400" id="memory-height" /></label>
+          <label>File limit (bytes)<input type="number" min="1" max="33554432" id="memory-file-limit" /></label>
+        </div>
+      </details>
+      <div class="examples">
+        <button class="tool-btn" type="button" data-budget="8">8 MiB</button>
+        <button class="tool-btn" type="button" data-budget="16">16 MiB</button>
+      </div>
+      <div class="actions">
+        <button class="tool-btn primary" type="submit" id="memory-run">Resize and collect</button>
+        <button class="tool-btn" type="button" id="memory-cancel" hidden>Cancel</button>
+        <button class="tool-btn" type="reset">Reset</button>
+      </div>
+      <p>Try the progressive JPEG at 160 px. Use a still PNG up to 8 bits per channel without interlacing or a color profile. Files stay on this device.</p>
+      <p>The limit covers library buffers for one call. Files, hashing, the sink, previews, browser storage, objects and code use extra memory.</p>
+      <p>Read <a href="/guides/image-memory/">Will this image job fit?</a> or <a href="/benchmarks/memory/">compare runtime measurements</a>.</p>
+    </form>
+    <div class="tool-card results">
+      <h2>Library memory plan</h2>
+      <noscript>Enable JavaScript to run the resize.</noscript>
+      <p id="memory-status" role="status" aria-atomic="true" tabindex="-1">Run the resize to compare the two destinations.</p>
+      <div id="memory-plans" hidden>
+        <p id="memory-source-info"></p>
+        <table>
+          <caption>Planned upper bounds</caption>
+          <thead><tr><th scope="col">Buffer</th><th scope="col">Collect</th><th scope="col">Drain</th></tr></thead>
+          <tbody id="memory-buffers"></tbody>
+        </table>
+        <p>Collect reserves space for encoded chunks and a final copy. A draining sink counts and hashes each chunk, then drops it. Saving the chunks in an array would use extra memory.</p>
+        <button class="tool-btn primary" id="memory-drain" hidden>Retry with a draining sink</button>
+        <p id="memory-result-info"></p>
+        <div id="memory-verify" hidden>
+          <p id="memory-cost"></p>
+          <button class="tool-btn" id="memory-reference">Check against a separate resize</button>
+        </div>
+        <img id="memory-preview" hidden alt="Preview of the collected image" />
+        <details>
+          <summary>Run with these settings</summary>
+          <p>The memory limit needs a version after 0.32.0.</p>
+          <pre><code id="memory-code"></code></pre>
+          <button class="tool-btn" id="memory-copy-code">Copy code</button>
+          <span role="status" id="memory-copied"></span>
+        </details>
+      </div>
+    </div>
+  </section>
   <section class="memory-guide">
     <h2>How much memory does a 12 MP photo use?</h2>
     <p>Each 8-bit RGBA pixel takes four bytes. A 4,000 × 3,000 image needs 48,000,000 bytes (45.78 MiB) once decoded, even if the JPEG is only a few megabytes. A 1,200 × 900 output adds 4,320,000 bytes. Keeping both in memory for four jobs takes 209,280,000 bytes (199.58 MiB).</p>
@@ -259,6 +333,22 @@ import {
   .source { background: var(--brand); }
   .copy { background: var(--copy-color); }
   .output { background: var(--output-color); }
+  .live { margin-top: 2rem; scroll-margin-top: 5rem; }
+  .live label, .live img, .live button, .live details { margin-top: 1rem; }
+  .live label, .live input[type="file"] { display: block; max-width: 100%; }
+  .live input[type="file"] { margin-top: .5rem; font: inherit; }
+  .live img { width: 100%; border-radius: var(--radius-sm); }
+  .live [hidden] { display: none; }
+  .live .examples { margin: 0; }
+  .live .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .live summary { cursor: pointer; font-weight: 600; }
+  .live pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .live th:not(:first-child) { text-align: right; }
+  .live :global(td), .live :global(th) { padding: .35rem 0; font-size: .88rem; }
+  .live :global(td) { text-align: right; }
+  .live :global(tr:last-child td) { font-weight: 700; }
+  .live :global(tbody th) { text-transform: none; font-weight: 500; letter-spacing: normal; background: none; }
+  #memory-status { scroll-margin-top: 6rem; color: var(--brand-strong); font-weight: 650; }
   .memory-guide { max-width: 78ch; margin: 3rem auto; }
   .memory-guide h2 { margin-top: 2rem; }
   @media (max-width: 850px) {

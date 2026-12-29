@@ -42,14 +42,20 @@ uses the file once. The host removes it from the map before starting work.
 
 ## Make one file for the isolate
 
+For PDFs only, use `purejsimage/cite/pdf`. This needs a version after 0.32.0.
+For other files or earlier versions, use `purejsimage/cite` in both imports.
+For the test recorded at `582dd9bdb`, we ran esbuild on Node.js 26.15.1 to bundle the
+[citation job](../examples/cloudflare-dynamic-worker/jobs/cite.ts) for browsers. After
+minification the PDF bundle was 1.76 MB and the general bundle was 5.56 MB.
+
 With just `purejsimage` and `esbuild` installed, run this in a POSIX shell to make the citation
 module. The [five commands](https://purejsimage.com/guides/isolates/#build) each replace `image.js`.
 
 ```sh
-npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
-import { cite } from 'purejsimage/cite'
+npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --tsconfig-raw='{}' --outfile=image.js <<'TS'
+import { cite } from 'purejsimage/cite/pdf'
 
-export { cite, openCitation } from 'purejsimage/cite'
+export { cite, openCitation } from 'purejsimage/cite/pdf'
 
 export async function run(file: Uint8Array) {
   const { picture, ...answer } = await cite(file, {
@@ -64,7 +70,8 @@ export async function run(file: Uint8Array) {
 TS
 ```
 
-In the example folder, the shorter command is `npm run module -- cite image.js`.
+In the example folder, use `npm run module -- cite-pdf image.js --checkout` after building the
+checkout. For the general entry in the installed package use `npm run module -- cite image.js`.
 Read `image.js` as UTF-8 outside
 the isolate and set `modules['image.js']` to that string. Use the raw text. Gzip is useful for
 storage. There is no install step inside the isolate.
@@ -73,7 +80,7 @@ storage. There is no install step inside the isolate.
 exports, ESM and no code splitting. It checks for imports left after bundling. To use a checkout,
 run `npm run build` at the repository root first and add `--checkout` after the output path.
 
-Use `run(file)` for thumbnail, page, cite and plane. For `runCommand`, supply `stat`, `read`,
+Use `run(file)` for thumbnail, page, cite, cite-pdf and plane. For `runCommand`, supply `stat`, `read`,
 `list` and `write` over a private map of files.
 
 ## What the agent can reach
@@ -103,20 +110,36 @@ file in trusted code before acting on it.
 
 ## A host with only JavaScript
 
-These changes need version 0.32.0 or newer. Start with the browser bundle. Give it a Uint8Array
-made in its own context. The table lists the extra globals needed for the exact inputs below.
-A PDF with compressed streams, embedded pictures or other fonts can use more APIs.
+To run the sample PDF and TIFF jobs without browser APIs, use a version after 0.32.0.
+Use a browser bundle and give it a Uint8Array made in its own context.
+These results apply to the four sample inputs. Other fonts, metadata or embedded pictures can
+need more APIs. Version 0.32.0 still needs browser APIs for page, cite and plane.
 
-| Job | Globals beyond ECMAScript |
+| Browser import | What the sample needs beyond ECMAScript |
 | --- | --- |
-| thumbnail | None |
-| page | TextDecoder, CompressionStream, AbortController, AbortSignal, structuredClone |
-| cite | TextDecoder, CompressionStream |
-| plane | Blob, DecompressionStream |
-| command (inspect, text and view) | AbortController, AbortSignal, TextEncoder, TextDecoder, CompressionStream |
+| `purejsimage/browser` with a codec | None for the JPEG thumbnail or TIFF plane |
+| `purejsimage/convert` | None for a plain PNG, collected or sent to a sink. TextDecoder for data files such as FITS, DICOM and NumPy |
+| `purejsimage/pdf-pages`, `purejsimage/cite`, `purejsimage/cite/pdf` | None for the sample page or citation. TextDecoder for a Chinese, Japanese or Korean font without ToUnicode |
+| `openView` from `purejsimage/browser` | AbortController, AbortSignal and TextDecoder for a PNG |
+| `purejsimage/command` | AbortController, AbortSignal, TextEncoder and TextDecoder |
+| A reader, codec or `purejsimage/tools` alone | TextDecoder for text in a header, DecompressionStream to inflate, Blob for compressed buffers, CompressionStream to stream PNG output |
 
-In the example folder, run `npm run module -- cite image.js` with the installed package.
-With a built checkout, use `npm run module -- cite image.js --checkout`.
+Complete imports use the host streams first. When a stream is absent they load JavaScript
+compression on demand. The page sample combines `pdf-pages` with `tools` in one bundle.
+They share the same compression code. A single reader without it throws an `ImageError`
+at the call. For example, `Provide DecompressionStream.` has code `UNSUPPORTED_OPERATION`
+and `details.missing` is `DecompressionStream`.
+
+Allow up to 512 KiB per JavaScript Deflate encoder and 68 KiB per decoder for buffers,
+including one output chunk. Count the input and any output you keep separately.
+A PNG can have different compressed bytes with the same pixels.
+
+At `582dd9bdb` on Linux x64 we ran six calls per job in isolated-vm 7.0.3 with no added globals.
+We used [Old Faithful, the two-row PDF and the 24-plane TIFF](../benchmark/isolates/inputs.mts).
+At 16 MB the thumbnail and page passed. The citation and TIFF plane failed to allocate
+a buffer. At 32, 64 and 128 MB all four passed. Other files can need more memory.
+
+In the example folder of a built checkout, run `npm run module -- cite-pdf image.js --checkout`.
 Save this as `check.mjs` there. It reads the two-row PDF that the example makes.
 
 ```js
@@ -124,7 +147,7 @@ import { createContext, runInContext, SourceTextModule } from 'node:vm'
 import { readFileSync } from 'node:fs'
 import { report } from './sample.ts'
 
-const context = createContext({ TextDecoder, CompressionStream })
+const context = createContext()
 const image = new SourceTextModule(readFileSync('image.js', 'utf8'), { context })
 await image.link(() => { throw Error('Bundle every import') })
 await image.evaluate()
@@ -156,8 +179,8 @@ writeFileSync('thumb.jpg', pictures[0])
 
 If a job reports `UNSUPPORTED_OPERATION`, supply the named API or keep the job in the host.
 For commands check the exit code and read `stderr` too. None of the jobs needs a timer,
-`Response` or `crypto`. The JPEG finishes on microtasks alone. For the other jobs let the host
-run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
+`Response` or `crypto`. All four samples finish on microtasks alone in the bare context. When the host provides
+compression streams, let it run stream callbacks. Repeatedly draining promises can leave that work waiting forever.
 
 `engine/turn.ts` uses Date when there is no performance clock. It uses MessageChannel to yield.
 Without it, the code uses a timer if available, or a resolved promise. The last choice lets other microtasks run.
@@ -171,29 +194,67 @@ Write an ES module with one default async function.
 With a binding, call tools.run() once and keep the answer and pictures.
 With file bytes, import from './image.js' and use only the supplied bytes.
 Return { answer, pictures } with pictures as an array of Uint8Array.
-Keep the result below 1 MB after base64. Use a small region if needed.
+Keep the result below 1 MB after base64. Ask before reducing the picture.
 Keep notes and citations. If found is unclear or no, say why.
 There is no shell, npm or network. Timers cannot stop a loop.
 ```
 
 ## Checks and limits
 
-**A timer cannot stop a running loop.** In local workerd, 100 million square roots took 185 ms
-on both clocks. A 1 ms abort timer had still not fired. With `Date.now()` and `performance.now()`
+The citation uses `limits.maxWorkingBytes` and `limits.maxPageSteps`. They cover work inside
+the job. The host must still budget for the module, upload, response and concurrent requests.
+For a photo, [limit one conversion](image-memory.md) with `maxManagedBytes`.
+This needs a version after 0.32.0. If the plan
+refuses before writing, retry once with a sink only when it offers `sameOutput: true`.
+Otherwise stop, report the requirement or reason and ask.
+
+**A timer cannot stop a running loop.** In the local workerd test recorded at
+`ca14c09ad`, a loop of 100 million square roots took 185 ms on both clocks. A 1 ms abort timer had still not fired. With `Date.now()` and `performance.now()`
 held still, the same loop reported 0 ms and `Turns.due` stayed false. Expect this between I/O
 in a Worker. The integrations' `timeLimit` uses a timer and a clock. Neither it nor `Turns`
 gives a CPU bound here. Keep byte, pixel and step limits and use a runtime that stops runaway code.
 
-In the [bare context test](../benchmark/isolates/bare.mts), all four jobs and the command module
-matched Node.js with the globals above. Each ran in a fresh worker with
+In the [bare context test](../benchmark/isolates/bare.mts) at `3dc11b73c` on Linux with
+Node.js 26.15.1, the bare context and Node.js gave the same answers, command output and JPEG bytes.
+The PNGs had the same dimensions and decoded pixels. The compressed bytes also matched
+when both runs used Node's `CompressionStream`. Each job ran in a fresh worker with
 `maxOldGenerationSizeMb: 128`. This limits the old generation of the V8 heap. Array buffers can
-live outside it. It gives no bound on total memory. Only the thumbnail finished before the first
-`setImmediate` callback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+live outside it. It gives no bound on total memory. All four samples finished before the first
+`setImmediate` callback with the JavaScript fallback. See the [test commands](../benchmark/isolates/README.md#bare-context).
+
+### Node compile cache
+
+The [Node module compile cache](https://nodejs.org/api/module.html#module-compile-cache)
+is off by default in Node.js 26.15.1. It saves compiled code on disk. A later process can
+reuse it if the directory and the code are still there.
+
+The test recorded at `d3e29b00f`
+used Node.js 26.15.1 and the [768-byte PDF](../examples/cloudflare-dynamic-worker/sample.ts).
+We ran the citation job twice per process in a fresh Linux cgroup with a
+128 MiB limit and no swap. The median cgroup peak over three trials was 116.7 MiB with
+the cache off, 117.4 MiB on first use and 73.2 MiB on reuse. At the end of each run the
+file charge was zero. The largest change was in anonymous memory.
+
+Run this from the root of a [built checkout](../benchmark/isolates/README.md) on Linux with a
+systemd user session. The first two Node commands make the citation module and the PDF. The last
+two share a new cache directory. Compare `cgroupPeakBytes` in the three lines of JSON.
+
+```sh
+export PJI_LIMIT_MB=128 PJI_ASSETS=$(mktemp -d)
+node examples/cloudflare-dynamic-worker/module.ts cite "$PJI_ASSETS/cite.mjs" --checkout
+node -e "import { report } from './examples/cloudflare-dynamic-worker/sample.ts'
+process.stdout.write(report())" > "$PJI_ASSETS/cite.bin"
+cache=$(mktemp -d)
+env -u NODE_COMPILE_CACHE NODE_DISABLE_COMPILE_CACHE=1 node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+env -u NODE_DISABLE_COMPILE_CACHE NODE_COMPILE_CACHE="$cache" node benchmark/isolates/hosts/run.mts cgroup cite 2 memory
+```
 
 ## Module sizes
 
-None of the five bundles had a remaining dynamic import, `eval` or `new Function`.
-The counts are in bytes. Run `node sizes.ts` in the example folder to repeat them.
+We bundled the five [example jobs](../examples/cloudflare-dynamic-worker/jobs) for browsers
+with esbuild in Node.js. None had a remaining dynamic import, `eval` or `new Function`.
+The counts are in bytes. Run `node sizes.ts` in the example folder for the installed version.
 
 | Job | Example export | npm 0.31.0 | Gzip | npm 0.32.0 | Gzip |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -205,9 +266,9 @@ The counts are in bytes. Run `node sizes.ts` in the example folder to repeat the
 
 ## Local measurements
 
-On 27 December 2026 we ran the checkout on a shared Linux machine with an Intel Core i7-10700,
-Node.js 26.15.1, Miniflare 5.20261208.1 and workerd 1.20261208.1. It was busy. Each cell gives
-the median of seven runs and the full range. The order of the designs alternated.
+On 27 December 2026 we ran the development checkout for 0.32.0 on a shared Linux machine
+with an Intel Core i7-10700, Node.js 26.15.1, Miniflare 5.20261208.1 and workerd 1.20261208.1.
+Each cell gives the median of seven runs and the full range. The order of the designs alternated.
 
 The host was ready. Cold means the first call to a new agent. Warm means the next call.
 Load uses a one-byte input and does no image work. Total includes loading, the upload and
@@ -243,14 +304,14 @@ before work and after it. It can miss short peaks and native allocations.
 | plane | host | 160 (150–190) | 100 (50–130) | 31.3 (30.9–32.8) | 0.7 (0.7–0.7) |
 
 The binding saved the most on a cold citation, from 511 to 221 ms. Warm citations took
-62 ms in the agent and 61 ms through the binding. The JPEG timings overlapped. For every job the binding kept the agent near
-1 MB and moved most of the memory cost to the host.
+62 ms in the agent and 61 ms through the binding. For the citation, the median of the largest
+memory samples fell from 29.9 to 0.8 MB in the agent and rose from 13.4 to 23.7 MB in the host.
+The JPEG timings overlapped.
 
-All four inputs fit below 128 MB in these samples. The largest reading in either isolate
-was 32.8 MB. Local workerd does not enforce the limit. A larger file, a complex PDF or
-several simultaneous requests could exceed it.
+The largest sample in either isolate was 32.8 MB. Local workerd does not enforce
+the 128 MB limit. A larger file, a complex PDF or several simultaneous requests could exceed it.
 
-The JPEG was 6,000 by 4,000. The PDF was the two-row sample. The TIFF held 24 compressed
+The Old Faithful JPEG was 6,000 by 4,000. The PDF was the two-row sample. The TIFF held 24 compressed
 2,048 by 2,048 planes. The second averaged 64.5. We compared the thumbnail with ImageMagick, the page with
 Poppler, the table with `pdftotext` and the plane with ImageMagick. Every run checked the
 answer and picture hashes. The [benchmark](../benchmark/isolates) gives the commands and errors.

@@ -96,16 +96,29 @@ export class Rules {
     if (!boxes.length) return false
     let left = 100000
     for (const row of rows)
-      for (const [, x, y, w, h] of row)
-        for (let i = 0; i < boxes.length; i += 4)
+      for (const [text, x, y, w, h] of row) {
+        const amount = /^[$€£¥]?[.,]?\d/u.test(text)
+        for (let i = 0; i < boxes.length; i += 4) {
+          if (--left < 0) return true
+          const x0 = boxes[i] ?? 0,
+            y0 = boxes[i + 1] ?? 0
+          const x1 = boxes[i + 2] ?? 0,
+            y1 = boxes[i + 3] ?? 0
+          const wide = x1 - x0,
+            high = y1 - y0
+          // A short stroke beside the digits needs the same check as ink over them. In a wide
+          // cell it can stand far away on the same line.
+          const pad =
+            amount && Math.max(wide, high) <= 1.5 * Math.max(w, h) ? 2 * Math.max(w, h) : 0
+          if (x0 <= x + w + pad && y0 <= y + h + pad && x1 >= x - pad && y1 >= y - pad) return true
           if (
-            --left < 0 ||
-            ((boxes[i] ?? 0) <= x + w &&
-              (boxes[i + 1] ?? 0) <= y + h &&
-              (boxes[i + 2] ?? 0) >= x &&
-              (boxes[i + 3] ?? 0) >= y)
+            amount &&
+            Math.max(wide, high) <= 1.5 * Math.min(w, h) &&
+            (wide > high ? y0 <= y + h && y1 >= y : x0 <= x + w && x1 >= x)
           )
             return true
+        }
+      }
     return false
   }
 }

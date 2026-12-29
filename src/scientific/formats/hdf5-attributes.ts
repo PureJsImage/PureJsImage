@@ -2,6 +2,7 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { halfFloat } from '../../float16.ts'
+import { headerText, savedEncoder } from '../../host-globals.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
 import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import {
@@ -28,6 +29,8 @@ import {
   paddedToEight,
   requireBytes,
 } from './hdf5-values.ts'
+
+const encoder = savedEncoder()
 
 export interface Hdf5AttributeLimits extends Hdf5DatasetMetadataLimits, Hdf5GlobalHeapLimits {
   readonly maxAttributes?: number
@@ -103,13 +106,7 @@ const decodeName = (bytes: Uint8Array, characterSet: 'ascii' | 'utf-8', label: s
   if (characterSet === 'ascii' && content.some((value) => value > 0x7f)) {
     throw invalidInput(`${label} is not ASCII`)
   }
-  try {
-    return new TextDecoder(characterSet === 'ascii' ? 'ascii' : 'utf-8', { fatal: true }).decode(
-      content,
-    )
-  } catch {
-    throw invalidInput(`${label} is not valid ${characterSet.toUpperCase()}`)
-  }
+  return headerText(content, `${label} is not valid ${characterSet.toUpperCase()}`, characterSet)
 }
 
 const parsePrefix = (
@@ -181,7 +178,7 @@ const requestedNames = (
     if (name.length === 0 || name.includes('\0')) {
       throw invalidInput('HDF5 requested attribute name is invalid')
     }
-    const bytes = new TextEncoder().encode(name).byteLength
+    const bytes = encoder.encode(name).byteLength
     if (bytes > maximumNameBytes) {
       throw limitExceeded(`HDF5 requested attribute name exceeds ${maximumNameBytes} bytes`)
     }
@@ -317,7 +314,7 @@ export const readHdf5Attributes = async (
         },
         (data, hash) => {
           const prefix = parsePrefix(data, label, limits)
-          if (hdf5MetadataChecksum(new TextEncoder().encode(prefix.name)) !== hash)
+          if (hdf5MetadataChecksum(encoder.encode(prefix.name)) !== hash)
             throw invalidInput('Invalid dense attribute name hash')
           dense.push(data)
         },
@@ -582,13 +579,9 @@ export const hdf5StringAttributeValue = (attribute: Readonly<Hdf5Attribute>): st
   if (datatype.characterSet === 'ascii' && content.some((value) => value > 0x7f)) {
     throw invalidInput(`HDF5 attribute ${JSON.stringify(attribute.name)} is not ASCII`)
   }
-  try {
-    return new TextDecoder(datatype.characterSet === 'ascii' ? 'ascii' : 'utf-8', {
-      fatal: true,
-    }).decode(content)
-  } catch {
-    throw invalidInput(
-      `HDF5 attribute ${JSON.stringify(attribute.name)} is not valid ${datatype.characterSet.toUpperCase()}`,
-    )
-  }
+  return headerText(
+    content,
+    `HDF5 attribute ${JSON.stringify(attribute.name)} is not valid ${datatype.characterSet.toUpperCase()}`,
+    datatype.characterSet,
+  )
 }

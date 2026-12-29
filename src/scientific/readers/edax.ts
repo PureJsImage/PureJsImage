@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, decoderFor } from '../../host-globals.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
@@ -33,7 +34,7 @@ export interface EdaxOptions {
 }
 
 const components = [{ id: 'counts', kind: 'intensity', unit: 'counts' }] as const
-const magic = new TextEncoder().encode('MAPSPECTRA_DATA\0')
+const magic = asciiBytes('MAPSPECTRA_DATA\0')
 const spd = (b: Uint8Array) => magic.every((v, i) => b[i] === v)
 
 function spectrumInfo(b: Uint8Array, size: number) {
@@ -166,7 +167,7 @@ export function createEdaxReader(options: EdaxOptions = {}): ScientificReader {
       checkFileEnd(end, source.size)
       if (end !== source.size) throw invalidInput('EDAX SPD holds bytes after its map')
       // Read the leaf only for a consistency check. Never pass this field to a resolver.
-      const embedded = new TextDecoder()
+      const embedded = decoderFor()
         .decode(header.subarray(48, 168))
         .split('\0')[0]
         ?.trim()

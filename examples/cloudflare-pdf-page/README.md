@@ -27,18 +27,18 @@ curl --fail-with-body --data-binary @paper.pdf --output page.png "http://localho
 | `width` | 800 | 1 to 1,200 pixels |
 | `format` | `png` | `png`, `jpeg` |
 
-`X-Pages` in the answer is the number of pages. `X-Notes` names what can look different, such as a font that is
-not in the file.
+`X-Pages` in the answer is the number of pages. `X-Notes` names up to 20 things that can look different, such as a
+font that is not in the file. Read it with `decodeURIComponent`.
 
 ## What the Worker refuses
 
 | Status | Reason |
 | --- | --- |
-| 400 | A wrong `page`, `width` or `format`, or an incomplete upload |
+| 400 | A wrong `page`, `width` or `format`, or an upload that is incomplete or takes over 30 s |
 | 411 | No `Content-Length` |
 | 413 | A file over 12 MB, or a page that needs more memory or work than the limits allow, such as a large map |
 | 422 | Not a PDF, a PDF with a password, or a page that is not there |
-| 503 | Another page is being drawn. Send it again after 2 s. |
+| 503 | Another page is being read or drawn. Send it again after 2 s. |
 
 An isolate has 128 MB, and requests can share it. So the Worker reads and draws one page at a time. Our
 [measurements](../../docs/cloudflare-pdf-page.md) show which pages fit.
@@ -46,10 +46,10 @@ An isolate has 128 MB, and requests can share it. So the Worker reads and draws 
 ## Test it
 
 `npm test` starts the Worker in workerd. It draws a small PDF, checks pixels of the PNG and the JPEG, and checks
-the refusals. It leaves out the incomplete upload.
+the refusals. It also checks that a slow upload does not hold up the next page for long.
 
-`npm run memory -- paper.pdf 1 800` measures one page of your own file. It prints the peak of the JavaScript heap and
-ArrayBuffers, the memory of the process and the CPU time. It needs Linux. workerd does not stop at 128 MB on your
+`npm run memory -- paper.pdf 1 800` measures one page of your own file. It samples the JavaScript heap and
+ArrayBuffers before, during and after the job and prints the highest sample, the memory of the process and the CPU time. It needs Linux. workerd does not stop at 128 MB on your
 machine, so run this before you raise `maxWorkingBytes`.
 
 ## Before you deploy

@@ -106,6 +106,24 @@ export class Tables {
     this.#alone = aloneIn(look)
   }
 
+  // Many cells have the same row label or heading. Keep the groups of matching
+  // cells for this page, without its sideways headings made for just one search.
+  readonly #anchors = new Map<string, ReturnType<typeof anchorsOf>>()
+
+  #groups(names: readonly string[]) {
+    const key = JSON.stringify(names)
+    const known = this.#anchors.get(key)
+    if (known) return known
+    const groups = anchorsOf(this.#cells, names)
+    if (
+      this.#anchors.size < 32 &&
+      key.length <= 512 &&
+      groups.reduce((n, group) => n + group.length, 0) <= 64
+    )
+      this.#anchors.set(key, groups)
+    return groups
+  }
+
   #most() {
     return mostRead(this.#cells.length)
   }
@@ -246,8 +264,26 @@ export class Tables {
       : read
   }
 
+  // Checking the same cell for a different question repeats the lookup by
+  // its printed names. Leave large and ambiguous searches out.
+  readonly #found = new Map<string, Cells>()
   find(asked: Asked): Cells {
-    const rowNames = asked.row.length ? anchorsOf(this.#cells, asked.row) : []
+    const key = JSON.stringify(asked)
+    const old = this.#found.get(key)
+    if (old) return old
+    const found = this.#find(asked)
+    const { both, rows, headings, other, names } = found
+    if (
+      both.length === 1 &&
+      this.#found.size < 32 &&
+      key.length <= 512 &&
+      both.length + rows.length + headings.length + other.length + names.length <= 16
+    )
+      this.#found.set(key, found)
+    return found
+  }
+  #find(asked: Asked): Cells {
+    const rowNames = asked.row.length ? this.#groups(asked.row) : []
     let heads = this.#cells
     let more = false
     if (!asked.row.length && asked.heading.length && this.look.sideways.length) {
@@ -266,7 +302,11 @@ export class Tables {
         }),
       ]
     }
-    const headNames = asked.heading.length ? anchorsOf(heads, asked.heading) : []
+    const headNames = !asked.heading.length
+      ? []
+      : heads === this.#cells
+        ? this.#groups(asked.heading)
+        : anchorsOf(heads, asked.heading)
     const whole = [
       ...rowNames.flat().filter((cell) => fitIn(asked.row, cell).level > 1),
       ...headNames.flat().filter((cell) => fitIn(asked.heading, cell).level > 1),

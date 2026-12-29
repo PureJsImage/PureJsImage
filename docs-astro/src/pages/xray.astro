@@ -14,7 +14,17 @@ import SiteLayout from '../layouts/SiteLayout.astro'
     </section>
     <button id="xray-cancel" type="button" disabled>Cancel inspection</button>
     <button id="xray-sample" type="button">Try a sample PNG</button>
-    <p id="xray-status" role="status">Choose a local file or enter a remote URL.</p>
+    <button id="xray-tiles" type="button">Read 64 × 64 pixels of a tiled TIFF</button>
+    <p id="xray-status" role="status" aria-atomic="true">Choose a local file or enter a remote URL.</p>
+    <section id="xray-region" hidden>
+      <h2>Bytes fetched for the region</h2>
+      <p id="xray-total"></p>
+      <p id="xray-values"></p>
+      <details><summary>HTTP byte ranges</summary>
+        <p>Each line includes both ends of a range. The total counts response bodies, including repeated bytes. Each read requests the exact range from the server.</p>
+        <pre id="xray-ranges"></pre>
+      </details>
+    </section>
     <section class="xray-grid">
       <article><h2>Source summary</h2><p id="xray-summary">No source open.</p><div class="xray-coverage-track" aria-label="Unique source byte coverage"><span id="xray-coverage"></span></div></article>
       <article><h2>Managed memory</h2><p id="xray-memory">No managed allocations recorded.</p><p><small>This counts only memory that PureJsImage tracks. Total memory use in the browser can be higher.</small></p></article>
@@ -30,6 +40,12 @@ import SiteLayout from '../layouts/SiteLayout.astro'
   </main>
   <script type="module" src="/assets/xray.js"></script>
   <style>
-    .xray-inputs,.xray-grid{display:grid;gap:1rem}.xray-inputs{grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));margin:2rem 0}.xray-inputs label{display:grid;gap:.5rem;padding:1rem;border:1px solid var(--border-color,#ccc);border-radius:.75rem}.xray-inputs label span{display:flex;gap:.5rem}.xray-inputs input{min-width:0;width:100%}.xray-grid{grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));margin:1.5rem 0}.xray-grid article{min-width:0;padding:1rem;border:1px solid var(--border-color,#ccc);border-radius:.75rem}.xray-grid pre{max-height:24rem;overflow:auto;font-size:.75rem;white-space:pre-wrap}.xray-coverage-track{height:.75rem;background:#dfe5e8;border-radius:1rem;overflow:hidden}.xray-coverage-track span{display:block;width:0;height:100%;background:#0b7b6c;transition:width .2s}
+    #xray-region { margin-block: 1.5rem; }
+    #xray-region h2 { font-size: 1.4rem; }
+    #xray-ranges { overflow: auto; }
+    #main { overflow-wrap: anywhere; }
+    #main button { margin-block: .4rem; }
+    #main select { max-width: 100%; }
+    .xray-inputs,.xray-grid{display:grid;gap:1rem}.xray-inputs{grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));margin:2rem 0}.xray-inputs label{display:grid;gap:.5rem;padding:1rem;border:1px solid var(--border-color,#ccc);border-radius:.75rem}.xray-inputs label span{display:flex;gap:.5rem}.xray-inputs input{min-width:0;width:100%}.xray-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));margin:1.5rem 0}.xray-grid article{min-width:0;padding:1rem;border:1px solid var(--border-color,#ccc);border-radius:.75rem}.xray-grid pre{max-height:24rem;overflow:auto;font-size:.75rem;white-space:pre-wrap}.xray-coverage-track{height:.75rem;background:#dfe5e8;border-radius:1rem;overflow:hidden}.xray-coverage-track span{display:block;width:0;height:100%;background:#0b7b6c;transition:width .2s}
   </style>
 </SiteLayout>

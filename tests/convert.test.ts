@@ -1,13 +1,18 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import { Writable } from 'node:stream'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { run as replay } from '../src/blocks/node.ts'
+import { answered, refused } from '../src/cli/answer.ts'
+import type { CommandHost } from '../src/cli/host.ts'
+import { nodeHost } from '../src/cli/node-host.ts'
 import { allCodecs } from '../src/codec-entries/all.ts'
 import { chooseImage } from '../src/convert/choice.ts'
 import { convertCommand } from '../src/convert/cli.ts'
+import { convertWith } from '../src/convert/command.ts'
 import { convert as convertPortable } from '../src/convert/index.ts'
 import {
   ChoiceError,
@@ -17,11 +22,15 @@ import {
   explainConvert,
 } from '../src/convert/node.ts'
 import { checkRecipe } from '../src/convert/recipe.ts'
+import { ImageError } from '../src/errors.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { discover } from '../src/inspect/discover.ts'
+import { inspect } from '../src/inspect/index.ts'
 import { type Session, withInput } from '../src/inspect/inspect.ts'
 import { localInput } from '../src/inspect/node-input.ts'
+import { nodeSink } from '../src/node-streams.ts'
 import type { ImageSink } from '../src/sink.ts'
+import { webSink } from '../src/streams.ts'
 import { tiff } from './support/programs/files.ts'
 import { readTiff } from './support/programs/read-values.ts'
 
@@ -95,7 +104,13 @@ describe('convert recipe', () => {
   it('suggests the closest option before opening the input', async () => {
     const options = { name: 'photo.png', reder: 'png' }
     await expect(convertPortable(new Uint8Array(), { format: 'png' }, options)).rejects.toThrow(
-      'Valid options: reader, name, companions, limits, signal, codecs, sink.',
+      'Valid options: reader, name, companions, limits, signal, codecs, sink, maxManagedBytes.',
+    )
+    await expect(explainConvert(files.jpeg, { format: 'png' }, options)).rejects.toThrow(
+      'Valid options: reader, name, companions, limits, signal, codecs, destination, maxManagedBytes.',
+    )
+    await expect(convertMany(files.jpeg, { one: { format: 'png' } }, options)).rejects.toThrow(
+      'Valid options: reader, name, companions, limits, signal, codecs.',
     )
   })
 
@@ -286,14 +301,76 @@ describe('convert size limits', () => {
     expect(Buffer.from(text.bytes).toString('base64').length).toBeLessThanOrEqual(1000)
   })
 
+  it('reduces the long side even when the width rounds back to one pixel', async () => {
+    const input = await images.create({ width: 1, height: 6000 }).png().toUint8Array()
+    await expect(
+      convertPortable(
+        input,
+        { format: 'jpeg', maxBytes: 10 },
+        { signal: AbortSignal.timeout(2000) },
+      ),
+    ).rejects.toThrow('No file fits with "maxBytes" set to 10')
+  })
+
   it('says how close it came when no file fits', async () => {
     const error = await failure(convert(files.jpeg, { format: 'jpeg', maxBytes: 100 }))
     expect(error).toMatchObject({ code: 'LIMIT_EXCEEDED' })
     expect(error?.message).toMatch(
-      /^No file fits in 100 bytes\. The smallest was [\d,]+ bytes: JPEG at quality \d+, 32 x 21 pixels\. Raise the limit\.$/u,
+      /^No file fits with "maxBytes" set to 100\. The smallest was [\d,]+ bytes \(JPEG at quality \d+, 32 x 21 pixels\)\. Raise the limit\.$/u,
     )
     const fixed = { format: 'png', width: 40, height: 40, fit: 'cover', maxBytes: 100 } as const
     await expect(convert(files.jpeg, fixed)).rejects.toThrow('set a smaller width and height')
+  })
+
+  it('reports the tightest limit in the units of the caller and gives ties to maxBytes', async () => {
+    const recipe = { format: 'jpeg', width: 40, height: 40, fit: 'fill' } as const
+    const { bytes } = await convert(files.jpeg, { ...recipe, quality: 1 })
+    const encoded = Buffer.from(bytes).toString('base64').length
+    for (const [limits, limit, smallest] of [
+      [{ maxBytes: 100 }, 'maxBytes', bytes.length],
+      [{ maxBase64Bytes: 128 }, 'maxBase64Bytes', encoded],
+      [{ maxBytes: 100, maxBase64Bytes: 131 }, 'maxBase64Bytes', encoded],
+      [{ maxBytes: 96, maxBase64Bytes: 131 }, 'maxBytes', bytes.length],
+      [{ maxBytes: 95, maxBase64Bytes: 131 }, 'maxBytes', bytes.length],
+    ] as const) {
+      const request: ConvertRecipe = { ...recipe, ...limits }
+      const error = await failure(convert(files.jpeg, request))
+      if (!(error instanceof ImageError)) throw error
+      expect(error.code).toBe('LIMIT_EXCEEDED')
+      expect(error.details).toEqual({
+        stage: 'encode',
+        limit,
+        unit: 'bytes',
+        allowed: request[limit],
+        smallest,
+        bytesWritten: 0,
+      })
+      expect(error.message).toContain(`"${limit}" set to ${request[limit]}`)
+      if (limit === 'maxBase64Bytes') expect(error.message).toContain('96 file bytes')
+    }
+  })
+
+  it('reports the same failure for managed trials and writes nothing to a sink', async () => {
+    const recipe = {
+      format: 'jpeg',
+      width: 40,
+      height: 40,
+      fit: 'fill',
+      maxBase64Bytes: 128,
+    } as const
+    const sink = { write: vi.fn(), close: vi.fn(), abort: vi.fn() }
+    const error = await failure(convert(files.jpeg, recipe))
+    if (!(error instanceof ImageError)) throw error
+    const maxManagedBytes = 8 << 20
+    const expected = { code: 'LIMIT_EXCEEDED', details: error.details }
+    await expect(convert(files.jpeg, recipe, { maxManagedBytes })).rejects.toMatchObject(expected)
+    await expect(convert(files.jpeg, recipe, { sink })).rejects.toMatchObject(expected)
+    await expect(convert(files.jpeg, recipe, { sink, maxManagedBytes })).rejects.toMatchObject(
+      expected,
+    )
+    expect(sink.write).not.toHaveBeenCalled()
+    expect(sink.close).not.toHaveBeenCalled()
+    expect(sink.abort).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -697,6 +774,201 @@ describe('convert outputs', () => {
     }
   })
 
+  it('reports partial writes on a damaged photo and leaves source errors alone', async () => {
+    const recipe = { format: 'jpeg', width: 60 } as const
+    const maxManagedBytes = 16 << 20
+    let written = 0
+    const sink: ImageSink = {
+      async write(chunk) {
+        written += chunk.length
+      },
+      async close() {},
+      async abort() {},
+    }
+    const cut = files.jpeg.subarray(0, Math.floor(files.jpeg.length * 0.8))
+    const ordinary = await failure(convert(cut, recipe))
+    const limited = await failure(convert(cut, recipe, { sink, maxManagedBytes }))
+    expect(limited).toMatchObject({
+      code: 'TRUNCATED_INPUT',
+      message: ordinary?.message,
+      details: { bytesWritten: written },
+    })
+    expect(written).toBeGreaterThan(0)
+    const error = Object.freeze(new ImageError('INVALID_INPUT', 'read failed'))
+    const source = {
+      size: 100,
+      async read() {
+        throw error
+      },
+    }
+    await expect(convert(source, recipe, { sink, maxManagedBytes })).rejects.toBe(error)
+    expect(error.details).toBeUndefined()
+    const cause = new Error('read failed')
+    const failed = {
+      size: 100,
+      async read() {
+        throw cause
+      },
+    }
+    const wrapped = await failure(convert(failed, recipe, { sink, maxManagedBytes }))
+    expect(wrapped).toMatchObject({ code: 'INVALID_INPUT', details: { bytesWritten: 0 } })
+    expect(wrapped?.cause).toBe(cause)
+  })
+
+  it('names only missing host classes and keeps the caller error as the cause', async () => {
+    const run = (error: ReferenceError) =>
+      convert(
+        files.jpeg,
+        { format: 'jpeg' },
+        {
+          sink: {
+            async write() {
+              throw error
+            },
+            async close() {},
+            async abort() {},
+          },
+        },
+      )
+    const other = new ReferenceError('TextTranscoder is not defined')
+    await expect(run(other)).rejects.toBe(other)
+    const missing = new ReferenceError('TextDecoder is not defined')
+    vi.stubGlobal('TextDecoder', undefined)
+    try {
+      const error = await failure(run(missing))
+      expect(error).toMatchObject({ details: { missing: 'TextDecoder' } })
+      expect(error?.cause).toBe(missing)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps the original cause when a JPEG read fails after output starts', async () => {
+    // The scan extends past the first 256 KiB read.
+    const raw = { width: 384, height: 288, channels: 3 } as const
+    const pixels = Uint8Array.from(
+      { length: raw.width * raw.height * 3 },
+      (_, i) => (i * 17) ^ (i >>> 5),
+    )
+    const jpeg = await sharp(pixels, { raw })
+      .jpeg({ quality: 100, chromaSubsampling: '4:4:4' })
+      .toBuffer()
+    const cause = new Error('read failed')
+    const source = {
+      size: jpeg.length,
+      async read(offset: number, length: number) {
+        if (offset > 0) throw cause
+        return jpeg.subarray(offset, offset + length)
+      },
+    }
+    let written = 0
+    const sink: ImageSink = {
+      async write(chunk) {
+        written += chunk.length
+      },
+      async close() {},
+      async abort() {},
+    }
+    const error = await failure(
+      convert(source, { format: 'jpeg', width: 24 }, { sink, maxManagedBytes: 16 << 20 }),
+    )
+    expect(written).toBeGreaterThan(0)
+    expect(error).toMatchObject({ code: 'INVALID_INPUT', details: { bytesWritten: written } })
+    expect(error?.cause).toBe(cause)
+  })
+
+  it('keeps a successful close when cancellation follows it', async () => {
+    const controller = new AbortController()
+    let written = 0
+    const sink: ImageSink = {
+      async write(chunk) {
+        written += chunk.length
+      },
+      async close() {
+        queueMicrotask(() => controller.abort())
+      },
+      async abort() {},
+    }
+    const options = { sink, signal: controller.signal, maxManagedBytes: 16 << 20 }
+    const result = await convert(files.jpeg, { format: 'jpeg', width: 60 }, options)
+    expect(controller.signal.aborted).toBe(true)
+    expect(written).toBeGreaterThan(0)
+    expect(result.size).toBe(written)
+  })
+
+  it('keeps the write failure when cancellation arrives during sink cleanup', async () => {
+    const first = new Error('write failed')
+    for (const limits of [{}, { maxManagedBytes: 16 << 20 }]) {
+      const controller = new AbortController()
+      const sink: ImageSink = {
+        async write() {
+          throw first
+        },
+        async close() {},
+        async abort() {
+          controller.abort()
+        },
+      }
+      const options = { ...limits, sink, signal: controller.signal }
+      await expect(convert(files.jpeg, { format: 'jpeg', width: 60 }, options)).rejects.toBe(first)
+      expect(controller.signal.aborted).toBe(true)
+    }
+  })
+
+  it('cancels blocked web and Node writes with the conversion signal', async () => {
+    for (const format of ['jpeg', 'png'] as const) {
+      const input = format === 'jpeg' ? files.jpeg : files.clear
+      for (const limits of [{}, { maxManagedBytes: 16 << 20 }]) {
+        for (const web of [true, false]) {
+          const controller = new AbortController()
+          const reason = new Error('stop')
+          const stop = () => queueMicrotask(() => controller.abort(reason))
+          const sink = web
+            ? webSink(
+                new WritableStream({
+                  write() {
+                    stop()
+                    return new Promise<void>(() => {})
+                  },
+                }),
+              )
+            : nodeSink(new Writable({ write: stop }))
+          const work = (web ? convertPortable : convert)(
+            input,
+            { format, width: 60 },
+            { ...limits, sink, signal: controller.signal },
+          )
+          await expect(work).rejects.toBe(reason)
+        }
+      }
+    }
+  })
+
+  it('keeps a write error when abort throws or rejects and calls abort once', async () => {
+    const error = Object.freeze(new ImageError('INVALID_INPUT', 'disk full'))
+    for (const limits of [{}, { maxManagedBytes: 16 << 20 }]) {
+      for (const sync of [true, false]) {
+        let aborts = 0
+        const sink: ImageSink = {
+          async write() {
+            throw error
+          },
+          async close() {},
+          abort() {
+            aborts++
+            if (sync) throw new Error('cleanup failed')
+            return Promise.reject(new Error('cleanup failed'))
+          },
+        }
+        await expect(
+          convert(files.jpeg, { format: 'jpeg', width: 60 }, { ...limits, sink }),
+        ).rejects.toBe(error)
+        expect(aborts).toBe(1)
+        expect(error.details).toBeUndefined()
+      }
+    }
+  })
+
   it('explains the work without decoding', async () => {
     const recipe = { format: 'jpeg', width: 30 } as const
     const plan = await explainConvert(files.turned, recipe)
@@ -823,6 +1095,56 @@ describe('convert choices', () => {
   })
 })
 
+it.each(['maxWorkingBytes', 'maxDecodedBytes'] as const)(
+  'reports the byte limit behind the canvas pixel cap for %s',
+  async (limit) => {
+    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } })
+      .png()
+      .toBuffer()
+    const limits = { maxPixels: 100000, [limit]: 1024 }
+    const recipe = { format: 'png', width: 8 } as const
+    await expect(convert(png, recipe, { limits })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining(limit),
+      details: { stage: 'decode', limit, unit: 'bytes', allowed: 1024, required: 16384 },
+    })
+    await expect(
+      convert(png, recipe, { limits: { ...limits, [limit]: 16384 } }),
+    ).resolves.toMatchObject({ width: 8 })
+  },
+)
+
+it.each(['maxWorkingBytes', 'maxDecodedBytes'] as const)(
+  'converts a TIFF after raising %s to each value that an error gives',
+  async (limit) => {
+    const file = await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } })
+      .toColourspace('cmyk')
+      .tiff({ compression: 'none' })
+      .toBuffer()
+    let allowed = 1024
+    for (let tries = 0; tries < 3; tries++) {
+      const limits = { maxPixels: 100000, [limit]: allowed }
+      try {
+        const { width } = await convert(file, { format: 'png', width: 8 }, { limits })
+        expect([width, tries]).toEqual([8, 2])
+        return
+      } catch (error) {
+        if (!(error instanceof ImageError)) throw error
+        expect(error.details).toMatchObject({ limit, allowed, unit: 'bytes' })
+        allowed = error.details?.required ?? 0
+      }
+    }
+    throw new Error('The values in the errors were not enough')
+  },
+)
+
+it('checks a forced ENVI reader against the file signature before advising a companion', async () => {
+  const options = { name: 'photo.jpg', reader: 'envi' }
+  const message = (await inspect(files.jpeg, options)).message
+  expect(message).toContain('inspect without "reader"')
+  await expect(convert(files.jpeg, { format: 'png' }, options)).rejects.toThrow(message)
+})
+
 describe('convert command', () => {
   let folder = ''
   beforeAll(async () => {
@@ -832,6 +1154,199 @@ describe('convert command', () => {
   afterAll(() => rm(folder, { recursive: true, force: true }))
   const { signal } = new AbortController()
   const run = (...args: string[]) => convertCommand(args, signal)
+
+  it('reports the input error before refusing a reader with a memory limit', async () => {
+    const empty = join(folder, 'empty.jpg')
+    const text = join(folder, 'text.txt')
+    const envi = join(folder, 'data.hdr')
+    await writeFile(empty, '')
+    await writeFile(text, 'plain words')
+    await writeFile(envi, 'ENVI\nsamples = 4\n')
+    for (const [input, code, reason] of [
+      [join(folder, 'missing.jpg'), 'INVALID_INPUT', 'There is no file'],
+      [folder, 'INVALID_INPUT', 'is a folder'],
+      [empty, 'UNSUPPORTED_FORMAT', 'The file is empty.'],
+      [text, 'UNSUPPORTED_FORMAT', 'No reader confirmed this input.'],
+      [envi, 'UNSUPPORTED_OPERATION', 'no managed memory bound'],
+    ] as const) {
+      const args = [input, join(folder, 'unused.jpg'), '--width', '40']
+      await expect(run(...args, '--max-managed-bytes', '90000000')).rejects.toMatchObject({
+        code,
+        message: expect.stringContaining(reason),
+        details: { bytesWritten: 0 },
+      })
+    }
+  })
+
+  it('names flags for a photo selection and for a managed resize', async () => {
+    const args = [join(folder, 'photo.jpg'), join(folder, 'bad.jpg')]
+    await expect(run(...args, '--page', '1')).rejects.toThrow(
+      'Use --page only for PDF files. In other files set --frame to a page or --dataset',
+    )
+    await expect(run(...args, '--max-base64-bytes', '1')).rejects.toThrow('--max-base64-bytes')
+    await expect(
+      run(...args, '--width', '40', '--max-managed-bytes', '4000000', '--max-bytes', '900'),
+    ).rejects.toThrow('With --fit inside, --max-bytes or --max-base64-bytes')
+  })
+
+  it('prints the plan without creating an output', async () => {
+    const output = join(folder, 'plan.jpg')
+    const args = [join(folder, 'photo.jpg'), output, '--width', '40', '--explain']
+    const reply = answered(await run(...args), args, basename)
+    expect(reply.exitCode).toBe(0)
+    expect(JSON.parse(reply.stdout)).toMatchObject({ output, plan: { width: 40, height: 60 } })
+    expect(await readdir(folder)).not.toContain('plan.jpg')
+  })
+
+  it.each(['0', '1.5', '9007199254740992'])(
+    'rejects --max-managed-bytes %s before opening a file',
+    async (value) => {
+      await expect(run('missing', 'unused.jpg', '--max-managed-bytes', value)).rejects.toThrow(
+        '--max-managed-bytes',
+      )
+    },
+  )
+
+  it.each([1, 1000, 262144, 1579109, 3676261])(
+    'gives one usable retry at a budget of %i',
+    async (allowed) => {
+      const input = join(folder, `plain-${allowed}.jpg`)
+      await writeFile(input, files.jpeg)
+      const output = join(folder, `retry-${allowed}.jpg`)
+      const args = [input, output, '--width', '40', '--max-managed-bytes']
+      const error = await failure(run(...args, String(allowed)))
+      if (!(error instanceof ImageError)) throw error
+      const reply = refused(error, ['convert', ...args, String(allowed)], basename, false, '')
+      const plan = await run(...args, String(allowed), '--explain')
+      if (!('plan' in plan)) throw new Error('Missing plan')
+      const full = plan.plan.managedMemory?.requiredBytes
+      if (!full) throw new Error('Missing bound')
+      if (error.details?.required === undefined) {
+        expect(error.message).toMatch(/at least .*explainConvert/)
+        expect(reply.stderr).toContain('--explain')
+        expect(reply.stderr).not.toContain('retry with')
+      } else {
+        expect(error.details.required).toBe(full)
+        expect(reply.stderr).toContain(`--max-managed-bytes ${full}`)
+      }
+      await expect(run(...args, String(full))).resolves.toMatchObject({ width: 40 })
+    },
+  )
+
+  it('uses the same recipe and file sink for a budgeted plan and write', async () => {
+    const photo = join(folder, 'photo.jpg')
+    const output = join(folder, 'budget.jpg')
+    const args = [photo, output, '--width', '40', '--max-managed-bytes', '8000000']
+    const memory = {
+      status: 'fits',
+      destination: 'sink',
+      maxBytes: 8000000,
+      requiredBytes: 1234,
+      buffers: [],
+      reason: 'Fits.',
+    } as const
+    const host: CommandHost<string | URL> = {
+      ...nodeHost,
+      async explainConvert(file, recipe, { maxManagedBytes, destination, ...options }) {
+        expect([maxManagedBytes, destination]).toEqual([memory.maxBytes, 'sink'])
+        expect(recipe).toEqual({ width: 40, format: 'jpeg' })
+        return { ...(await explainConvert(file, recipe, options)), managedMemory: memory }
+      },
+      async convertTo(path, file, recipe, { maxManagedBytes, ...options }) {
+        expect(maxManagedBytes).toBe(memory.maxBytes)
+        expect(recipe).toEqual({ width: 40, format: 'jpeg' })
+        return nodeHost.convertTo(path, file, recipe, options)
+      },
+      async convert() {
+        throw Error('Collected the output')
+      },
+    }
+    const report = await convertWith(host, [...args, '--explain'], signal)
+    expect(JSON.parse(answered(report, args, basename).stdout).plan.managedMemory).toEqual(memory)
+    expect(await readdir(folder)).not.toContain('budget.jpg')
+    const written = await convertWith(host, args, signal)
+    expect(written).toMatchObject({ output, width: 40, height: 60 })
+    expect(
+      same(await readFile(output), (await convert(photo, { width: 40, format: 'jpeg' })).bytes),
+    ).toBe(true)
+    await expect(convertWith(host, args, signal)).rejects.toThrow('exists already')
+  })
+
+  it('discards the staged file when --accept chooses a different extension', async () => {
+    const before = await readdir(folder)
+    await expect(
+      nodeHost.convertTo(
+        join(folder, 'wrong.png'),
+        join(folder, 'photo.jpg'),
+        { accept: ['jpeg'] },
+        { signal },
+      ),
+    ).rejects.toThrow('ends in .png')
+    expect(await readdir(folder)).toEqual(before)
+  })
+
+  it.each([1234, undefined])(
+    'reports a budget refusal with required bytes %s and preserves the error',
+    async (required) => {
+      const args = ['photo.jpg', 'refused.jpg', '--max-managed-bytes', '1000']
+      const details = {
+        stage: 'plan',
+        limit: 'maxManagedBytes',
+        unit: 'bytes',
+        allowed: 1000,
+        bytesWritten: 0,
+        ...(required && { required }),
+      } as const
+      const reason = new ImageError(
+        required ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION',
+        'Cannot fit.',
+        { details },
+      )
+      const host = {
+        ...nodeHost,
+        async convertTo() {
+          throw reason
+        },
+      }
+      await expect(convertWith(host, args, signal)).rejects.toBe(reason)
+      const result = refused(reason, ['convert', ...args], basename, false, '')
+      expect(result.exitCode).toBe(1)
+      expect(JSON.parse(result.stderr).error).toMatchObject({
+        code: reason.code,
+        details,
+        message: expect.stringContaining(required ? '--max-managed-bytes 1234' : 'No known retry'),
+      })
+    },
+  )
+
+  it('keeps cancellation separate from choices and hides the reason', async () => {
+    const controller = new AbortController()
+    const reason = new ImageError('CHOOSE_READER', 'private')
+    const args = ['source.jpg', 'new.png']
+    const host = {
+      ...nodeHost,
+      async open() {
+        controller.abort(reason)
+        throw reason
+      },
+    }
+    await expect(convertWith(host, args, controller.signal)).rejects.toBe(reason)
+    const result = refused(reason, ['convert', ...args], basename, true, '')
+    expect(result.exitCode).toBe(130)
+    expect(JSON.parse(result.stderr).error).toEqual({
+      code: 'ABORTED',
+      message: 'Command cancelled',
+    })
+  })
+
+  it('refuses to draw a PDF outside the budget', async () => {
+    await expect(
+      run('missing.pdf', 'new.png', '--max-managed-bytes', '1000'),
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      details: { stage: 'plan', allowed: 1000, bytesWritten: 0 },
+    })
+  })
 
   it('uses --background for a PNG', async () => {
     const input = join(folder, 'logo.png')
@@ -859,6 +1374,39 @@ describe('convert command', () => {
     await expect(run(photo, join(folder, 'a.png'), '--max-pixels', '0')).rejects.toThrow(
       '--max-pixels is 0. Use a whole number of at least 1.',
     )
+  })
+
+  it('reports the Base64 limit in the JSON error on standard error', async () => {
+    const output = join(folder, 'too-large.png')
+    const { bytes } = await convert(files.turned, { format: 'png', width: 20 })
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        'src/analysis/measurements/cli.ts',
+        'convert',
+        join(folder, 'photo.jpg'),
+        output,
+        '--width',
+        '20',
+        '--max-base64-bytes',
+        '128',
+      ],
+      { encoding: 'utf8', timeout: 15_000 },
+    )
+    expect([status, stdout]).toEqual([1, ''])
+    expect(JSON.parse(stderr).error).toEqual({
+      code: 'LIMIT_EXCEEDED',
+      message: expect.stringContaining('--max-base64-bytes set to 128 (96 file bytes)'),
+      details: {
+        stage: 'encode',
+        limit: 'maxBase64Bytes',
+        unit: 'bytes',
+        allowed: 128,
+        smallest: Buffer.from(bytes).toString('base64').length,
+        bytesWritten: 0,
+      },
+    })
+    expect(await readdir(folder)).not.toContain('too-large.png')
   })
 
   it('asks for a choice with exit code 2 and the suggestion on standard output', () => {

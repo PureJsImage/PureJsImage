@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -30,7 +31,7 @@ const signature = /^Grid dim="\d+ x \d+"\r?\nGrid settings=/u
 const readHeader = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   const budget = Math.min(source.size, 262_144)
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   // One character per byte keeps the binary offset exact even for non-ASCII units.
   let text = ''
   const marker = /\n:HEADER_END:\r?\n/gu
@@ -330,11 +331,10 @@ const dataset = (
 
 export const nanonis3dsReader: ScientificReader = Object.freeze({
   descriptor: nanonis3dsReaderDescriptor,
-  matchesHeader: (bytes: Uint8Array) =>
-    signature.test(new TextDecoder().decode(bytes.subarray(0, 96))),
+  matchesHeader: (bytes: Uint8Array) => signature.test(decoderFor().decode(bytes.subarray(0, 96))),
   async probe(context: Readonly<ScientificOpenContext>) {
     const prefix = await context.primary.source.read(0, 96, context)
-    return { confidence: signature.test(new TextDecoder().decode(prefix)) ? 1 : 0 }
+    return { confidence: signature.test(decoderFor().decode(prefix)) ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const { source } = context.primary

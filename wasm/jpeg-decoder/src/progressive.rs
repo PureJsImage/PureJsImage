@@ -11,6 +11,7 @@ pub(super) struct Scan {
     low: u8,
     count: usize,
     eob: u32,
+    lengths: [usize; COMPONENTS],
     stride: usize,
     minimum_mask: bool,
     band: u64,
@@ -27,6 +28,7 @@ impl Scan {
             low: 0,
             count: 0,
             eob: 0,
+            lengths: [0; COMPONENTS],
             stride: 0,
             minimum_mask: false,
             band: 0,
@@ -47,6 +49,8 @@ pub extern "C" fn jpeg_progressive_scan(
     interval: u32,
     stride: usize,
     minimum_mask: u32,
+    second_stride: usize,
+    third_stride: usize,
 ) -> u32 {
     let s = scratch();
     s.state.initialized = false;
@@ -80,7 +84,16 @@ pub extern "C" fn jpeg_progressive_scan(
         ..Default::default()
     };
     let mut blocks = 0;
-    for c in 0..count {
+    // DC scans can interleave blocks of different sizes in scan order.
+    for (c, side) in [stride, second_stride, third_stride]
+        .into_iter()
+        .take(count)
+        .enumerate()
+    {
+        if !matches!(side, 1 | 2 | 4 | 8) {
+            return ERROR_CONFIGURATION;
+        }
+        scan.lengths[c] = side * side;
         let h = usize::from(s.horizontal_sampling[c]);
         let v = usize::from(s.vertical_sampling[c]);
         if !(1..=4).contains(&h) || !(1..=4).contains(&v) {
@@ -395,10 +408,10 @@ pub extern "C" fn jpeg_progressive_batch(
     }
     let mut starts = [0; COMPONENTS];
     let mut required = 0;
-    let block_length = scan.stride * scan.stride;
+
     for (c, start) in starts.iter_mut().enumerate().take(scan.count) {
         *start = required;
-        required += columns * scan.across[c] * scan.down[c] * block_length;
+        required += columns * scan.across[c] * scan.down[c] * scan.lengths[c];
     }
     let mask_words = if scan.start != 0 && scan.stride < BLOCK {
         columns * 4
@@ -434,6 +447,7 @@ pub extern "C" fn jpeg_progressive_batch(
             s.scan.eob = 0;
         }
         if scan.start != 0 {
+            let block_length = scan.lengths[0];
             let values = &mut tile[x * block_length..(x + 1) * block_length];
             let result = if scan.stride == BLOCK {
                 let mut block = AcBlock::<false> {
@@ -468,6 +482,7 @@ pub extern "C" fn jpeg_progressive_batch(
         } else {
             for (c, &start) in starts.iter().enumerate().take(scan.count) {
                 let h = scan.across[c];
+                let block_length = scan.lengths[c];
                 for by in 0..scan.down[c] {
                     let base = start + (by * columns + x) * h * block_length;
                     for bx in 0..h {
@@ -489,20 +504,29 @@ pub(super) fn reconstruct(s: &mut Scratch, buffer: usize) -> Result<(), u32> {
     if s.state.input_offset == s.state.input_length {
         return Err(STATUS_NEED_INPUT);
     }
-    let size = s.state.block_size;
+
     // SAFETY: start checks that this aligned row is wholly inside linear
     // memory, past static scratch and disjoint from both reconstruction planes.
-    let values = unsafe {
+    let mut values = unsafe {
         core::slice::from_raw_parts(
             s.state.input_pointer as *const i16,
             s.state.input_length / 2,
         )
     };
-    let stride = s.state.coefficient_stride;
-    let mut blocks = values.chunks_exact(stride * stride);
     for c in 0..COMPONENTS {
+        let size = s.state.block_sizes[c];
+        let stride = if c == 0 {
+            s.state.coefficient_stride
+        } else {
+            s.state.chroma_stride
+        };
         let columns = s.state.plane_widths[c] / size;
         let rows = s.state.plane_core_heights[c] / size;
+        let (plane, rest) = values
+            .split_at_checked(columns * rows * stride * stride)
+            .ok_or(ERROR_CAPACITY)?;
+        values = rest;
+        let mut blocks = plane.chunks_exact(stride * stride);
         for y in 0..rows {
             for x in 0..columns {
                 let block = blocks.next().ok_or(ERROR_CAPACITY)?;
@@ -526,4 +550,22 @@ pub(super) fn reconstruct(s: &mut Scratch, buffer: usize) -> Result<(), u32> {
     s.state.input_offset = s.state.input_length;
     s.state.next_row += 1;
     Ok(())
+}
+
+#[test]
+fn dc_refinement_uses_scan_order() {
+    // The scan selects Cb, Y, Cr. Only the Y blocks have a two-sample side.
+    let s = scratch();
+    s.horizontal_sampling = [1, 2, 1];
+    s.vertical_sampling = [1, 2, 1];
+    assert_eq!(
+        jpeg_progressive_scan(0, 0, 1, 0, 3, 0, 4, 0, 2, 4),
+        STATUS_OK
+    );
+    assert_eq!(scratch().scan.lengths, [16, 4, 16]);
+    assert_eq!(
+        jpeg_progressive_scan(0, 0, 1, 0, 3, 0, 4, 0, 2, 3),
+        ERROR_CONFIGURATION
+    );
+    assert_eq!(scratch().scan.count, 0);
 }

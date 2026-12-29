@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor, ScientificMetadataObject } from '../dataset.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -15,9 +16,7 @@ export const textHeader = (prefix: Uint8Array) => !prefix.includes(0)
 
 export const fieldPrefix = async (context: Readonly<ScientificOpenContext>) => {
   const source = context.primary.source
-  return new TextDecoder().decode(
-    await readExactly(source, 0, Math.min(source.size, 4096), context),
-  )
+  return decoderFor().decode(await readExactly(source, 0, Math.min(source.size, 4096), context))
 }
 
 export const fieldNumber = (token: string | undefined) => {
@@ -57,7 +56,7 @@ export const cellVolume = ([a, b, c]: FieldBasis) => {
 // store only canonical samples. All grids in an XSF file share the byte cap.
 export class FieldText {
   readonly #context: Readonly<ScientificOpenContext>
-  readonly #decoder = new TextDecoder()
+  readonly #decoder = decoderFor()
   #offset = 0
   #text = ''
   #position = 0

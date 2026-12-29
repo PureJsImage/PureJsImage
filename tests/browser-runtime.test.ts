@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events'
 import { globSync, readFileSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,7 @@ import { createImageLibrary } from '../src/browser.ts'
 import { browserRuntime } from '../src/browser-runtime.ts'
 import { jpegCodec } from '../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
+import { serveImageWorker } from '../src/worker.ts'
 import { failPngOutput } from './helpers/browser-png-output.ts'
 
 const inputPng = (): Uint8Array => {
@@ -19,6 +21,33 @@ const inputPng = (): Uint8Array => {
 
 describe('browser image library', () => {
   const images = createImageLibrary([pngCodec, jpegCodec])
+
+  it('reports pixel limits from a browser input', async () => {
+    const image = await images.open(inputPng(), { limits: { maxPixels: 5 } })
+    await expect(image.metadata()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: { limit: 'maxPixels', unit: 'pixels', allowed: 5, required: 6 },
+    })
+  })
+
+  it('releases the old message listener when a worker module runs again', () => {
+    const worker = new EventTarget()
+    vi.stubGlobal(Symbol.for('purejsimage.worker'), undefined)
+    vi.stubGlobal('postMessage', vi.fn())
+    vi.stubGlobal('addEventListener', worker.addEventListener.bind(worker))
+    vi.stubGlobal('removeEventListener', worker.removeEventListener.bind(worker))
+    try {
+      serveImageWorker(images)
+      const [first] = getEventListeners(worker, 'message')
+      expect(first).toBeDefined()
+      serveImageWorker(createImageLibrary([jpegCodec]))
+      const listeners = getEventListeners(worker, 'message')
+      expect(listeners).toHaveLength(1)
+      expect(listeners).not.toContain(first)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 
   it('accepts Blob input and returns Uint8Array and Blob output', async () => {
     const image = await images.open(new Blob([Uint8Array.from(inputPng())]))

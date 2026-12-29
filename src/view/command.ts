@@ -160,7 +160,7 @@ function choiceOf(program: string, error: unknown, file: string, values: Values)
     error instanceof StepError ||
     (error instanceof ImageError && error.constructor === ImageError)
   )
-    throw new ImageError(error.code, flagMessage(error.message))
+    throw new ImageError(error.code, flagMessage(error.message), error)
   throw error
 }
 

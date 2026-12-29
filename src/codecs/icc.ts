@@ -8,6 +8,7 @@ import type {
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
 import type { PixelBlock, PixelFormat } from '../pixel.ts'
 import { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
+import { utf16Text } from './plain-text.ts'
 
 export { MAX_ICC_PROFILE_BYTES } from './icc-limits.ts'
 
@@ -150,8 +151,12 @@ const profileDescription = (
   if (type === 'desc' && size >= 12) {
     const end = 12 + uint32(profile, offset + 8)
     if (end > size) return undefined
-    const text = profile.subarray(offset + 12, offset + end)
-    return new TextDecoder('latin1').decode(text).replaceAll('\0', '').trim() || undefined
+    // The name is ASCII. A host without TextDecoder can still read the colors of the picture.
+    const bytes = profile.subarray(offset + 12, offset + end)
+    let text = ''
+    if (typeof TextDecoder === 'function') text = new TextDecoder('latin1').decode(bytes)
+    else for (const byte of bytes) text += String.fromCharCode(byte)
+    return text.replaceAll('\0', '').trim() || undefined
   }
   if (type === 'mluc' && size >= 16) {
     const end = Math.min(size, 16 + uint32(profile, offset + 8) * 12)
@@ -160,7 +165,9 @@ const profileDescription = (
       const stop = start + uint32(profile, offset + record + 4)
       if (stop > size) continue
       const text = profile.subarray(offset + start, offset + stop)
-      const value = new TextDecoder('utf-16be').decode(text).replaceAll('\0', '').trim()
+      // TextDecoder also drops the mark at the start.
+      const mark = text[0] === 0xfe && text[1] === 0xff ? 2 : 0
+      const value = utf16Text(text.subarray(mark)).replaceAll('\0', '').trim()
       if (value) return value
     }
   }

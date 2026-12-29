@@ -1,12 +1,13 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis } from './microscopy-shared.ts'
 export const mpaReaderDescriptor = instrument('mpa', 'MPA coincidence map', ['mpa'])
 export const mpaReader = arrayReader(
   mpaReaderDescriptor,
-  (b) => /^ctm=\d+[\r\n]/u.test(new TextDecoder().decode(b)),
+  (b) => /^ctm=\d+[\r\n]/u.test(decoderFor().decode(b)),
   (bytes) => {
-    const text = new TextDecoder('latin1').decode(bytes)
+    const text = decoderFor('latin1').decode(bytes)
     const header = text.slice(0, 65536)
     const mark = /^\[CDAT0,(\d+) *\]\r?\n/mu.exec(header)
     const area = header.split('[MAP0]')[1]

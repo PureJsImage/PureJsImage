@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { checkHost, decoderFor } from '../host-globals.ts'
 import type { ScientificOpenContext } from '../scientific/reader.ts'
 import {
   bindImageSourceSignal,
@@ -160,7 +161,7 @@ async function prepare(
         meter.measure(bindImageSourceSignal(raw, signal)),
         signal,
       )
-      const prefix = new TextDecoder().decode(header.subarray(0, 32))
+      const prefix = decoderFor().decode(header.subarray(0, 32))
       enviHeader = /^\s*ENVI[\r\n]/u.test(prefix)
       const { names, resolver } = companionSet(options.companions)
       context = {
@@ -214,8 +215,9 @@ async function prepare(
             : 'The reader opened this file and found no array of samples that it can read.',
         })
       }
-      const issue =
+      const constraint =
         opened.kind === 'image' ? pictureIssue(pictureAt(opened, dataset), limits) : undefined
+      const issue = constraint instanceof ImageError ? constraint.message : constraint
       const reports = await describe(opened, options, limits)
       const skipped = opened.kind === 'native' && opened.document.metadata.skippedSpectrumStreams
       const id = state.selected?.id ?? ''
@@ -255,6 +257,7 @@ async function prepare(
       inspection = {
         ...common(),
         ...reports,
+        ...(constraint instanceof ImageError && { details: constraint.details }),
         status: 'open',
         code: 'METADATA_OPEN',
         verified: 'metadata',
@@ -380,6 +383,9 @@ export async function withInput<T>(
       throwIfAborted(options.signal)
       session.meter.snapshot()
       return value
+    } catch (error) {
+      checkHost(error)
+      throw error
     } finally {
       if (session.opened.kind === 'native') await session.opened.document.close?.()
     }

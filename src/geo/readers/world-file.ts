@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedFormat } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import type {
   ScientificCompanionResolver,
@@ -91,11 +92,7 @@ const sidecarText = async (
     ...(signal === undefined ? {} : { signal }),
   })
   if (bytes.includes(0)) throw invalidInput(`${label} contains a NUL byte`)
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim()
-  } catch {
-    throw invalidInput(`${label} is not valid UTF-8`)
-  }
+  return headerText(bytes, `${label} is not valid UTF-8`).trim()
 }
 
 const parseWorldFile = (text: string): ParsedWorldFile => {

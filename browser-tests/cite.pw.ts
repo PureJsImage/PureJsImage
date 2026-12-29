@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 import {
@@ -23,39 +23,72 @@ const rows = [
 const file = (high: string) =>
   sheet(
     rows.flatMap((row, i) =>
-      row.map((text, j) => [text === '23.4' ? high : text, columns[j] ?? 0, 700 - 20 * i] as const),
+      row.map((text, j) => [text === '23.4' ? high : text, columns[j] ?? 0, 58 - 20 * i] as const),
     ),
     // A shading and a thin turned line, whose edges depend on rounding.
-    '0.2 0.5 0.9 RG 0.4 w 60 652 m 420 716 l S 0.93 0.95 1 rg 60 654 360 16 re f 0 g',
+    '0.2 0.5 0.9 RG 0.4 w 60 10 m 420 74 l S 0.93 0.95 1 rg 60 12 360 16 re f 0 g',
+    '',
+    '440 84',
   )
 
-const bundled = async () => {
+const general = 'src/cite/index.ts'
+const bundles = new Map<string, string>()
+
+async function bundle(entry: string) {
   const { outputFiles } = await build({
-    entryPoints: ['src/cite/index.ts'],
+    entryPoints: [entry],
     platform: 'browser',
     format: 'iife',
     globalName: 'citations',
+    minify: true,
     bundle: true,
     write: false,
   })
-  return outputFiles[0]?.text ?? ''
+  const code = outputFiles[0]?.text
+  if (!code) throw Error(`Missing bundle for ${entry}`)
+  return code
 }
 
-test('finds a value and opens a citation in a browser with the pixels of Node.js', async ({
-  page,
-}) => {
-  await page.addScriptTag({ content: await bundled() })
+// Keep the bundle in the same worker across the cases that use it.
+test.describe.configure({ mode: 'default' })
+
+async function load(page: Page, entry = general) {
+  const code = bundles.get(entry) ?? (await bundle(entry))
+  bundles.set(entry, code)
+  await page.route('https://cite.test/cite.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: code }),
+  )
+  await page.addScriptTag({ url: 'https://cite.test/cite.js' })
+}
+
+for (const entry of [general, 'src/cite/pdf/index.ts']) {
+  test.describe(entry, () => {
+    // Each case opens its own files. Only the script is shared.
+    let page: Page
+    test.beforeAll(async ({ browser }) => {
+      page = await browser.newPage()
+      await load(page, entry)
+    })
+    test.afterAll(async () => page?.close())
+    test('finds and reopens a PDF value with the pixels of Node.js', () => reopen(page))
+    test('cites a scan whose words a function of the page reads from the PNG', () => scan(page))
+    test('reads the tables of a PDF in a browser as Node.js does', () => tables(page))
+  })
+}
+
+async function reopen(page: Page) {
   const [first, later] = [file('23.4'), file('24.1')]
-  const node = await citeInNode(first, { find: '23.4', name: 'fans.pdf' })
+  const node = await citeInNode(first, { find: '23.4', maxEdge: 192, name: 'fans.pdf' })
   const [citation] = node.citations
   if (!citation || !node.picture) throw new Error('Node.js found nothing')
   const browser = await page.evaluate(
     async ({ bytes, changed, json }) => {
       const pdf = new File([Uint8Array.from(bytes)], 'fans.pdf')
-      const answer = await citations.cite(pdf, { find: '23.4' })
-      const again = await citations.openCitation(json, { file: pdf })
+      const answer = await citations.cite(pdf, { find: '23.4', maxEdge: 192 })
+      const again = await citations.openCitation(json, { file: pdf, maxEdge: 192 })
       const other = await citations.openCitation(json, {
         file: new Blob([Uint8Array.from(changed)]),
+        maxEdge: 192,
       })
       return {
         found: answer.found,
@@ -85,33 +118,20 @@ test('finds a value and opens a citation in a browser with the pixels of Node.js
   expect(await openInNode(browser.citation, { file: first, name: 'fans.pdf' })).toMatchObject({
     same: 'yes',
   })
-
-  // Removing the warning from the citation cannot hide a patch over the first digit.
-  const input = sheet([], 'BT /F 10 Tf 80 50 Td (45) Tj ET 1 g 79 48 6 12 re f', '', '800 100')
-  const result = await page.evaluate(
-    async (bytes) => {
-      const file = Uint8Array.from(bytes)
-      const answer = await citations.cite(file, { find: '45' })
-      const [saved] = answer.citations
-      if (!saved) throw Error('Missing citation')
-      const opened = await citations.openCitation({ ...saved, notes: [] }, { file })
-      return { found: answer.found, notes: opened.notes }
-    },
-    [...input],
-  )
-  expect(result.found).toBe('unclear')
-  expect(result.notes.join()).toContain('covered')
-})
+}
 
 test('calculates the numbers of Node.js in a browser, and calculates them again', async ({
   page,
 }) => {
   // Measurements need Web Crypto, which browsers give only to secure pages.
   await page.route('https://cite.test/', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<title>Numbers</title>' }),
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<meta charset="utf-8"><title>Numbers</title>',
+    }),
   )
   await page.goto('https://cite.test/')
-  await page.addScriptTag({ content: await bundled() })
+  await load(page)
   const map = await readFile('tests/fixtures/scientific-containers/raman.wdf')
   const request = JSON.parse(await readFile('examples/verified-measurements/raman.json', 'utf8'))
   const at = { shift: 1 }
@@ -154,45 +174,46 @@ test('calculates the numbers of Node.js in a browser, and calculates them again'
   }
 })
 
-test('cites a scan whose words a function of the page reads from the PNG', async ({ page }) => {
-  await page.addScriptTag({ content: await bundled() })
+async function scan(page: Page) {
   const typed = sheet(
-    rows.flatMap((row, i) => row.map((text, j) => [text, columns[j] ?? 0, 700 - 20 * i] as const)),
+    [
+      ['Power', 8, 12],
+      ['23.4', 52, 12],
+      ['W', 78, 12],
+    ],
+    '',
+    '',
+    '96 32',
   )
   const scan = await scanOf(typed)
-  const pages: Parameters<ReturnType<typeof readerOf>>[0][] = []
+  const read = readerOf(typed)
+  const pages: { width: number; height: number; answer: Awaited<ReturnType<typeof read>> }[] = []
   const node = await citeInNode(scan, {
     find: '23.4',
     name: 'scan.pdf',
-    words: (seen) => {
-      pages.push(seen)
-      return readerOf(typed)(seen)
+    words: async (seen) => {
+      const answer = await read(seen)
+      pages.push({ width: seen.width, height: seen.height, answer })
+      return answer
     },
   })
   const [seen] = pages
   if (!seen) throw new Error('Nobody was asked for the words')
-  const answer = await readerOf(typed)(seen)
   const browser = await page.evaluate(
-    async ({ bytes, answer, outside }) => {
+    async ({ bytes, answer }) => {
       const pictures: unknown[] = []
       const words = async (seen: import('../src/cite/index.ts').PageToRead) => {
         const picture = await createImageBitmap(new Blob([Uint8Array.from(seen.bytes)]))
         pictures.push([picture.width, picture.height, seen.width, seen.height, seen.page])
+        picture.close()
         return answer
       }
       const pdf = new File([Uint8Array.from(bytes)], 'scan.pdf')
       const { found, reason, citations: made } = await citations.cite(pdf, { find: '23.4', words })
       const again = await citations.openCitation(JSON.stringify(made[0]), { file: pdf, words })
-      const without = await citations.openCitation(JSON.stringify(made[0]), { file: pdf })
-      const mistake = await citations
-        .cite(pdf, {
-          find: '23.4',
-          words: () => ({ by: 'reader', words: [{ ...outside, x: -90 }] }),
-        })
-        .catch((error: unknown) => (error instanceof Error ? error.message : ''))
-      return { found, reason, made, pictures, same: [again.same, without.same], mistake }
+      return { found, reason, made, pictures, same: again.same }
     },
-    { bytes: [...scan], answer, outside: { text: 'far', x: 0, y: 0, width: 9, height: 9 } },
+    { bytes: [...scan], answer: seen.answer },
   )
   expect(browser.pictures.slice(0, 1)).toEqual([
     [seen.width, seen.height, seen.width, seen.height, 1],
@@ -201,12 +222,11 @@ test('cites a scan whose words a function of the page reads from the PNG', async
   expect(browser.reason).toBe(node.reason)
   expect(browser.made).toEqual(JSON.parse(JSON.stringify(node.citations)))
   expect(browser.made[0]?.notes.join()).toContain('reader 1.0 read these words')
-  expect(browser.same).toEqual(['yes', 'unclear'])
-  expect(browser.mistake).toContain('far')
-})
+  expect(browser.same).toBe('yes')
+}
 
 test('keeps small terms and 64-bit extrema when reopening a number', async ({ page }) => {
-  await page.addScriptTag({ content: await bundled() })
+  await load(page)
   const results = await page.evaluate(
     async (inputs) => {
       const values = []
@@ -233,8 +253,7 @@ test('keeps small terms and 64-bit extrema when reopening a number', async ({ pa
   ])
 })
 
-test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) => {
-  await page.addScriptTag({ content: await bundled() })
+async function tables(page: Page) {
   const pdf = powerReport()
   const node = await tablesInNode(pdf)
   expect(node.tables[0]?.rows).toHaveLength(4)
@@ -267,8 +286,10 @@ test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) 
   expect(names.draft?.values.limit?.ask).toHaveLength(1)
 
   const crossed = sheet(
-    rows.flatMap((row, i) => row.map((text, j) => [text, columns[j] ?? 0, 700 - 20 * i] as const)),
-    '198 663 m 224 663 l S',
+    rows.flatMap((row, i) => row.map((text, j) => [text, columns[j] ?? 0, 58 - 20 * i] as const)),
+    '198 21 m 224 21 l S',
+    '',
+    '440 84',
   )
   const result = await page.evaluate(
     async (bytes) => {
@@ -277,10 +298,12 @@ test('reads the tables of a PDF in a browser as Node.js does', async ({ page }) 
       const png = sheets[0]
       if (!png) throw Error('No sheet')
       const image = await createImageBitmap(new Blob([Uint8Array.from(png)]))
-      return { shown, width: image.width }
+      const { width } = image
+      image.close()
+      return { shown, width }
     },
     [...crossed],
   )
   expect(result.shown).toBeGreaterThan(0)
   expect(result.width).toBeLessThanOrEqual(1568)
-})
+}

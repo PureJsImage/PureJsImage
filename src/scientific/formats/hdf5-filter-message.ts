@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { littleEndianUint16, littleEndianUint32, requireBytes } from './hdf5-values.ts'
 
 export interface Hdf5Filter {
@@ -30,7 +31,7 @@ const parseName = (bytes: Uint8Array, offset: number, length: number): string =>
     if (value > 0x7f) throw invalidInput('HDF5 filter name is not ASCII')
   }
   requireZero(nameBytes, terminator, nameBytes.byteLength - terminator, 'HDF5 filter name padding')
-  return new TextDecoder().decode(nameBytes.subarray(0, terminator))
+  return decoderFor().decode(nameBytes.subarray(0, terminator))
 }
 
 export const parseHdf5FilterPipelineMessage = (bytes: Uint8Array): Hdf5FilterPipeline => {

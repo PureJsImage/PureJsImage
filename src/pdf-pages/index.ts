@@ -1,5 +1,7 @@
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
+import { enableCompression } from '../compression/portable.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import type { InspectionLimits } from '../inspect/types.ts'
 import { resolveLimits } from '../limits.ts'
@@ -8,7 +10,13 @@ import { Kept } from '../readers/pdf/kept.ts'
 import { multiply, visitPages } from '../readers/pdf/pages.ts'
 import type { Area } from '../readers/pdf/pixels.ts'
 import { type Budget, bad, bound, type Dict, dict } from '../readers/pdf/syntax.ts'
-import { createImageSource, type ImageInput, readExactly, withSourceSession } from '../source.ts'
+import {
+  createImageSource,
+  type ImageInput,
+  type ImageSource,
+  readExactly,
+  withSourceSession,
+} from '../source.ts'
 import { bands } from './bands.ts'
 import type { PageFontOptions } from './font.ts'
 import { openedBytes } from './opened.ts'
@@ -18,6 +26,8 @@ import { Room, tooManySteps } from './path.ts'
 import { type Leaf, program } from './program.ts'
 import { numeric } from './state.ts'
 import { opened } from './stored.ts'
+
+enableCompression()
 
 export type { DrawnPage } from '../picture.ts'
 
@@ -39,12 +49,19 @@ export interface DrawOptions {
 
 function recover(error: unknown, signal?: AbortSignal, room?: Room, budget?: Budget): never {
   throwIfAborted(signal)
+  checkHost(error)
   // Many places charge the budget of the file. Say which limit it was in one place.
   if (room && budget && error instanceof ImageError && error.code === 'LIMIT_EXCEEDED')
     if (Math.min(budget.tokens, budget.bytes, room.lines) < 0) tooManySteps(room.steps, false)
   if (error instanceof ImageError) throw error
   return bad()
 }
+
+// Capture the source only for the read. The methods of a closed PDF can live much longer.
+function readPdf(source: ImageSource, options: OpenOptions) {
+  return withSourceSession(source, () => readExactly(source, 0, source.size, options))
+}
+
 /**
  * `kept` is for callers that read and draw a page several times: the memory for decoded pictures
  * between drawings, and the same again for long commands.
@@ -65,10 +82,7 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       Math.min(256 << 20, limits.maxInputBytes, options.limits?.maxMetadataBytes ?? Infinity)
     )
       throw limitExceeded('Split the PDF or raise the PDF input byte limit.')
-    file = new File(
-      await withSourceSession(source, () => readExactly(source, 0, source.size, options)),
-      options.signal,
-    )
+    file = new File(await readPdf(source, options), options.signal)
     const pdf = file
     if (kept) pdf.kept = { pictures: new Kept(kept), commands: new Kept(kept) }
     root = await pdf.open()
@@ -154,6 +168,9 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       file = undefined
       root = undefined
       leaves.length = 0
+      // Release supplied fonts, the word reader and its cache of page text.
+      options = {}
+      reader = paper
       openedBytes.delete(answer)
     },
     async text(number: number, options: Omit<DrawOptions, 'background'> = {}) {
@@ -187,10 +204,12 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
       }
     },
   }
-  const answer =
+  let reader =
     options.words || options.hiddenWords
       ? (await import('./picture-words.ts')).withWords(paper, options)
       : paper
+  const answer: typeof paper =
+    reader === paper ? paper : { ...paper, text: (page, draw) => reader.text(page, draw) }
   opened.set(answer, () => file && root && { file, root, leaves })
   if (file) openedBytes.set(answer, file.bytes)
   return answer
@@ -198,10 +217,11 @@ export async function openPdfPages(input: ImageInput, options: OpenOptions = {},
 
 export type { Doubt } from './doubts.ts'
 export type { TextFailure, TextOptions, TextPage, TextResult } from './read-many.ts'
+export type TextInputs = Iterable<globalThis.File | import('../inspect/types.ts').NamedInput>
 
 /** Read browser files in order. Each answer holds one page or one error. */
 export async function* readText(
-  files: Iterable<globalThis.File | import('../inspect/types.ts').NamedInput>,
+  files: TextInputs,
   options: import('./read-many.ts').TextOptions = {},
 ) {
   const { readMany, browserFiles } = await import('./read-many.ts')

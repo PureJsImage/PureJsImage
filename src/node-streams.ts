@@ -32,16 +32,16 @@ export function nodeSink(stream: NodeWritable, { signal }: AbortOptions = {}): I
   // Duplex streams such as PassThrough can retain the original bytes in
   // their readable queue after the write callback fires.
   const queued = stream instanceof Duplex
+  let cancelled: AbortSignal | undefined
   const bindAbort = (trigger: AbortSignal) => {
-    if (!queued || trigger.aborted) {
+    const cancel = () => {
+      // A finish listener can cancel before the completion promise settles.
+      if (stream.writableFinished || stream.destroyed) return
+      cancelled = trigger
       addAbortSignal(trigger, stream)
-      return
     }
-    // addAbortSignal alone stays bound until both sides finish. Only let
-    // cancellation destroy a duplex while we still own the writable.
-    const listener = addAbortListener(trigger, () => {
-      if (!stream.writableFinished) addAbortSignal(trigger, stream)
-    })
+    if (trigger.aborted) return cancel()
+    const listener = addAbortListener(trigger, cancel)
     const detach = () => listener[Symbol.dispose]()
     void completion.then(detach, detach)
   }
@@ -66,7 +66,13 @@ export function nodeSink(stream: NodeWritable, { signal }: AbortOptions = {}): I
     },
     async close() {
       stream.end()
-      await completion
+      try {
+        await completion
+      } catch (error) {
+        if (cancelled && error instanceof Error && error.name === 'AbortError')
+          throw cancelled.reason
+        throw error
+      }
     },
     async abort(reason) {
       stream.destroy(reason instanceof Error ? reason : undefined)

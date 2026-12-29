@@ -1,8 +1,11 @@
 import { beforeAll, expect, it, vi } from 'vitest'
+import * as answers from '../src/cite/ask.ts'
 import { openCitation } from '../src/cite/index.ts'
 import { Paper } from '../src/cite/paper.ts'
+import { noOthers } from '../src/cite/support.ts'
 import { collect, type JobValue } from '../src/collect/index.ts'
-import { drawn, sheets } from './helpers/cite.ts'
+import { collect as collectNode } from '../src/collect/node.ts'
+import { drawn, rowsOfWords, sheet, sheets } from './helpers/cite.ts'
 
 const x = [10, 90, 175, 255]
 const head = ['Pump', 'Power (W)', 'Limit (W)']
@@ -56,6 +59,34 @@ beforeAll(async () => {
 it('releases each page and reads its words at most twice', () => {
   expect([...forgotten]).toEqual([1, 2, 3])
   expect(Math.max(...[...reads.values()].map((calls) => calls.size))).toBeLessThanOrEqual(2)
+})
+
+it('keeps no page lookup or gray pixels in the rows waiting for citations', async () => {
+  const pages = Array.from({ length: 8 }, (_, i) =>
+    drawn(x, 75, [head, [`P${2 * i}`, '10', '11'], [`P${2 * i + 1}`, '12', '13']]),
+  )
+  const cite = vi.spyOn(answers, 'citationOf')
+  // A function can keep the whole drawing alive through its closure.
+  function hasPageData(value: unknown): boolean {
+    if (typeof value === 'function' || ArrayBuffer.isView(value)) return true
+    return value !== null && typeof value === 'object' && Object.values(value).some(hasPageData)
+  }
+  try {
+    const lines = await ask(sheets(pages, '540 90'), {
+      unit: 'W',
+      near: '11 W',
+      max: { heading: 'Limit' },
+    })
+    expect(lines).toHaveLength(16)
+    expect(new Set(cite.mock.calls.map(([, , place]) => place.page)).size).toBe(pages.length)
+    for (const [, , place] of cite.mock.calls) {
+      expect(place).not.toHaveProperty('words')
+      expect(place.named.table.others).toBe(noOthers)
+      expect(hasPageData(place.context)).toBe(false)
+    }
+  } finally {
+    cite.mockRestore()
+  }
 })
 
 it('keeps the heading on its page when citing a value two pages later', async () => {
@@ -265,4 +296,183 @@ it('reads a page without a table that goes on only once for all questions', asyn
   } finally {
     drawings.mockRestore()
   }
+})
+
+it('gives each row the same answer alone and in a batch, with separate crop bytes', async () => {
+  const power = { each: 'row', page: 1, heading: 'Power (W)', unit: 'W' }
+  const values = {
+    power,
+    limit: { ...power, heading: 'Limit (W)' },
+    copy: { ...power, max: 11 },
+    changed: { ...power, unit: 'mW', max: { heading: 'Limit (W)' } },
+    near: { ...power, near: 'Full load' },
+    other: { ...power, page: 2 },
+    again: power,
+  }
+  const files = [
+    {
+      name: 'first.pdf',
+      input: file(drawn(x, 110, [head, ['Alpha', '10', '11'], ['Beta', '12', '13']]), next),
+    },
+    {
+      name: 'second.pdf',
+      input: file(
+        drawn(x, 110, [
+          ['Pump', 'Output power (W)', 'Power limit (W)'],
+          ['A', '23', '25'],
+          ['B', '24', '26'],
+        ]),
+        next,
+      ),
+    },
+  ]
+  const read = async (questions: Record<string, JobValue>) => {
+    const answers = []
+    for await (const result of collect(files, { values: questions })) answers.push(result)
+    return answers
+  }
+  const batch = await read(values)
+  expect(batch[0]?.lines[0]).toMatchObject({ text: '10', state: 'yes' })
+  expect(batch[1]?.lines[0]).toMatchObject({ text: '23', state: 'unclear' })
+  for (const [name, question] of Object.entries(values)) {
+    const single = await read({ [name]: question })
+    for (const [i, answer] of single.entries()) {
+      const many = batch[i]?.lines.filter((line) => line.name === name)
+      expect(JSON.stringify(many)).toEqual(JSON.stringify(answer.lines))
+    }
+  }
+  for (const { lines } of batch) {
+    const original = lines[0]?.picture
+    const copy = lines.find((line) => line.name === 'again')?.picture
+    expect(original).toBeDefined()
+    expect(copy?.bytes).not.toBe(original?.bytes)
+    expect(copy?.toFile(0, 0)).toEqual(original?.toFile(0, 0))
+  }
+})
+
+it('stops between repeated row questions and closes the document', async () => {
+  const stop = new AbortController()
+  const power = { each: 'row', heading: 'Power (W)' }
+  const close = vi.spyOn(Paper.prototype, 'close')
+  const text = Paper.prototype.text
+  const read = vi.spyOn(Paper.prototype, 'text').mockImplementationOnce(function (
+    this: Paper,
+    page,
+  ) {
+    setTimeout(() => stop.abort('stop after one row question'))
+    return text.call(this, page)
+  })
+  try {
+    const answers = collect(
+      [{ name: 'pumps.pdf', input: file(first) }],
+      { values: { power, copy: power, third: power } },
+      { signal: stop.signal },
+    )
+    await expect(answers.next()).rejects.toBe('stop after one row question')
+    expect(close).toHaveBeenCalledTimes(1)
+  } finally {
+    read.mockRestore()
+    close.mockRestore()
+  }
+})
+
+it('draws identical strips once and keeps the place and bytes of each answer separate', async () => {
+  const input = sheet(
+    rowsOfWords([40, 174, 245, 314], 680, [
+      ['Pump', '2024', '2023', '2022'],
+      ['Alpha', '1010', '1111', '1201'],
+      ['Beta', '1212', '1313', '1401'],
+      ['Gamma', '1414', '1515', '1601'],
+    ]),
+  )
+  const values = {
+    first: { row: 'Alpha', heading: '2024' },
+    second: { row: 'Alpha', heading: '2023' },
+    other: { row: 'Beta', heading: '2024' },
+    last: { row: 'Alpha', heading: '2022' },
+  }
+  const draw = vi.spyOn(Paper.prototype, 'draw')
+  try {
+    const { value } = await collect([{ name: 'pumps.pdf', input }], { values }).next()
+    if (!value) throw new Error('Missing answers')
+    expect(value.lines.map((line) => line.text)).toEqual(['1010', '1111', '1212', '1201'])
+    const [a, b, other, last] = value.lines.map((line) => line.picture)
+    expect(a).toBeDefined()
+    expect(a?.place).not.toEqual(b?.place)
+    expect(a?.bytes).toEqual(b?.bytes)
+    expect(a?.bytes).not.toBe(b?.bytes)
+    expect(last?.bytes).toEqual(a?.bytes)
+    expect(other?.bytes).not.toEqual(a?.bytes)
+    // The entire page and checks of individual words are separate drawings.
+    expect(draw.mock.calls.filter(([, , area, exact]) => !exact && !('role' in area))).toHaveLength(
+      2,
+    )
+  } finally {
+    draw.mockRestore()
+  }
+})
+
+it('keeps each Node picture and repeated row citation independent', async () => {
+  const a = { row: 'P1', heading: 'Power (W)' }
+  const rows = { each: 'row', heading: a.heading }
+  const values = {
+    a,
+    again: a,
+    other: { ...a, row: 'P2' },
+    back: a,
+    rows,
+    repeat: rows,
+    watts: { ...rows, unit: 'W' },
+  }
+  const result = await collectNode([{ name: 'pumps.pdf', input: file(first) }], { values }).next()
+  if (result.done) throw new Error('Missing report')
+  const line = (name: string) => result.value.lines.find((one) => one.name === name)
+  const original = line('rows')?.citations[0]
+  const repeat = line('repeat')?.citations[0]
+  expect(repeat).toEqual(original)
+  expect(repeat?.file).not.toBe(original?.file)
+  expect(repeat).not.toBe(original)
+  expect(repeat?.regions[0]).not.toBe(original?.regions[0])
+  for (const [name, others] of [
+    ['a', ['again', 'back']],
+    ['rows', ['repeat', 'watts']],
+  ] as const) {
+    const picture = line(name)?.picture
+    const citation = line(name)?.citations[0]
+    if (!picture?.position[0] || !citation) throw new Error('Missing picture or citation')
+    picture.bytes[0] = 0
+    Reflect.set(picture.place, 'x', -1)
+    Reflect.set(picture.position[0], 'x', 'edited')
+    const nameBefore = citation.file.name
+    Reflect.set(citation.file, 'name', 'edited.pdf')
+    for (const other of others) {
+      const answer = line(other)
+      expect(answer?.picture?.bytes[0]).toBe(137)
+      expect(answer?.picture?.place.x).not.toBe(-1)
+      expect(answer?.picture?.position[0]?.x).not.toBe('edited')
+      expect(answer?.citations[0]?.file.name).toBe(nameBefore)
+    }
+  }
+})
+
+it('shows the same rows and notes when several columns share the drawing of a page', async () => {
+  const file = 'docs-astro/public/demo-data/app/cite/fans-1.pdf'
+  const values = {
+    noise: { each: 'Speed', heading: 'Noise (dB)' },
+    power: { each: 'Speed', heading: 'Power (W)' },
+  }
+  const read = async (limited: boolean) => {
+    const result = await collectNode([file], { values }, limited ? { limits: {} } : {}).next()
+    if (result.done) throw new Error('Missing report')
+    return result.value.lines.map(({ picture, ...line }) => {
+      if (!picture) throw new Error('Missing row picture')
+      const { toFile, fromFile, ...image } = picture
+      const point = toFile(image.place.x, image.place.y)
+      return { ...line, image, point, place: fromFile(point.x, point.y) }
+    })
+  }
+  // Explicit limits keep the separate drawings and work budgets of each crop.
+  const rows = await read(false)
+  expect(rows).toHaveLength(12)
+  expect(rows).toEqual(await read(true))
 })

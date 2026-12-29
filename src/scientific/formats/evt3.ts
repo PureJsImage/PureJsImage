@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { NormalizedScientificPlaneReadRequest } from '../dataset.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -16,7 +17,7 @@ export const evt3Prefix = (bytes: Uint8Array) => bytes[0] === 37 && bytes[1] ===
 
 export const evt3Signature = (bytes: Uint8Array) => {
   if (!evt3Prefix(bytes)) return false
-  const text = new TextDecoder().decode(bytes)
+  const text = decoderFor().decode(bytes)
   return /^% (?:format EVT3(?:;[^\n]*)?|evt 3\.0)\r?$/m.test(text)
 }
 
@@ -28,7 +29,7 @@ const dimension = (value: string) => {
 
 const header = (bytes: Uint8Array) => {
   const fields = new Map<string, string>()
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   let offset = 0
   while (bytes[offset] === 37 && bytes[offset + 1] === 32) {
     const end = bytes.indexOf(10, offset + 2)

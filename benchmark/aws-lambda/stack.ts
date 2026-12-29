@@ -1,8 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs'
 import {
   App,
   CfnOutput,
-  LegacyStackSynthesizer,
   Duration,
+  LegacyStackSynthesizer,
   RemovalPolicy,
   Size,
   Stack,
@@ -13,7 +14,6 @@ import * as lambda from 'aws-cdk-lib/aws-lambda'
 import * as logs from 'aws-cdk-lib/aws-logs'
 import * as s3 from 'aws-cdk-lib/aws-s3'
 import type { Construct } from 'constructs'
-import { readFileSync } from 'node:fs'
 
 const stackName = 'PureJsImageLambdaBenchmark'
 const functionConfigurations = [
@@ -46,9 +46,10 @@ const functionConfigurations = [
     memorySize: 512,
   },
 ] as const
-const parsedAssetLocation: unknown = JSON.parse(
-  readFileSync(new URL('./.asset-location.json', import.meta.url), 'utf8'),
-)
+const locationFile = new URL('./.asset-location.json', import.meta.url)
+const parsedAssetLocation: unknown = existsSync(locationFile)
+  ? JSON.parse(readFileSync(locationFile, 'utf8'))
+  : undefined
 if (
   typeof parsedAssetLocation !== 'object' ||
   parsedAssetLocation === null ||
@@ -57,7 +58,9 @@ if (
   !('key' in parsedAssetLocation) ||
   typeof parsedAssetLocation.key !== 'string'
 ) {
-  throw new Error('Run benchmark/aws-lambda/stage-assets.ts before synthesizing the stack')
+  throw new Error(
+    'Run benchmark/aws-lambda/stage-assets.ts before synthesizing the stack. It uploads to your AWS account.',
+  )
 }
 const assetLocation = {
   bucket: parsedAssetLocation.bucket,

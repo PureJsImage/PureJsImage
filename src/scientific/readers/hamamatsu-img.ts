@@ -1,4 +1,5 @@
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 
@@ -21,7 +22,7 @@ export const hamamatsuImgReader = arrayReader(
     const stride = view.getUint16(12, true) === 2 ? 2 : 4
     const end = start + size * stride
     checkFileEnd(end, bytes.length)
-    const header = new TextDecoder('latin1').decode(bytes.subarray(64, start))
+    const header = decoderFor('latin1').decode(bytes.subarray(64, start))
     function axis(name: string, length: number, horizontal: boolean) {
       const file = new RegExp(`${name}ScalingFile="([^"]+)"`, 'u').exec(header)?.[1]
       if (file === (horizontal ? 'Other' : 'Focus mode'))

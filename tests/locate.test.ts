@@ -389,3 +389,26 @@ it('finds the turn of a round cutout by the pattern inside it', async () => {
     expect(found.scale).toBeCloseTo(100 / 192, 2)
   }
 })
+
+it('finds a part of a JPEG chart with thin colored lines exactly', async () => {
+  const [width, height] = [1600, 992]
+  const chart = await sharp('docs-astro/public/assets/competitors-speed-2026-08-10.png')
+    .flatten({ background: '#fff' })
+    .toColourspace('srgb')
+    .resize(width, height, { fit: 'fill' })
+    .raw()
+    .toBuffer()
+  const jpeg = { quality: 75, chromaSubsampling: '4:2:0' }
+  const large = await sharp(chart, { raw: { width, height, channels: 3 } })
+    .jpeg(jpeg)
+    .toBuffer()
+  const crop = await sharp(chart, { raw: { width, height, channels: 3 } })
+    .extract({ left: 567, top: 2, width: 346, height: 305 })
+    .png()
+    .toBuffer()
+  const part = await sharp(crop).resize(173).jpeg(jpeg).toBuffer()
+  const found = await locate(part, { in: large })
+  const corner = found.answer === 'yes' ? found.corners[0] : undefined
+  // Reduced colors that are quicker to decode gave a place 19 pixels away.
+  expect(corner && Math.hypot(corner.x - 567, corner.y - 2)).toBeLessThan(1)
+})

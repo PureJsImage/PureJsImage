@@ -1,5 +1,6 @@
 import { readTiffTags, type TiffTags } from '../../codecs/tiff-read.ts'
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { savedEncoder } from '../../host-globals.ts'
 import { bindImageSourceSignal, MemorySource } from '../../source.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { elements, instrumentXml, numeric } from './instrument-xml.ts'
@@ -24,7 +25,7 @@ export const lextReader = arrayReader(
     const [header, ...pages] = doc.topLevelDirectories
     const tag = await header?.getTag(270, { maxBytes: 262144 })
     if (tag?.kind !== 'ascii') throw unsupportedOperation('Missing LEXT metadata')
-    const xml = instrumentXml(new TextEncoder().encode(tag.value.trim()), 'TiffTagDescData')
+    const xml = instrumentXml(savedEncoder().encode(tag.value.trim()), 'TiffTagDescData')
     const value = (name: string) => {
       const fields = Array.from(elements(xml, name))
       if (fields.length !== 1) throw invalidInput('Missing or ambiguous LEXT calibration')

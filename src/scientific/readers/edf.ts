@@ -6,6 +6,7 @@ import {
   truncatedInput,
   unsupportedOperation,
 } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { MemorySource, readExactly } from '../../source.ts'
 import { inflateBlock } from '../formats/deflate-block.ts'
@@ -45,7 +46,7 @@ const types = new Map<string, RasterSampleType>([
 // header block with a terminator and never search the payload for a new frame.
 const readHeader = async (context: ScientificOpenContext, offset: number, budget: number) => {
   const { source } = context.primary
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   let text = ''
   while (true) {
     throwIfAborted(context.signal)
@@ -224,7 +225,7 @@ export const edfReader: ScientificReader = Object.freeze({
   matchesHeader: (bytes: Uint8Array) => bytes[0] === 123,
   async probe(context: Readonly<ScientificOpenContext>) {
     const bytes = await context.primary.source.read(0, 96, context)
-    return { confidence: signature.test(new TextDecoder().decode(bytes)) ? 1 : 0 }
+    return { confidence: signature.test(decoderFor().decode(bytes)) ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const datasets = []

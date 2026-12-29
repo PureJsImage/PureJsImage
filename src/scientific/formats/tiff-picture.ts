@@ -2,6 +2,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { asPicture, type ImageCodec } from '../../codec.ts'
 import { tiffScan } from '../../codecs/tiff-read.ts'
 import { ImageError } from '../../errors.ts'
+import { throwMissing } from '../../host-globals.ts'
 import type { Discovery, Opened, Photo } from '../../inspect/discover.ts'
 import { imageLimits } from '../../inspect/limits.ts'
 import { image } from '../../inspect/open-with.ts'
@@ -125,6 +126,7 @@ export async function tiffPicture(
       }
     } catch (error) {
       throwIfAborted(context.signal)
+      throwMissing(error)
       if (!(error instanceof ImageError)) throw error
     }
   }
@@ -150,6 +152,7 @@ export async function tiffPicture(
     // Color metadata (for example a missing palette) can be unreadable
     // even when the native samples are intact.
     throwIfAborted(context.signal)
+    throwMissing(error)
     if (!(error instanceof ImageError)) throw error
     // The samples of a gray or RGB picture can be shown as they are, so read a large one by region.
     const plain = pages.every(({ photometric }) => photometric === 1 || photometric === 2)

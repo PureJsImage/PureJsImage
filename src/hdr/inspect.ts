@@ -1,4 +1,5 @@
 import { ImageError, type ImageErrorCode } from '../errors.ts'
+import { throwMissing } from '../host-globals.ts'
 import type { ImageLimitOptions } from '../limits.ts'
 import { resolveLimits } from '../limits.ts'
 import type { ImageInput } from '../source.ts'
@@ -123,6 +124,7 @@ export const inspectGainMapImage = async (
       capacityMaximum: selected.capacityMaximum,
     })
   } catch (error) {
+    throwMissing(error)
     if (!(error instanceof ImageError)) throw error
     return Object.freeze({
       container: 'jpeg',

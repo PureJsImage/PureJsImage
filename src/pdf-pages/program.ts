@@ -74,6 +74,14 @@ const translate = (m: Matrix, x: number, y: number) => multiply(m, [1, 0, 0, 1, 
 /** Memory for the values of one operator. */
 const mostOperands = 128 << 20
 const colors = new Set('g G rg RG k K cs CS sc SC scn SCN ri'.split(' '))
+// A table made of filled letters and rectangles can be painted in strips. Images, strokes,
+// patterns and forms can choose different pixels or give different warnings for each strip.
+const simple = new Set(
+  'q Q cm re W W* n f F f* g G rg RG k K gs BT ET Tf Tm Td TD Tj TJ T* Tc Tw TL Ts Tz BMC BDC EMC'.split(
+    ' ',
+  ),
+)
+export const stripDrawings = new WeakSet<readonly Mark[]>()
 
 export async function program(
   file: File,
@@ -85,6 +93,7 @@ export async function program(
   reader?: TextReader,
 ) {
   let marks: Mark[] = []
+  let strips = !!file.kept && !reader && !node.has('Annots') && !node.has('Group')
   let glyphNumber = 0
   let ofLetter = false
   const pageRegion = region
@@ -110,6 +119,7 @@ export async function program(
     source?: string,
     label?: string,
   ) {
+    strips = false
     // A pattern cell can repeat anywhere in the requested area.
     if (region !== pageRegion) edges = undefined
     const left = Math.max(pageRegion.x, Math.floor(edges?.left ?? pageRegion.x)),
@@ -403,6 +413,7 @@ export async function program(
     rows?: Row[],
   ) {
     bound(depth <= 24)
+    if (depth) strips = false
     budget.tokens -= 8 * (1 + sources.length)
     bound(budget.tokens > 0)
     if (sources.some((obj) => active.has(obj))) bad()
@@ -588,6 +599,7 @@ export async function program(
             }
             const drawn = s.mode ? glyphPath(outline, at, s.flat, room) : undefined
             const shape = drawn ? drawn.fill(room) : glyphs.fill(outline, at, s.flat, room, top)
+            if (!shape.mask) strips = false
             const stroke =
               drawn && (s.mode % 4 === 1 || s.mode % 4 === 2)
                 ? drawn.stroke(room, s, true)
@@ -666,6 +678,7 @@ export async function program(
         continue
       }
       const op = v.op
+      if (strips && !simple.has(op)) strips = false
       if (
         contour &&
         op === 'l' &&
@@ -710,7 +723,11 @@ export async function program(
             if (text) text.graphics(entry)
             else {
               graphics(file, s, entry, warn)
-              if (entry.has('SMask')) await setMask(s, entry)
+              if (entry.has('SMask')) {
+                strips = false
+                await setMask(s, entry)
+              }
+              if (s.blend || s.ca !== 1) strips = false
             }
             if (entry.has('Font')) {
               const [id, size] = list(file.get(entry.get('Font')))
@@ -1163,5 +1180,24 @@ export async function program(
     box.y -= pageRegion.y
     result.push({ kind, count, box })
   }
+  // Bound both the saved list and the work to scan it. Even if every mark covers the same
+  // strip, these boxes and edges fit well below the default 600 million steps.
+  if (
+    strips &&
+    !failed &&
+    !incomplete &&
+    marks.length <= 1024 &&
+    room.bytes - room.left <= 4 << 20 &&
+    marks.every(
+      ({ shape, clip }) =>
+        !clip &&
+        (shape.mask ||
+          (shape.rectangle &&
+            (Math.ceil(shape.right) - Math.floor(shape.left)) *
+              (Math.ceil(shape.bottom) - Math.floor(shape.top)) <=
+              131072)),
+    )
+  )
+    stripDrawings.add(marks)
   return { marks, notes: result }
 }

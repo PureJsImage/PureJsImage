@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { inflateBytes } from '../../stream-inflate.ts'
@@ -123,7 +124,9 @@ class Cursor {
 }
 
 const text = (bytes: Uint8Array): string =>
-  new TextDecoder('windows-1252').decode(bytes).replace(/[\0 \t\r\n]+$/gu, '')
+  decoderFor('windows-1252')
+    .decode(bytes)
+    .replace(/[\0 \t\r\n]+$/gu, '')
 
 const inflate = async (
   bytes: Uint8Array,

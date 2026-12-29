@@ -56,6 +56,7 @@ Invalid data such as a box outside the picture gives `WORDS_FAILED`. A misread n
 
 ## With Tesseract
 
+If you made the project with `npm init`, run `npm pkg set type=module` once. Without it Node.js refuses the file.
 Save this as `tesseract.ts` and run `node tesseract.ts scan.pdf 296.66`. It writes `evidence.png`.
 
 ```ts
@@ -109,6 +110,7 @@ This sends the pages to a service. Ask the owner of the document first.
 - Send the picture at a size that the model takes as it is. Otherwise the model makes it smaller, and its boxes
   count in the smaller picture.
 - Check that the answer is complete. A page that was cut off looks like a page with fewer words.
+- A project made with `npm init` needs `npm pkg set type=module` for this file too.
 - We have no counts for vision models. The test of this example uses an answer that we wrote by hand.
 
 ```ts

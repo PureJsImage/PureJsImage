@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor, headerText } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -112,11 +113,7 @@ const integer = (value: string | undefined, label: string): number => {
 
 const decodeText = (bytes: Uint8Array): string => {
   if (bytes.includes(0)) throw invalidInput('ASCII Grid contains a NUL byte')
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('ASCII Grid is not valid UTF-8 text')
-  }
+  return headerText(bytes, 'ASCII Grid is not valid UTF-8 text')
 }
 
 const parseAscii = (text: string, limits: ResolvedAsciiLimits): ParsedAsciiGrid => {
@@ -339,7 +336,7 @@ export const createEsriAsciiGridReader = (
       throwIfAborted(context.signal)
       const length = Math.min(context.primary.source.size, limits.maxHeaderBytes, 512)
       // Binary grids share the .grd extension. Leave them for the other readers.
-      const text = new TextDecoder().decode(
+      const text = decoderFor().decode(
         await context.primary.source.read(0, length, {
           ...(context.signal === undefined ? {} : { signal: context.signal }),
         }),

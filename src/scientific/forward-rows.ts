@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
+import { hostClass } from '../host-globals.ts'
 import type { CropOptions } from '../pipeline.ts'
 import type { PixelBlock } from '../pixel.ts'
 import type { RasterBlock } from '../raster.ts'
@@ -74,7 +75,7 @@ export class ForwardRows<T extends Block> {
       decode = undefined
     }
     if (!decode) {
-      const stop = new AbortController()
+      const stop = new (hostClass('AbortController'))()
       const blocks = start(y, stop.signal)[Symbol.asyncIterator]()
       decode = { key, top: y, blocks, stop, row: y }
     }

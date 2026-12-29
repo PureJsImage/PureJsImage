@@ -5,6 +5,7 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { withInput } from '../inspect/inspect.ts'
 import { previewImage } from '../inspect/preview.ts'
 import { selectedDataset, selectPlane } from '../inspect/selection.ts'
+import { readPixels } from '../pipeline.ts'
 import type { Source } from '../sheet/read.ts'
 import { decide, unchanged } from './elsewhere.ts'
 import { features, type Gray, reduce } from './features.ts'
@@ -185,14 +186,14 @@ export async function closerView(
           platform,
           plane,
         )
-        const { data } = await image
+        const { result } = await image
           .to8Bit()
           .flatten({ background: '#ffffff' })
           .grayscale()
           .resize({ width, height: band.height, fit: 'fill', kernel: 'mitchell' })
-          .toRaw(options)
+          [readPixels](options, true)
         if (image.damage) throw invalidInput(image.damage.message)
-        view.data.set(data, band.top * width)
+        if (result) view.data.set(result.data, band.top * width)
       }
       return true
     },

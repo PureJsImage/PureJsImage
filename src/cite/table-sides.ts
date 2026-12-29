@@ -30,14 +30,21 @@ interface Side {
   readonly all: readonly FoundTable[]
 }
 
+/** Only the last direction of one page is kept, within a file of a job. */
+export interface LastSide {
+  side?: Side
+}
+
 /** The words of a page by their directions, without the lines that come again on other pages. */
-export async function sidesOf(paper: Paper, page: number, running: Running) {
+export async function sidesOf(paper: Paper, page: number, running: Running, last?: LastSide) {
   const grid = await paper.grid(page)
   const text = await paper.text(page)
   const words = placed(text.words, grid)
   const hidden = new Set(words.filter((_, i) => running.words.has(i)))
   const around = new Surroundings(paper, page, grid, words, hidden)
   const sideOf = async (turn: Turn, first: Placed): Promise<Side> => {
+    const known = last?.side
+    if (known?.text === text && known.place.turn === turn && known.place.page === page) return known
     const { look, scale } = await around.look(turn, first)
     const footers = [...hidden]
       .filter((word) => word.turn === turn && 2 * word.y * scale > look.height)
@@ -50,7 +57,9 @@ export async function sidesOf(paper: Paper, page: number, running: Running) {
       from: running.from.has(turn),
       to: running.to.has(turn),
     }
-    return { scale, grid, text, words, place, all: tablesIn(look) }
+    const side = { scale, grid, text, words, place, all: tablesIn(look) }
+    if (last && text.words.length <= 6000) last.side = side
+    return side
   }
   return { grid, text, words, turns: Map.groupBy(words, ({ turn }) => turn), sideOf }
 }

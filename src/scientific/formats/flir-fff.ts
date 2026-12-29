@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { standaloneMarkers } from '../../codecs/jpeg-input.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { defaultImageLimits, validateImageDimensions, validateInputSize } from '../../limits.ts'
 import { type ImageSource, readExactly, readLength } from '../../source.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -174,7 +175,7 @@ export const openFlirFrame = async (context: ScientificOpenContext) => {
   let cameraModel: string | null = null
   if (camera && camera.length >= 244) {
     const name = await readExactly(frame, camera.start + 212, 32, context)
-    cameraModel = new TextDecoder().decode(name).split('\0', 1)[0]?.trim() || null
+    cameraModel = decoderFor().decode(name).split('\0', 1)[0]?.trim() || null
   }
   return { preview, thermal, png, visible, cameraModel, fragmentCount }
 }

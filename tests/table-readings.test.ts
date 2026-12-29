@@ -376,6 +376,20 @@ it('reads a colored row with a cell at each column as headings, also above rows 
   ])
 })
 
+it('keeps short faint lines at every offset after a blank stretch', () => {
+  const width = 78
+  const height = 66
+  for (let from = 0; from <= 50; from++) {
+    const data = new Uint8Array(width * height).fill(255)
+    data.fill(250, 3 * width + from, 3 * width + from + 28)
+    for (let y = from; y < from + 16; y++) data[y * width + 60] = 250
+    expect(rulesOf({ width, height, data }, [], 5)).toEqual({
+      across: [{ at: 3.5, from, to: from + 28 }],
+      down: [{ at: 60.5, from, to: from + 16 }],
+    })
+  }
+})
+
 it('takes a short stroke for a column line only when it goes from one row line to the next', () => {
   const [width, height] = [200, 60]
   const data = new Uint8Array(width * height).fill(255)

@@ -28,6 +28,7 @@ import {
   invalidInput,
   limitExceeded,
   missingEncoder,
+  missingGlobal,
   unsupportedOperation,
 } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
@@ -252,11 +253,14 @@ export const prepareDecode = (
   format: string,
   operations: readonly PipelineOperation[],
   sourceOrientation: ExifOrientation,
+  compare = false,
 ) => {
   let jpegPlan: OutputPlan | undefined
   let fullSizeCrop = false
   return {
     options: format === 'jpeg' && {
+      // A comparison needs colors averaged as other software does for its small copies.
+      matchChroma: !compare,
       [plannedDecodeScale](
         width: number,
         height: number,
@@ -617,6 +621,20 @@ export const readOrientation = async (
   return orientationValue(metadata.orientation)
 }
 
+async function abortOutput(
+  error: unknown,
+  sink: ImageSink | RawOutput,
+  encoder?: ImageEncoder | ImageAnimationEncoder,
+): Promise<never> {
+  try {
+    await encoder?.abort?.(error)
+  } catch {}
+  try {
+    if (!(sink instanceof RawOutput)) await sink.abort(error)
+  } catch {}
+  throw error
+}
+
 /**
  * Runs the transforms on every composited frame and writes them to an animation encoder. Returns
  * false before writing anything when the decoder requests still processing or a one-frame
@@ -780,12 +798,7 @@ const executeAnimatedPipeline = async (
     await sink.close()
     return true
   } catch (error) {
-    try {
-      await encoder?.abort?.(error)
-    } finally {
-      await sink.abort(error)
-    }
-    throw error
+    return abortOutput(error, sink, encoder)
   }
 }
 
@@ -827,7 +840,7 @@ export const executePipeline = async (
     const sourceOrientation = await readOrientation(context, operations, signal)
     reportOperation(evidence, 'decoder-open', 'start')
     const raw = sink instanceof RawOutput
-    const planning = prepareDecode(codec.format, operations, sourceOrientation)
+    const planning = prepareDecode(codec.format, operations, sourceOrientation, raw && sink.compare)
     const decoder: ImageDecoder & GainMapSource = await codec.createDecoder(source, limits, {
       preserveIcc: icc !== undefined,
       ...planning.options,
@@ -1087,12 +1100,7 @@ export const executePipeline = async (
     reportOperation(evidence, 'pipeline', 'complete')
   } catch (error) {
     reportPipelineFailure(options, error)
-    try {
-      await encoder?.abort?.(error)
-    } finally {
-      if (!(sink instanceof RawOutput)) await sink.abort(error)
-    }
-    throw error
+    return abortOutput(error, sink, encoder)
   }
 }
 
@@ -1102,7 +1110,9 @@ const validateXmp = (packet: Uint8Array) => {
   if (packet.length > 16 * 1024 * 1024) throw limitExceeded('XMP exceeds 16 MiB')
   if (!packet.length || packet.includes(0))
     throw invalidInput('Expected a nonempty UTF-8 XMP packet')
-  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const decoder = new (globalThis.TextDecoder ?? missingGlobal('TextDecoder'))('utf-8', {
+    fatal: true,
+  })
   try {
     for (let start = 0; start < packet.length; start += 65536) {
       decoder.decode(packet.subarray(start, start + 65536), { stream: true })
@@ -1196,8 +1206,7 @@ const executeJpegCoefficients = async (
     reportOperation(evidence, 'pipeline', 'complete')
   } catch (error) {
     reportPipelineFailure(options, error)
-    await sink.abort(error)
-    throw error
+    return abortOutput(error, sink)
   }
 }
 

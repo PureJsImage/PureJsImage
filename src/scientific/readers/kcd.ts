@@ -1,12 +1,13 @@
 import { unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 export const kcdReaderDescriptor = instrument('kcd', 'KappaCCD KCD', ['kcd'])
 export const kcdReader = arrayReader(
   kcdReaderDescriptor,
-  (b) => /^No\d+\s/u.test(new TextDecoder().decode(b)),
+  (b) => /^No\d+\s/u.test(decoderFor().decode(b)),
   (bytes) => {
-    const header = new TextDecoder('latin1').decode(bytes.subarray(0, 4100))
+    const header = decoderFor('latin1').decode(bytes.subarray(0, 4100))
     const width = Number(/^X dimension = (\d+)/mu.exec(header)?.[1])
     const height = Number(/^Y dimension = (\d+)/mu.exec(header)?.[1])
     const n = Number(/^Number of readouts = (\d+)/mu.exec(header)?.[1])

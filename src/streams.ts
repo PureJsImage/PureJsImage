@@ -1,5 +1,6 @@
 import { type AbortOptions, combineAbortSignals, waitForPromise } from './abort.ts'
 import { invalidInput, limitExceeded } from './errors.ts'
+import { isUrl } from './host-globals.ts'
 import { checkPatch, type ImageSink, sinkSignal } from './sink.ts'
 import type { ImageSource } from './source.ts'
 import { outputSettled } from './stream-cancel.ts'
@@ -170,7 +171,7 @@ export async function responseSource(
   if (options.maxInputBytes !== undefined) checkLimit(options.maxInputBytes)
   options.signal?.throwIfAborted()
   const response =
-    typeof input === 'string' || input instanceof URL
+    typeof input === 'string' || isUrl(input)
       ? await fetch(input, { redirect: 'error', ...(options.signal && { signal: options.signal }) })
       : input
   if (!response.ok || !response.body) {

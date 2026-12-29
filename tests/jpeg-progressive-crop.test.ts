@@ -46,6 +46,36 @@ it.each(['420', '422'] as const)(
   },
 )
 
+it.each([false, true])(
+  'plans the 4:2:0 grid before decoding, progressive=%s',
+  async (progressive) => {
+    const size = { width: 144, height: 96, format: 'rgb8' } as const
+    const pixels = Uint8Array.from({ length: size.width * size.height * 3 }, (_, i) => i * 37)
+    const input = await images
+      .fromRaw(pixels, size)
+      .jpeg({ progressive, restartInterval: 3 })
+      .toBuffer()
+    const accelerated = createImageLibrary({
+      codecs: [jpegCodec],
+      accelerators: [createWasmJpegAccelerator({ minimumPixels: 1 })],
+    })
+    const image = await images.open(input)
+    const wasm = await accelerated.open(input)
+    for (const scale of [2, 4, 8]) {
+      const resize = { width: size.width / scale }
+      expect((await explainImage(image.resize(resize).jpeg())).scaleDenominator).toBe(scale)
+      expect((await explainImage(wasm.resize(resize).jpeg())).scaleDenominator).toBe(scale)
+      const actual = await wasm.resize(resize).toRaw()
+      expect(actual.width).toBe(resize.width)
+      expect(actual).toEqual(await image.resize(resize).toRaw())
+    }
+    for (const option of [{ withoutReduction: true }, { kernel: 'nearest' }] as const) {
+      const job = image.resize({ width: 16, ...option })
+      expect((await explainImage(job.jpeg())).scaleDenominator).toBe(1)
+    }
+  },
+)
+
 it('uses the subsampled axis and the pre-crop width to plan a progressive thumbnail', async () => {
   const size = { width: 128, height: 64, format: 'rgb8' } as const
   const pixels = Uint8Array.from({ length: size.width * size.height * 3 }, (_, i) => i * 37)

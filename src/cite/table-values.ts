@@ -242,7 +242,7 @@ export class CellReader {
     const own = (match?.words ?? indexes).flatMap((i) => words[i] ?? [])
     const around = unionOf(own)
     const region = around ? outward(turnedBack(around, grid, turn), grid) : this.regionOf(cell)
-    if (colors) checkDrawing(colors, text.words, region)
+    if (colors) checkDrawing(colors, text.words, region, turn, words)
     const strike = this.#hides(region)
     const number =
       match && !strike
@@ -252,6 +252,7 @@ export class CellReader {
             text.words,
             /\d/u.test(match.text) ? numberContext(look, cell, table, title) : undefined,
             mark,
+            true,
           )
         : undefined
     const all = match?.text ?? cell.text

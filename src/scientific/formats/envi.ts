@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveDeclaredLimits, resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
@@ -392,12 +393,7 @@ export const readEnviHeader = async (
     throw limitExceeded(`ENVI header exceeds ${maxHeaderBytes} bytes`)
   const bytes = await readExactly(source, 0, source.size)
   if (bytes.includes(0)) throw invalidInput('ENVI header contains a NUL byte')
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('ENVI header is not valid UTF-8')
-  }
+  const text = headerText(bytes, 'ENVI header is not valid UTF-8')
   return parseEnviHeader(text)
 }
 

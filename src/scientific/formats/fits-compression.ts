@@ -1,8 +1,7 @@
-import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
-import { cancelReader } from '../../stream-cancel.ts'
 import { boundedGzipSource } from '../readers/interchange-shared.ts'
+import { gzipPrefix } from './gzip-prefix.ts'
 
 // Tiles must fit in one typed array. The HDU reader also checks the configured
 // byte limits before fetching the compressed payload.
@@ -165,30 +164,8 @@ export const probeFitsGzip = async (
   input: Uint8Array,
   signal?: AbortSignal,
 ): Promise<Uint8Array | undefined> => {
-  throwIfAborted(signal)
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-  try {
-    reader = new Blob([Uint8Array.from(input.subarray(0, 4096))])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip'))
-      .getReader()
-    const card = new Uint8Array(80)
-    let offset = 0
-    while (offset < card.length) {
-      const chunk = await reader.read()
-      throwIfAborted(signal)
-      if (chunk.done) return undefined
-      const count = Math.min(card.length - offset, chunk.value.length)
-      card.set(chunk.value.subarray(0, count), offset)
-      offset += count
-    }
-    return card
-  } catch {
-    throwIfAborted(signal)
-    return undefined
-  } finally {
-    await cancelReader(reader)
-  }
+  const card = await gzipPrefix(input.subarray(0, 4096), 80, signal)
+  return card?.length === 80 ? card : undefined
 }
 
 // The FITS subtractive dither sequence uses a single-precision table and an

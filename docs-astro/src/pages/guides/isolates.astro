@@ -15,10 +15,16 @@ cd PureJsImage/examples/cloudflare-dynamic-worker
 npm ci
 npm start -- --binding
 npm start`
-const modules = { cite, thumbnail, page, plane, command: "export * from 'purejsimage/command'" }
+const modules = {
+  cite: cite.replaceAll('purejsimage/cite', 'purejsimage/cite/pdf'),
+  thumbnail,
+  page,
+  plane,
+  command: "export * from 'purejsimage/command'",
+}
 const bundle = (
   source: string,
-) => `npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --outfile=image.js <<'TS'
+) => `npx esbuild --bundle --platform=browser --format=esm --target=es2024 --minify --loader=ts --tsconfig-raw='{}' --outfile=image.js <<'TS'
 ${source.trim()}
 TS`
 ---
@@ -67,7 +73,8 @@ TS`
         </section>
         <section id="build">
           <h2>Build one module without a checkout</h2>
-          <p>In a project with <code>purejsimage</code> and <code>esbuild</code> installed, paste one command into a POSIX shell. Each command replaces <code>image.js</code>. Send its UTF-8 text to the host. The isolate needs no package manager.</p>
+          <p>Install <code>purejsimage</code> and <code>esbuild</code>. Run one POSIX shell command to replace <code>image.js</code>. Send its UTF-8 text to the host.</p>
+          <p>For PDFs, <code>purejsimage/cite/pdf</code> needs a version after 0.32.0. Otherwise use <code>purejsimage/cite</code> in both imports. At <code>582dd9bdb</code> these minified bundles measured 1,763,843 and 5,558,831 bytes respectively.</p>
           {Object.entries(modules).map(([name, source]) => (
             <details open={name === 'cite'}>
               <summary>{name}</summary>
@@ -78,7 +85,7 @@ TS`
         </section>
         <section id="globals">
           <h2>Which APIs does the host need?</h2>
-          <p>The bare context fixes need version 0.32.0 or newer. These results cover the example inputs. Other file features can need more APIs.</p>
+          <p>This table covers 0.32.0 with <code>purejsimage/cite</code>. At <code>582dd9bdb</code> the first four samples also <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/isolates.md#a-host-with-only-javascript">run without browser APIs</a>. Other files can need more APIs.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Job</th><th>Globals beyond JavaScript</th></tr></thead>
             <tbody>
@@ -89,11 +96,12 @@ TS`
               <tr><td>PDF inspect, text and view to PNG</td><td>TextDecoder, TextEncoder, AbortController, AbortSignal, CompressionStream</td></tr>
             </tbody>
           </table></div>
-          <p>All four jobs matched Node byte for byte with a 128 MB limit on old JavaScript objects. Array buffers can live outside that limit. None needed timers. Only the JPEG finished on microtasks alone. Let the host process stream events for the other jobs.</p>
+          <p>The answers and decoded pictures matched Node.js. The PDF citation produced different PNG bytes with the JavaScript compressor. The 128 MB limit on old JavaScript objects can exclude array buffers. Only JPEG ran on microtasks alone in 0.32.0. Let streams process events.</p>
         </section>
         <section id="measure">
           <h2>How much time does a binding save?</h2>
-          <p>These are median total times in milliseconds from seven runs in local workerd. Cold starts a new agent. Warm reuses it for the same private job. Never reuse an isolate across users.</p>
+          <p><a href="/benchmarks/memory/#citation">See where the citation runs</a> or <a href="/tools/image-memory-calculator/#live">test a JPEG memory budget</a>.</p>
+          <p>Median milliseconds from seven local workerd runs of the code for 0.32.0. Cold starts a new agent. Warm reuses it for one private job. Never share an isolate across users.</p>
           <div class="table-wrap"><table>
             <thead><tr><th>Job</th><th>Cold in agent</th><th>Cold in host</th><th>Warm in agent</th><th>Warm in host</th></tr></thead>
             <tbody>
@@ -103,7 +111,7 @@ TS`
               <tr><td>Second TIFF plane</td><td>156</td><td>134</td><td>90</td><td>85</td></tr>
             </tbody>
           </table></div>
-          <p>A binding saved 290 ms on a cold citation. It moved most memory use to the host. The <a href={`${repo}/blob/main/docs/isolates.md#local-measurements`}>full results</a> include ranges, CPU time and memory. We have not deployed this example.</p>
+          <p>A binding saved 290 ms on a cold citation. In the guest, the median of the largest memory samples fell from 29.9 to 0.8 MB. The <a href={`${repo}/blob/main/docs/isolates.md#local-measurements`}>full results</a> include ranges, CPU time and memory. We have not deployed this example.</p>
         </section>
       </article>
     </div>

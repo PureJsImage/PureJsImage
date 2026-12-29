@@ -1,5 +1,6 @@
 import { measurementBuild } from '../analysis/measurements/build-id.generated.ts'
 import { invalidInput } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import { normalizeOperationJsonObject, type OperationJsonObject } from '../json-value.ts'
 import { type DrawnPage, isDrawnPage, type PictureInput } from '../picture.ts'
 import type {
@@ -127,13 +128,17 @@ export function programOf(
   steps: readonly OperationJsonObject[],
   outputs?: Outputs,
 ): Program {
-  const program = structuredClone({
+  const source = {
     version: 1,
     library: measurementBuild.packageVersion,
     ...(Object.keys(open).length ? { open } : {}),
     steps,
     ...(outputs ? { outputs } : {}),
-  })
+  }
+  const program =
+    typeof structuredClone === 'function'
+      ? structuredClone(source)
+      : normalizeOperationJsonObject(source)
   if (!isProgram(program)) throw invalidInput('This program cannot be saved')
   return program
 }
@@ -152,10 +157,10 @@ function picture(value: unknown): value is PictureInput<DrawnPage | ImageInput |
     (isDrawnPage(value) ||
       'file' in value ||
       'read' in value ||
-      value instanceof Blob ||
+      (typeof Blob === 'function' && value instanceof Blob) ||
       value instanceof Uint8Array ||
       value instanceof ArrayBuffer ||
-      value instanceof URL)
+      isUrl(value))
   )
 }
 

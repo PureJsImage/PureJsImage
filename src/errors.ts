@@ -16,13 +16,42 @@ export type ImageErrorCode =
   /** The function that was passed as `words` failed, or returned something that cannot be used. */
   | 'WORDS_FAILED'
 
+export interface ImageErrorDetails {
+  readonly stage?: 'open' | 'plan' | 'decode' | 'transform' | 'encode' | 'write'
+  /** The name of the option that set the limit, such as `maxManagedBytes`. */
+  readonly limit?: string
+  readonly unit?: 'bytes' | 'pixels' | 'frames' | 'steps'
+  readonly allowed?: number
+  /** Missing when it is not known. */
+  readonly required?: number
+  /** Smallest trial in `allowed` units, since a smaller picture or lower quality may fit. */
+  readonly smallest?: number
+  /** A global that this host lacks, such as `TextDecoder`. */
+  readonly missing?: string
+  /** Bytes that were already given to the sink of the caller. 0 for a refusal. */
+  readonly bytesWritten?: number
+  /** What the caller can do. `sameOutput` tells if the result would be identical. */
+  readonly alternatives?: readonly {
+    readonly change: string
+    readonly sameOutput: boolean
+    readonly requiredBytes?: number
+  }[]
+}
+
 export class ImageError extends Error {
   readonly code: ImageErrorCode
 
-  constructor(code: ImageErrorCode, message: string, options?: ErrorOptions) {
+  declare readonly details?: ImageErrorDetails
+
+  constructor(
+    code: ImageErrorCode,
+    message: string,
+    options?: ErrorOptions & { details?: ImageErrorDetails },
+  ) {
     super(message, options)
     this.name = 'ImageError'
     this.code = code
+    if (options?.details) this.details = options.details
   }
 }
 
@@ -59,3 +88,11 @@ export const missingEncoder = (format: string, registered: object | undefined): 
 /** The code of an error for a log, without its message. */
 export const failureCode = (error: unknown): string =>
   error instanceof ImageError ? error.code : 'UNKNOWN'
+
+/** Name a class that the host lacks. */
+export function missingGlobal(missing: string, cause?: ReferenceError): never {
+  throw new ImageError('UNSUPPORTED_OPERATION', `Provide ${missing}.`, {
+    cause,
+    details: { missing },
+  })
+}

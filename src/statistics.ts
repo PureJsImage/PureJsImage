@@ -230,6 +230,7 @@ async function readStatistics<Input, Output extends Uint8Array>(
 ): Promise<void> {
   await image[readPixels](
     signal ? { signal } : {},
+    false,
     async (blocks, width, height, format, limits, _options, semantics, depths) => {
       if (
         !isByteColorFormat(format) ||

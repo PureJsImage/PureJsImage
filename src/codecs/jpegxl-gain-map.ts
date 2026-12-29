@@ -9,6 +9,7 @@ import {
 } from '../gain-map-iso.ts'
 import { decodeTransfer, gainMapLinearOutputSemantics, gainMultipliers } from '../hdr/math.ts'
 import { type GainMapMetadata, normalizeGainMapMetadata } from '../hdr/model.ts'
+import { asciiBytes } from '../host-globals.ts'
 import { resolveLimits } from '../limits.ts'
 import { resizeGainRows } from '../resize.ts'
 import { createImageSource, type ImageInput, MemorySource } from '../source.ts'
@@ -96,7 +97,7 @@ const gainMetadata = (
 }
 
 // A version-0 file type box declaring JPEG XL as both major and compatible brand.
-const fileType = new TextEncoder().encode('\0\0\0\x14ftypjxl \0\0\0\0jxl ')
+const fileType = asciiBytes('\0\0\0\x14ftypjxl \0\0\0\0jxl ')
 
 /**
  * Attach an encoded gray or RGB gain map to an encoded still image without

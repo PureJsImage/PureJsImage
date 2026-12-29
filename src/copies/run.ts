@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
+import { checkHost, isFile, savedEncoder } from '../host-globals.ts'
 import { checkKeys } from '../input-keys.ts'
 import { type CollectionSource, collectionInput, compareNames } from '../inspect/collection.ts'
 import { InspectionError } from '../inspect/error.ts'
@@ -78,10 +79,8 @@ export async function browserInput(item: Listed, i = 0) {
   if (!item || typeof item !== 'object')
     throw invalidInput('Pass picture bytes, a File or a named input.')
   const { name, input } =
-    item instanceof File || 'input' in item
-      ? namedInput(item)
-      : { name: `input-${i + 1}`, input: item }
-  const stamp = input instanceof File ? `file/${input.size}/${input.lastModified}` : ''
+    isFile(item) || 'input' in item ? namedInput(item) : { name: `input-${i + 1}`, input: item }
+  const stamp = isFile(input) ? `file/${input.size}/${input.lastModified}` : ''
   return { file: name, source: await sourceFor(input), stamp, input, listed: input }
 }
 
@@ -103,7 +102,9 @@ async function prior(store: Store, notes: string[], rebuild: boolean) {
       if (!rebuild) return saved
       notes.push('The index is damaged. Rebuilt it from the selected files.')
       return { ...empty(), generation: saved.generation }
-    } catch {
+    } catch (error) {
+      // The index is fine when only a class of the host is missing.
+      checkHost(error)
       notes.push('The index is damaged or out of date. Rebuilt it from the selected files.')
     }
   }
@@ -199,7 +200,7 @@ async function scanInputs(
   function inputDigest() {
     if (inputs.some((i) => !i.stamp)) return ''
     const digest = new IncrementalSha256()
-    const encoder = new TextEncoder()
+    const encoder = savedEncoder()
     for (const { file, stamp } of inputs)
       digest.update(encoder.encode(JSON.stringify([file, stamp])))
     return digest.digest()
@@ -215,7 +216,7 @@ async function scanInputs(
       ? new Set(sources.keys())
       : await reuse(store, catalog, sources, entries, !!question, ids)
   for (const file of unfinished.keys()) if (!reused.delete(file)) unfinished.delete(file)
-  if (reused.size && inputs.some((i) => i.listed instanceof File && reused.has(i.file)))
+  if (reused.size && inputs.some((i) => isFile(i.listed) && reused.has(i.file)))
     notes.push(fileReuseNote)
   const changed = !same || reused.size !== inputs.length
   if (changed)
@@ -355,6 +356,7 @@ async function scanInputs(
       } catch (error) {
         if (options.signal?.aborted && visited) await keep(partial)
         throwIfAborted(options.signal)
+        checkHost(error)
         catalog.failed.push({
           file,
           stamp:

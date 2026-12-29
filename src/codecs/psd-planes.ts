@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
+import { needsHost } from '../host-globals.ts'
 import {
   hasStableSourceBuffers,
   type ImageSource,
@@ -152,10 +153,13 @@ class Inflater {
     try {
       stream = new DecompressionStream('deflate')
     } catch {
-      throw unsupportedOperation(
+      throw new ImageError(
+        'UNSUPPORTED_OPERATION',
         'ZIP in a PSD requires DecompressionStream with deflate. Save with PackBits (RLE) or without compression.',
+        { details: { missing: 'DecompressionStream' } },
       )
     }
+    needsHost('ReadableStream')
     let position = offset
     const end = offset + length
     const packed = new ReadableStream<Uint8Array<ArrayBuffer>>(

@@ -406,6 +406,10 @@ try {
     'dist/inspect/node.js',
     'dist/cite/index.js',
     'dist/cite/node.js',
+    'dist/cite/pdf/index.js',
+    'dist/cite/pdf/node.js',
+    'dist/cite/pdf/index.d.ts',
+    'dist/cite/pdf/node.d.ts',
     'dist/collect/index.js',
     'dist/collect/node.js',
     'dist/pdf-pages/index.js',
@@ -470,6 +474,7 @@ try {
     './svg',
     './changes',
     './cite',
+    './cite/pdf',
     './collect',
     './command',
     './pdf-pages',
@@ -561,7 +566,7 @@ try {
     `import { BufferSink, createImageLibrary, MemorySource } from 'purejsimage'
 import type { NodeImageLibraryOptions } from 'purejsimage'
 import { createImageLibrary as createBrowserImageLibrary } from 'purejsimage/browser'
-import { variants, explainVariants, encodeWithBudget } from 'purejsimage/variants'
+import { variants, explainVariants, encodeWithBudget, type WorkingMemoryPlan } from 'purejsimage/variants'
 import { encodeToSize } from 'purejsimage/encode-to-size'
 import { encodePngAnimation } from 'purejsimage/apng'
 import { createPlaceholder } from 'purejsimage/placeholder'
@@ -803,6 +808,8 @@ export async function changedNames(old: string | File, next: string | File) {
   return report.pictures.filter(({ verdict }) => verdict !== 'same').map(({ new: name }) => name)
 }
 import { cite, openCitation, type Citation } from 'purejsimage/cite'
+import * as pdfCitations from 'purejsimage/cite/pdf'
+export const pdfOnly: typeof import('purejsimage/cite') = pdfCitations
 export async function citeValue(file: string | File): Promise<Citation | undefined> {
   const { citations: [first] } = await cite(file, { find: '23.41', near: 'power' })
   if (first) (await openCitation(first, { file })).same satisfies 'yes' | 'no' | 'unclear'
@@ -1223,7 +1230,8 @@ export const makeVariants = async (input: Uint8Array): Promise<{ small: Uint8Arr
 export const boundedThumbnail = async (input: Uint8Array): Promise<Uint8Array> => {
   const image = (await webImages.open(input)).resize({ width: 640 }).jpeg()
   const budget = { maxWorkingBytes: 64 * 1024 * 1024 }
-  if (!(await explainImage(image, budget)).workingMemory?.fits) throw new Error('Too large')
+  const memory: WorkingMemoryPlan | undefined = (await explainImage(image, budget)).workingMemory
+  if (!memory?.fits) throw new Error('Too large')
   return encodeWithBudget(image, budget)
 }
 export const pixels = async (rgba: Uint8Array, canvas: HTMLCanvasElement): Promise<ImageData> => {
@@ -1462,6 +1470,29 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     consumerDirectory,
     publicPaths(packageJson.exports, new Set(files.map((path) => `./${path}`))),
   )
+  await writeFile(
+    join(consumerDirectory, 'browser-citations.ts'),
+    `import { findTableNames } from 'purejsimage/cite'
+import { findTableNames as pdfNames } from 'purejsimage/cite/pdf'
+import { convert } from 'purejsimage/convert'
+const acceptsPath: string extends Parameters<typeof convert>[0] ? true : false = false
+declare const files: FileList
+await findTableNames(files)
+await pdfNames(files)
+`,
+  )
+  await writeFile(
+    join(consumerDirectory, 'tsconfig.browser-citations.json'),
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: {
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        customConditions: ['browser'],
+      },
+      include: ['browser-citations.ts'],
+    }),
+  )
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),
@@ -1487,6 +1518,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   for (const project of [
     'tsconfig.json',
     'tsconfig.worker.json',
+    'tsconfig.browser-citations.json',
     'tsconfig.measurement-node.json',
   ]) {
     run(

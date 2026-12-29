@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedEncoder } from '../../host-globals.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
 import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import { type Hdf5DenseLinkStorage, type Hdf5Link, parseHdf5LinkMessage } from './hdf5-object.ts'
@@ -14,6 +15,8 @@ import {
   littleEndianUnsigned,
   positiveSafeInteger,
 } from './hdf5-values.ts'
+
+const encoder = savedEncoder()
 
 export interface Hdf5DenseGroupLimits {
   readonly maxMetadataBytes?: number
@@ -895,7 +898,7 @@ const addDenseRecord = async (state: DenseState, record: DenseRecord): Promise<v
     allowExternalLinkMetadata: state.limits.allowExternalLinkMetadata,
     maxSoftLinkBytes: state.limits.maxSoftLinkBytes,
   })
-  const computedHash = hdf5MetadataChecksum(new TextEncoder().encode(link.name))
+  const computedHash = hdf5MetadataChecksum(encoder.encode(link.name))
   if (record.hash !== computedHash) {
     throw invalidInput(
       `${state.label} dense link ${JSON.stringify(link.name)} has an invalid name hash`,

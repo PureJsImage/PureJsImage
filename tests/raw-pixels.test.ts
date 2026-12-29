@@ -57,6 +57,22 @@ it.each(['borrow', 'copy'] as const)(
     expect((await crop.resize({ width: 1 }).toRaw()).width).toBe(1)
   },
 )
+it('gives the pixels of a saved picture, whatever else is in the options', async () => {
+  const [width, height] = [128, 96]
+  const squares = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+    const x = Math.floor(i / 3)
+    const odd = ((x % width) >> 3) + (Math.floor(x / width) >> 3)
+    return (odd % 2 ? [220, 20, 40] : [20, 60, 230])[i % 3] ?? 0
+  })
+  const jpeg = await sharp(squares, { raw: { width, height, channels: 3 } })
+    .jpeg({ chromaSubsampling: '4:2:0' })
+    .toBuffer()
+  const small = (await images.open(jpeg)).resize({ width: 32 })
+  const saved = await (await images.open(await small.png().toBuffer())).toRaw({ format: 'rgba8' })
+  const shared = { format: 'rgba8', compare: true } as const
+  expect((await small.toRaw(shared)).data).toEqual(saved.data)
+})
+
 it('copies Node Buffer views by default and reads borrowed buffers on each execution', async () => {
   const data = Buffer.from([9, 1, 2, 3, 4, 9]).subarray(1, 5)
   const copy = images.fromRaw(data, one)

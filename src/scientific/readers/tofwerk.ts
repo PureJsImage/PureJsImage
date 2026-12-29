@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor, throwMissing } from '../../host-globals.ts'
 import type { ImageSource } from '../../source.ts'
 import { normalizeScientificDatasetDescriptor, type ScientificAxisDescriptor } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
@@ -35,7 +36,7 @@ const rowBytes = 76
 const maxPeaks = 1024
 
 function matchesHeader(prefix: Uint8Array) {
-  const banner = new TextDecoder().decode(prefix.subarray(0, 512))
+  const banner = decoderFor().decode(prefix.subarray(0, 512))
   return banner.includes('Tofwerk AG') && banner.includes('HDF5 data file')
 }
 
@@ -82,6 +83,7 @@ async function probe(context: Readonly<ScientificOpenContext>) {
     }
   } catch (error) {
     throwIfAborted(context.signal)
+    throwMissing(error)
     if (error instanceof ImageError) return { confidence: 0 }
     throw error
   }
@@ -151,7 +153,7 @@ async function peakTable(file: Hdf5File, count: number, options: AbortOptions) {
   const masses: number[] = [],
     lower: number[] = [],
     upper: number[] = []
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   for await (const block of file.readDataset(tablePath, { start: [0], shape: [count] }, options)) {
     if (block.start[0] !== masses.length || block.data.length !== rowBytes * (block.shape[0] ?? 0))
       throw invalidInput('Incomplete fibTOF peak table')

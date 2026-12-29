@@ -25,6 +25,8 @@ function turnOf(line: readonly Word[]): Turn | undefined {
   if (!first || !last) return
   const text = line.map((word) => word.text).join('')
   if (ideographs.test(text)) return 0
+  // A sign on a line of its own follows the page. Its width says little about the turn.
+  if (line.length === 1 && /^[-\u00ad\u2010−–—+±<>≤≥~]$/u.test(text)) return
   if (line.length === 1) return !isTall(first) && first.width > 1.2 * first.height ? 0 : undefined
   const across = last.x + last.width / 2 - first.x - first.width / 2
   const down = last.y + last.height / 2 - first.y - first.height / 2
@@ -49,7 +51,23 @@ export function placed(words: readonly Word[], page: Grid): readonly Placed[] {
   const sideways = (counts.get(270) ?? 0) > (counts.get(90) ?? 0) ? 270 : 90
   const result: Placed[] = []
   for (const word of words) {
-    const turn = turns[word.line] ?? (isTall(word) && usual % 180 === 0 ? sideways : usual)
+    let turn = turns[word.line] ?? (isTall(word) && usual % 180 === 0 ? sideways : usual)
+    // One word reads as upright. A row name or amount has a neighbor in the turned row, but a stamp
+    // has none.
+    if (
+      usual === 180 &&
+      turns[word.line] === 0 &&
+      lines[word.line]?.length === 1 &&
+      words.some(
+        (other) =>
+          other.line !== word.line &&
+          other.y < word.y + word.height &&
+          word.y < other.y + other.height &&
+          (other.x + other.width <= word.x || word.x + word.width <= other.x) &&
+          (turns[other.line] ?? (isTall(other) ? sideways : usual)) === 180,
+      )
+    )
+      turn = usual
     result.push({ ...word, ...upright(word, page, turn), turn })
   }
   return result

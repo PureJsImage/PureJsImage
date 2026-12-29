@@ -6,7 +6,7 @@ import { invalidInput } from '../errors.ts'
 import { pagePng } from '../pdf-pages/gray-png.ts'
 import type { OpenOptions } from '../pdf-pages/index.ts'
 import type { TextFile } from '../pdf-pages/read-many.ts'
-import { across, type Crop, cropsOf, down } from './check-crops.ts'
+import { across, type Crop, cropsOf, down, type Pictures } from './check-crops.ts'
 import { CheckPlaces, type Place, perSheet, type Readings, type Strip } from './check-places.ts'
 import type { Host } from './host.ts'
 
@@ -70,9 +70,15 @@ function paste(tile: Tile & { data: Uint8Array }, crop: Crop, x: number, y: numb
   }
 }
 
-export async function sheetsOf(plan: CheckPlaces, options: OpenOptions) {
+export function sheetsOf(plan: CheckPlaces, options: OpenOptions) {
+  return drawSheets(plan, options, async (source, settings) =>
+    (await import('../pdf-pages/text-picture.ts')).grayPages(source, settings),
+  )
+}
+
+export async function drawSheets(plan: CheckPlaces, options: OpenOptions, picturesOf?: Pictures) {
   const strips = plan.strips
-  const { crops, notes } = await cropsOf(strips, options)
+  const { crops, notes } = await cropsOf(strips, options, picturesOf)
   const shown = strips.filter((strip) => crops.has(strip))
   const sheets: Uint8Array[] = []
   const make = labels()
@@ -122,6 +128,15 @@ export async function sheetsFor<Input extends import('../source.ts').ImageInput 
   result: Readings,
   options: SheetOptions,
 ) {
+  return sheetsOf(await planFor(file, host, result, options), options)
+}
+
+export async function planFor<Input extends import('../source.ts').ImageInput | string | URL>(
+  file: Input | ((name: string) => Input),
+  host: (file: Input) => Host,
+  result: Readings,
+  options: SheetOptions,
+) {
   const plan = new CheckPlaces()
   const name =
     options.name ??
@@ -153,5 +168,5 @@ export async function sheetsFor<Input extends import('../source.ts').ImageInput 
       plan.text(source, page)
     }
   }
-  return sheetsOf(plan, options)
+  return plan
 }

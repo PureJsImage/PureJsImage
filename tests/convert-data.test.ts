@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineBlock, openImage, run } from '../src/blocks/node.ts'
 import type { SourceOptions } from '../src/blocks/source.ts'
 import {
@@ -375,6 +375,22 @@ describe('convert for measured values', () => {
     })
   })
 
+  it('counts the smallest PNG of a data plane in Base64 characters', async () => {
+    const input = npyFile(3, Float32Array.of(1, 2, 3, 4, 5, 6))
+    const { bytes } = await convert(input, { format: 'png' })
+    await expect(convert(input, { format: 'png', maxBase64Bytes: 5 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+      details: {
+        stage: 'encode',
+        limit: 'maxBase64Bytes',
+        unit: 'bytes',
+        allowed: 5,
+        smallest: Buffer.from(bytes).toString('base64').length,
+        bytesWritten: 0,
+      },
+    })
+  })
+
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
     const { bytes, width, changes } = await convert(cog, { format: 'png', maxBytes: 600 })
     expect(bytes.length).toBeLessThanOrEqual(600)
@@ -441,4 +457,56 @@ describe('a photo', () => {
       [],
     )
   })
+})
+
+it('names what the host lacks for data files and for a memory limit', async () => {
+  const inputs = { npy: npyFile(2, new Uint8Array(4)), dcm: new Uint8Array(200) }
+  inputs.dcm.set([68, 73, 67, 77], 128)
+  const raw = { width: 2, height: 2, channels: 1 } as const
+  const png = await sharp(Uint8Array.of(1, 2, 3, 4), { raw })
+    .png()
+    .toBuffer()
+  const exif = { IFD0: { Artist: 'A' } }
+  const jpeg = await sharp(png).withExif(exif).jpeg().toBuffer()
+  try {
+    vi.stubGlobal('TextDecoder', undefined)
+    for (const [name, input] of Object.entries(inputs))
+      await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
+        details: { missing: 'TextDecoder' },
+      })
+    // The metadata is left out in any case, so the picture is still good.
+    const { changes } = await convert(jpeg, { format: 'png', width: 1 })
+    expect(changes).toContainEqual({
+      code: 'METADATA_NOT_CHECKED',
+      message:
+        'Could not check if the file holds EXIF, ICC and XMP without TextDecoder. The output has none.',
+    })
+    vi.unstubAllGlobals()
+    vi.stubGlobal('CompressionStream', undefined)
+    await expect(
+      convert(png, { format: 'png', width: 1 }, { maxManagedBytes: 8e6 }),
+    ).rejects.toMatchObject({ details: { missing: 'CompressionStream' } })
+    const plan = await explainConvert(png, { format: 'png', width: 1 }, { maxManagedBytes: 8e6 })
+    expect(JSON.stringify(plan)).toContain('Provide CompressionStream.')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('reads the color profile and the orientation in XMP without TextDecoder', async () => {
+  const create = { width: 16, height: 8, channels: 3, background: '#3a7' } as const
+  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""
+    xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Make="日本" tiff:Orientation="6"
+    /></rdf:RDF></x:xmpmeta>`
+  const photo = await sharp({ create }).withIccProfile('p3').withXmp(xmp).avif().toBuffer()
+  const recipe = { format: 'png', width: 4 } as const
+  const expected = await convert(photo, recipe)
+  expect(expected).toMatchObject({ width: 4, height: 8 })
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    expect((await convert(photo, recipe)).bytes).toEqual(expected.bytes)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

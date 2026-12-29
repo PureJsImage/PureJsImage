@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
@@ -79,12 +80,8 @@ const parseHeader = (
   sourceSize: number,
   limits: Readonly<MetaImageReaderLimits>,
 ): MetaHeader => {
-  let text: string
-  try {
-    text = new TextDecoder('latin1', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('MetaImage header is not valid text')
-  }
+  // Every byte is a Latin-1 letter.
+  const text = decoderFor('latin1').decode(bytes)
   const localMatch = text.match(/^\s*ElementDataFile\s*=\s*LOCAL\s*\r?\n/imu)
   const dataOffset =
     localMatch?.index === undefined ? bytes.byteLength : localMatch.index + localMatch[0].length
@@ -242,7 +239,7 @@ export const createMetaImageReader = (
         Math.min(context.primary.source.size, 8_192),
         context.signal === undefined ? {} : { signal: context.signal },
       )
-      const text = new TextDecoder('latin1').decode(bytes)
+      const text = decoderFor('latin1').decode(bytes)
       const matches =
         /^\s*ObjectType\s*=\s*Image\s*$/imu.test(text) &&
         /^\s*NDims\s*=\s*\d+\s*$/imu.test(text) &&

@@ -236,6 +236,11 @@ describe('one file', () => {
         citations: [],
       },
     ])
+    const mixed = await ask(sheet([]), { ...values, bad: { ...power, page: 9 } })
+    expect(mixed.lines).toEqual([
+      ...lines,
+      expect.objectContaining({ name: 'bad', state: 'failed' }),
+    ])
     // A part of it can still be cited.
     const region = { x: 10, y: 10, width: 40, height: 20 }
     const part = await ask(sheet([]), { ...values, part: { page: 1, region } })
@@ -377,7 +382,16 @@ describe('each row', () => {
       [40, 'look'],
     ])
     expect(other.lines[0]?.notes[0]).toContain('The column is called "Power limit (W)" in the file')
-    expect((await answer('Power (W)', 'value')).lines).toHaveLength(4)
+    const all = await answer('Power (W)', 'value')
+    expect(all.lines).toMatchObject([
+      { item: 'Alpha', value: 12, state: 'yes' },
+      { item: 'Alpha', value: 60, state: 'look' },
+      { item: 'Beta', value: 17, state: 'yes' },
+      { item: 'Beta', value: 40, state: 'look' },
+    ])
+    expect(all.lines[1]?.notes[0]).toContain('The column is called "Power limit (W)"')
+    expect(all.lines[0]?.picture?.bytes).toEqual(right.lines[0]?.picture?.bytes)
+    expect(all.lines[0]?.citations).toEqual(right.lines[0]?.citations)
   })
 
   it('does not take a phase for a unit', async () => {

@@ -1,11 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
-import {
-  ImageError,
-  invalidInput,
-  limitExceeded,
-  truncatedInput,
-  unsupportedOperation,
-} from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
+import { portable } from '../../host-globals.ts'
 import type { ImageLimits } from '../../limits.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { drainStream } from '../../stream-inflate.ts'
@@ -29,53 +24,54 @@ export const openPagedGzip = async (
   const pages: Uint8Array[] = []
   let size = 0
   let offset = 0
-  let inflater: DecompressionStream
-  try {
-    inflater = new DecompressionStream('gzip')
-  } catch {
-    throw unsupportedOperation('This runtime does not provide gzip decompression')
+  const write = (chunk: Uint8Array) => {
+    if (size + chunk.length > maximum) throw limitExceeded(`${format} gzip exceeds maxDecodedBytes`)
+    for (let i = 0; i < chunk.length; ) {
+      const start = size % pageSize
+      if (start === 0) pages.push(new Uint8Array(Math.min(maximum - size, pageSize)))
+      const count = Math.min(pageSize - start, chunk.length - i)
+      pages[pages.length - 1]?.set(chunk.subarray(i, i + count), start)
+      i += count
+      size += count
+    }
   }
-  let readError: unknown
-  const compressed = new ReadableStream<Uint8Array<ArrayBuffer>>({
-    async pull(controller) {
-      throwIfAborted(signal)
-      if (offset === source.size) {
-        controller.close()
-        return
-      }
-      const count = Math.min(65536, source.size - offset)
-      try {
-        const data = await readExactly(source, offset, count, options)
-        offset += count
-        controller.enqueue(Uint8Array.from(data))
-      } catch (error) {
-        readError = error
-        throw error
-      }
-    },
-  })
-  try {
-    await drainStream(
-      compressed.pipeThrough(inflater),
-      (chunk) => {
-        if (size + chunk.length > maximum)
-          throw limitExceeded(`${format} gzip exceeds maxDecodedBytes`)
-        for (let i = 0; i < chunk.length; ) {
-          const start = size % pageSize
-          if (start === 0) pages.push(new Uint8Array(Math.min(maximum - size, pageSize)))
-          const count = Math.min(pageSize - start, chunk.length - i)
-          pages[pages.length - 1]?.set(chunk.subarray(i, i + count), start)
-          i += count
-          size += count
+  const missing = (['DecompressionStream', 'ReadableStream'] as const).find(
+    (name) => !globalThis[name],
+  )
+  if (missing) {
+    // The fallback of a complete entry takes the whole compressed file.
+    const data = await readExactly(source, 0, source.size, options)
+    const label = `${format} gzip`
+    await portable.inflate(missing, data, 'gzip', maximum, label, write, signal)
+  } else {
+    let readError: unknown
+    const compressed = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      async pull(controller) {
+        throwIfAborted(signal)
+        if (offset === source.size) {
+          controller.close()
+          return
+        }
+        const count = Math.min(65536, source.size - offset)
+        try {
+          const data = await readExactly(source, offset, count, options)
+          offset += count
+          controller.enqueue(Uint8Array.from(data))
+        } catch (error) {
+          readError = error
+          throw error
         }
       },
-      signal,
-    )
-  } catch (error) {
-    throwIfAborted(signal)
-    if (readError !== undefined) throw readError
-    if (error instanceof ImageError) throw error
-    throw invalidInput(`${format} gzip stream is invalid or truncated`)
+    })
+    const inflater = new DecompressionStream('gzip')
+    try {
+      await drainStream(compressed.pipeThrough(inflater), write, signal)
+    } catch (error) {
+      throwIfAborted(signal)
+      if (readError !== undefined) throw readError
+      if (error instanceof ImageError) throw error
+      throw invalidInput(`${format} gzip stream is invalid or truncated`)
+    }
   }
   return {
     size,

@@ -4,6 +4,68 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [Limit the buffers for one resize](docs/image-memory.md) with `maxManagedBytes` in `convert`. It covers [JPEG to JPEG and selected PNG to PNG resizes](docs/image-memory.md#which-resizes-have-a-bound).
+- Before decoding pixels, use `explainConvert` to compare collecting the file with writing to a sink. Import the `ManagedMemoryBuffer` type from `purejsimage/convert` for the breakdown.
+- If collecting the file exceeds the limit, `convert` tells you when a sink can deliver the same bytes within budget.
+- On the Node.js command line, `convert --explain` prints the plan without writing a file. Use `--max-managed-bytes` to limit buffers when writing to disk.
+- `Inspection.details`, `ImageError.details` and command JSON can show which step hit a limit, the unit, how much was allowed and how much was needed.
+- Bundle [PDF citations and figures](docs/cite.md) with `purejsimage/cite/pdf` to leave out readers for other file types.
+- [Try a resize in the browser](https://purejsimage.com/tools/image-memory-calculator/#live) and compare collecting the file with writing to a sink.
+- [Raster X-Ray](https://purejsimage.com/xray/) shows the HTTP byte ranges fetched for a region of a tiled TIFF.
+
+### Changed
+
+- Check rows marked `look` for a separate sign beside a PDF number. When the reading is uncertain, `value` and `within` are missing. In 0.32.0 the number could lose its minus sign without a warning.
+  In a table with ruled columns, the sign can be anywhere in the cell. The check can miss drawn signs beside [very small type and in tight rows](docs/architecture/runtime-memory-0.33.md#known-limits).
+- Limit errors have shorter texts and the same codes. Read `code` and `details` in your program, not the text.
+  A class of yours that extends `ImageError` with its own `details` must fit the new type.
+- When no file fits, the error of `convert` names `maxBytes` or `maxBase64Bytes`. `details` has the smallest size that was tried in `smallest`.
+- Inspection errors name `maxWorkingBytes` when that budget sets the pixel limit.
+- With `maxWorkingBytes`, `variants` and `explainVariants` accept JPEGs with a color profile and need fewer bytes.
+  `explainVariants` can refuse a damaged JPEG that it planned before.
+- TypeScript with the `browser` condition no longer accepts file paths in `convert`, `inspect` and other imports
+  that also open paths in Node.js. Browsers never could open them.
+- The [sample PDF page, citation and TIFF plane](docs/isolates.md#a-host-with-only-javascript) now work without web APIs. Complete browser imports load JavaScript compression when the host lacks the streams. A damaged PDF page is shown up to the damage there too.
+- Thumbnails of ordinary photos (JPEG with 4:2:0 color) take less time and smaller buffers. PureJsImage now decodes color at the size
+  it needs instead of enlarging it first. **The pixels and the file size of these thumbnails change a little.** In [our tests](benchmark/optimization-log.md#photo-color-at-the-size-it-needs-december-28-2026)
+  they are closer to a full-size decode on average. Some sharp color edges are up to 0.17 pixels away from it. `locate`, `findChanges`, `findCopies` and `perceptualHash`
+  still read the old pixels, so stored hashes stay valid.
+- `variants` makes several sizes of one photo from fewer decoded pixels.
+- The optional WebAssembly JPEG decoder makes the same new thumbnails, takes less time to shrink photos and needs less memory of its own.
+- `findChanges` keeps the pixels of two small pictures in memory while it draws the changes.
+- PDF table questions share page drawings, search words and headings within one file. Each answer keeps its own picture and citation.
+- Long PDF reports need less memory. A question for every row of a table no longer keeps a gray picture of each page until the end.
+- Two of three transparent PNG pictures shrank about 10% faster to JPEG, and screenshots with repeated rows were written faster
+  ([Node.js 24 on one computer](benchmark/optimization-log.md#transparent-and-repeated-png-pixels-december-28-2026)). On AWS Lambda a transparent PNG showed no clear change.
+- Some jobs got slower or need more memory in [our runs](docs/architecture/runtime-memory-0.33.md#results). The first PDF page in WebKit took 89 ms instead of 84 ms.
+  The first TIFF call on Lambda with 1769 MB took 407 ms instead of 357 ms. Median peak RSS rose from 181 to 197 MiB for two 4K screenshots.
+- The [package size table](README.md#components) counts all files that a browser loads before the first call of Core,
+  Convert and Blocks. In 0.32.0 it counted only the first file, so these sizes look larger now.
+- Resizing a whole baseline JPEG over 1 MiB from a file keeps one 256 KiB page of input in memory after the header, if the picture data starts in the first 256 KiB. 0.32.0 kept up to four.
+- In browsers, PNGs with at least 4 MiB of pixel data and 8:1 compression go to the decompressor in 8 KiB pieces, so fewer decoded rows wait in memory.
+
+### Fixed
+
+- `convert` with `maxBytes` no longer tries the same size forever when a picture is only a few pixels wide.
+- Cancelling with `signal` ends a conversion that waits for a blocked output stream.
+- When your sink fails, you get its first error, also if its `abort` fails or the job is cancelled during the clean-up. `convert` calls `abort` once.
+- `Image.toSink` also keeps the first error when `abort` fails. If you cancel while a Node stream closes, you get the reason of your signal.
+- PDF text and `cite` read UTF-16 text on hosts without `TextDecoder`.
+- `inspect`, `convert` and the scientific readers name a missing host API in `error.details.missing`. Some reported a damaged file before,
+  or left out channels, axes, calibration or other descriptions.
+- Pictures with their orientation only in XMP are turned on hosts without `TextDecoder` too.
+- `findCopies`, `findChanges` and `runMany` stop at a missing host API. Before, they listed good files as failed.
+- `openImage`, `findChanges`, `findCopies` and `openInspection` take bytes on hosts without `File`, `Blob` or `URL`.
+- PDF tables and searches with `find` warn about a separate sign inside a ruled cell, also on turned pages, and about a drawn sign on either side of an amount. A table keeps an amount with a separate plus and adds a warning.
+- Questions that name a row and a column of a PDF table warn about a minus behind an amount when it is not clear which one it belongs to.
+- The Cloudflare example that draws PDF pages stops an upload after 30 s. Before, a held upload let a second page start beside it.
+- Repeated answers have their own picture coordinates and file details. Changing one answer leaves the others as they are.
+- PDF tables keep headings above a single row and keep rows in adjacent tables separate when headings are missing.
+- Closing a PDF document or image view releases its input buffers.
+- Reloading an image worker removes its previous message listener and releases the old library.
+
 ## [0.32.0] - 2026-12-28
 
 ### Added

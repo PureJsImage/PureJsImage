@@ -114,9 +114,39 @@ try {
 | `UNSUPPORTED_FORMAT` | No codec in the library recognizes the file. |
 | `UNSUPPORTED_OPERATION` | The codec is missing for the output, or cannot do this step. |
 | `LIMIT_EXCEEDED` | A limit was reached. The message names it. |
-| `INVALID_INPUT` | An option has a wrong value. The message says which. |
+| `INVALID_INPUT` | Check the options and the file contents. |
+| `TRUNCATED_INPUT` | Get the complete file before trying again. |
+| `CHOOSE_DATASET` | Choose one of the listed images. The first one may be a preview. |
+| `NOT_AN_IMAGE` | The file has no image to convert. |
 
 The defaults are 268,435,456 pixels, 256 MiB of input and 1 GiB of decoded data.
+
+### Read the limit and decide whether to retry
+
+This needs a version after 0.32.0. Check `error.code` first. When available, `error.details`
+gives the `stage`, the name of the `limit`, its `unit`, the amount `allowed` and the amount
+`required`. A missing amount is unknown. For example, a source with 6,000 × 4,000 pixels
+needs `maxPixels` of at least 24,000,000 even if you want a small thumbnail.
+
+To check a JPEG conversion on the Node.js command line, use a new output name.
+
+```sh
+npx purejsimage convert photo.jpg small.jpg --width 800 --max-managed-bytes 8388608 --explain
+```
+
+Read `plan.managedMemory.status` in the JSON on stdout. With `fits`, remove `--explain`
+to write through a file sink. The command checks the input again. With `over`, compare
+`requiredBytes` with the memory you can spare. With `unknown`, the library cannot give an
+upper bound. The command refuses both cases before writing. It cannot plan drawing a PDF page.
+
+The budget covers buffers the library manages for this conversion. Leave room for input
+you hold, buffers retained by a sink, code, JavaScript objects, runtime APIs and other work.
+`--max-bytes` sets a separate limit on the encoded file size.
+
+A failed conversion exits with 1 and prints JSON on stderr. Read `error.details.bytesWritten`
+when present. Only retry with a higher budget if it fits your runtime. If an alternative
+has `sameOutput: false`, it can change the result. Exit 2 puts a choice on stdout.
+Cancellation exits with 130.
 
 ### Fit a file under a byte limit
 
@@ -618,6 +648,10 @@ orientation storage and returned files can use additional memory.
 
 ### Limit JPEG working memory
 
+For [a single `convert` call](convert.md#limit-memory-for-one-jpeg-resize), pass
+`maxManagedBytes` in the third argument. It also counts the file probes and metadata reads
+before the JPEG pass. The separate `limits.maxWorkingBytes` controls preview storage.
+
 Set `maxWorkingBytes` to reserve space for one JPEG thumbnail or a set of
 JPEG variants. The limit covers buffers managed by one call. Process RSS can
 be higher. Each concurrent call has its own budget.
@@ -661,8 +695,9 @@ show the difference between reservations and peak RSS.
 
 Use the single-threaded reference JPEG codec with optional `autoOrient()`,
 one resize and JPEG output. Orientation storage stays in memory. The budget
-does not change quality, dimensions or pixels. Accelerators, embedded ICC
-profiles, metadata preservation and other operations raise
+does not change quality, dimensions or pixels. The decoder counts embedded ICC
+profiles up to 16 MiB, including chunks, the assembled profile, matrix or table transforms,
+lookup tables and row storage. Accelerators, metadata preservation and other operations raise
 `UNSUPPORTED_OPERATION` when their storage cannot be bounded. The decoder
 requires 2 MiB for header inspection. A smaller budget or a pass that cannot
 fit raises `LIMIT_EXCEEDED` during execution. Planning alone does not enforce

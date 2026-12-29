@@ -23,6 +23,11 @@ async function read(
 type Page = Awaited<ReturnType<typeof read>>
 const strings = (page: Page) => page.lines.map((line) => line.map((w) => w[0]).join(' '))
 
+it('reads complete hex pairs, spaces and a last half byte in the same word', async () => {
+  const page = await read('BT /F 10 Tf 10 80 Td [<4142> <4 3 44> <5>] TJ ET')
+  expect(strings(page)).toEqual(['ABCDP'])
+})
+
 it('maps a phrase to the scaled drawing, including a crop across two lines', async () => {
   const paper = await openPdfPages(
     pageFile('BT /F 10 Tf 10 80 Td [(Figure) -260 (3)] TJ 0 -14 Td (shows this) Tj ET', font),

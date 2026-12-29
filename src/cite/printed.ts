@@ -3,7 +3,7 @@ import { type Again, compareValues } from './compare-value.ts'
 import type { DecimalMark } from './decimal-mark.ts'
 import type { Match } from './match.ts'
 import { isQualified, type NumberContext } from './number-context.ts'
-import { marks } from './number-marks.ts'
+import { markOf, possibleMinus, possiblePlus, separateSign } from './number-marks.ts'
 import { decimal } from './number-words.ts'
 import type { Word } from './paper.ts'
 import type { CitedValue, CitedWords } from './types.ts'
@@ -16,6 +16,11 @@ const start = 'No number is given: '
 /** The note about a text that is no clear number. */
 export const noNumber = (text: string, why: string) => `${start}${quoted(text)} ${why}.`
 export const isNoNumber = (note: string) => note.startsWith(start)
+
+const signNote = 'Check the sign in the picture.'
+const qualified = /^(?:[<>≤≥~≈±∓(] *[$€£¥]? *[.,]?\d|[$€£¥]?\d[\d.,]* *[-+±∓]$)/u
+/** The words leave the sign out. In "(30)" or "<5" they show it, so they stay the answer. */
+export const isUnclearSign = (note: string) => isNoNumber(note) && note.endsWith(signNote)
 
 export { isUnit }
 
@@ -127,13 +132,15 @@ function markedLimit(text: string, symbol: string, words: readonly Word[]) {
 /** Read the whole cell even when the search matched only its digits. */
 export function printed(
   find: string,
-  { text, likeness, raised, apart, words: indexes, mark }: Match,
+  match: Match,
   words: readonly Word[],
   facts?: NumberContext,
   decimalMark?: DecimalMark,
+  table = false,
 ): Printed {
-  const first = words[indexes[0] ?? -1]
-  mark ??= first && marks.get(first)
+  let { text, apart } = match
+  const { likeness, raised, words: indexes } = match
+  let mark = markOf(words, match)
   const full = facts?.cell
   const longer = full && full.length > text.length && full.includes(text) && isNumeric(plain(text))
   const cell = longer ? full : text
@@ -145,7 +152,27 @@ export function printed(
       return { why: noNumber(text, 'can be the end of a range') }
     text = full
   }
-  const amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
+  let amountText = decimal(plain(withoutBracket(text, words, indexes[0])), indexes, words)
+  // The last word can be part of the cell text or just outside it.
+  if (table && mark !== possibleMinus) {
+    if (apart?.side === 'after' && apart.sign === '+') {
+      mark = possiblePlus
+      apart = undefined
+    } else if (!apart && amountText.endsWith(' +') && words[indexes.at(-1) ?? -1]?.text === '+') {
+      amountText = amountText.slice(0, -2)
+      mark = possiblePlus
+    }
+  }
+  // A separate sign can also mean an empty cell. Do not compare the bare digits.
+  if (apart) return { why: `${noNumber(text, `has ${quoted(apart.sign)} beside it`)} ${signNote}` }
+  // A check on the first word sees the dash in a range such as "20 - 23".
+  if (mark === separateSign && /\d *[-+±∓] *\d/u.test(amountText)) mark = undefined
+  // A plus leaves the amount unchanged. A table can retain it with a warning.
+  const plus = mark === possiblePlus && table
+  if (plus) mark = undefined
+  if (mark === possibleMinus || mark === separateSign || mark === possiblePlus)
+    return { why: `${noNumber(text, mark)} ${signNote}` }
+  if (qualified.test(amountText)) return { why: noNumber(text, 'is not one plain number') }
   if (!mark && !isNumeric(find === text ? amountText : decimal(plain(find), [], []))) {
     if (longer && isQualified(text)) return { why: noNumber(text, 'is not one plain number') }
     // Tables can infer an unfamiliar unit when it occurs in several cells.
@@ -159,7 +186,6 @@ export function printed(
   const no = (why: string) => ({ why: noNumber(text, why) })
   if (mark) return no(`${mark}. Look at the picture`)
   if (likeness === 'meaning') return no('can mean something else here')
-  if (apart !== undefined) return no('has another mark beside it')
   const [, sign = '', currency = '', inner = '', amount = '', power = '', gap = '', rest = ''] =
     parts.exec(amountText) ?? []
   // The A of 23A can be a part of a name.
@@ -184,6 +210,7 @@ export function printed(
   const { unit, why } = unitOf(text, inline, facts)
   if (why) return { why: start + why }
   return {
+    ...(plus ? { why: signNote } : {}),
     value: {
       kind: 'words',
       value,

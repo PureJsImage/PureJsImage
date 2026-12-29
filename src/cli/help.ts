@@ -106,6 +106,7 @@ const usage = {
     line: 'convert INPUT OUTPUT: another format, size or byte limit',
     commands: [
       'convert INPUT OUTPUT [--fonts DIR|none] [--format NAME | --accept NAME,NAME] [--width W] [--height H] [--max-pixels N] [--fit inside|cover|contain|fill] [--region X,Y,W,H] [--background #RRGGBB] [--quality Q | --lossless] [--max-bytes N] [--max-base64-bytes N] [--tolerant-decoding partial] [--dataset N | --page N] [--axes X,Y] [--at AXIS=N] [--kind color] [--stored] [--channel N|NAME] [--component N] [--frame N] [--range auto|MIN,MAX] [--palette NAME] [--choose suggested] [--reader ID] [--limits FILE]',
+      'convert INPUT OUTPUT [options] [--max-managed-bytes N] [--explain]',
     ],
     examples: [
       'purejsimage convert photo.jpg photo.webp --width 1024 --max-bytes 100000',
@@ -324,7 +325,7 @@ export const flagsOf = (command: Command) => [
 ]
 
 const output =
-  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. Errors use JSON on stderr.'
+  'text --json prints one JSON line per page. Other commands except tables print one JSON result on stdout. If a command fails, its error is JSON on stderr. For a file that text cannot read, it prints a sentence on stderr, or a JSON line with --json, and exits with 2.'
 const exitCodes = {
   success: 0,
   errorOrMismatch: 1,
@@ -338,7 +339,7 @@ const exitCodes = {
 export const commandList = () => ({
   schemaVersion: 1,
   commands: Object.values(usage).map(({ line }) => line),
-  help: 'Use purejsimage COMMAND --help for the flags and examples of one command, and --version for the version.',
+  help: 'Use purejsimage COMMAND --help for the flags and examples of one command, and --version for the version. See purejsimage convert --help for file and memory limits.',
   output,
   exitCodes,
 })
@@ -351,6 +352,12 @@ export function commandHelp(command: Command) {
     commands,
     examples,
     result,
+    ...(command === 'convert' && {
+      memory:
+        'Use --max-managed-bytes N for library buffers per call. The CLI already writes to a file sink. Add --explain to plan without writing. Run without --explain only if plan.managedMemory.status is fits. For over or unknown, report requiredBytes or reason and ask. On refusal with error.details.bytesWritten of 0, retry once if error.details.alternatives offers sameOutput true within budget. Otherwise stop, report required or the error and ask. Never reduce quality or dimensions without consent.',
+      limits:
+        'Use --limits FILE for input checks such as {"maxPixels":24000000}. --max-bytes caps the output file. Neither sets a process memory limit.',
+    }),
     ...(about.includes('urls')
       ? {
           inputs:

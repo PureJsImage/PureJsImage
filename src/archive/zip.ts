@@ -2,6 +2,7 @@ import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { crc32 } from '../codecs/crc32.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../errors.ts'
+import { headerText } from '../host-globals.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../source.ts'
 import { readExactly } from '../source.ts'
 import { inflateBytes } from '../stream-inflate.ts'
@@ -99,11 +100,7 @@ const decodeName = (bytes: Uint8Array, utf8: boolean): string => {
   if (!utf8 && bytes.some((byte) => byte > 0x7f)) {
     throw unsupportedOperation('ZIP legacy non-ASCII member names are unsupported')
   }
-  try {
-    return new TextDecoder(utf8 ? 'utf-8' : 'ascii', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('ZIP member name is not valid text')
-  }
+  return headerText(bytes, 'ZIP member name is not valid text', utf8 ? 'utf-8' : 'ascii')
 }
 
 export const normalizeZipPath = (path: string): string => {

@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { recordValue } from '../../scientific/dataset.ts'
 import { MemorySource } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
@@ -76,8 +77,9 @@ export function sameBytes(a: Uint8Array, b: Uint8Array) {
 
 export function parseMeasurementJson(bytes: Uint8Array): unknown {
   if (bytes.length > maxJobBytes) throw limitExceeded('Measurement JSON exceeds the byte budget')
+  const decoder = decoderFor('utf-8', { fatal: true })
   try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    return JSON.parse(decoder.decode(bytes))
   } catch {
     throw invalidInput('Expected valid UTF-8 measurement JSON')
   }

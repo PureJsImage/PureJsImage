@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, decoderFor } from '../../host-globals.ts'
 import { bindImageSourceSignal, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -16,7 +17,7 @@ export const gwyReaderDescriptor = Object.freeze({
   capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'xy' }),
 })
 
-const signature = new TextEncoder().encode('GWYPGwyContainer\0')
+const signature = asciiBytes('GWYPGwyContainer\0')
 const matchesHeader = (bytes: Uint8Array) => signature.every((value, i) => bytes[i] === value)
 
 // https://gwyddion.net/documentation/user-guide-en/gwyfile-format.html
@@ -28,7 +29,7 @@ const openInput = (context: ScientificOpenContext) => {
     0,
     512,
   )
-  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+  const decoder = decoderFor('utf-8', { fatal: true, ignoreBOM: true })
   const scratch = new Uint8Array(65536)
   let textBudget = 2097152
   let items = 0

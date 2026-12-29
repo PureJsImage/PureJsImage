@@ -92,6 +92,8 @@ test('a JPEG fits the chosen limit and only the sample records a demo event', as
 test('Node resize guide copies working code and links to the file size demo', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/resize-image-nodejs/')
+  // The demo above the code changes its height until the first result appears.
+  await expect(page.locator('#output-size')).toContainText('JPEG, 320 × 213', { timeout: 20_000 })
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {

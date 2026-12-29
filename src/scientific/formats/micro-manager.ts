@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 import { checkExtent, checkFileExtent, viewOf } from '../readers/microscopy-shared.ts'
@@ -12,9 +13,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const parseMetadata = (bytes: Uint8Array) => {
+  const text = headerText(bytes, 'Micro-Manager metadata contains invalid JSON')
   let value: unknown
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
     value = JSON.parse(text.endsWith('\0') ? text.slice(0, -1) : text)
   } catch {
     throw invalid('metadata contains invalid JSON')

@@ -1,6 +1,6 @@
 import type { DecoderOptions, ImageCodec, ImageDecoder } from '../codec.ts'
 import { sourceFacts } from '../codec.ts'
-import { limitExceeded, unsupportedOperation } from '../errors.ts'
+import { unsupportedOperation } from '../errors.ts'
 import { checkFrame, photoGeometry } from '../inspect/geometry.ts'
 import type { Session } from '../inspect/inspect.ts'
 import { imageConstraint, imageLimits } from '../inspect/limits.ts'
@@ -56,7 +56,7 @@ export async function photoPlane(
   checkFrame(frame, frames)
   if (metadata.unsupportedPreview) throw unsupportedOperation(metadata.unsupportedPreview)
   const issue = imageConstraint(metadata, limits, codec)
-  if (issue) throw limitExceeded(issue)
+  if (issue) throw issue
   const oneChannel = isOneChannel(metadata)
   const decoder: DecoderOptions = {
     colorOutput:

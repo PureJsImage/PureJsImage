@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import {
   estimateBuffers,
@@ -5,7 +6,54 @@ import {
   maxDimension,
   maxJobs,
   photo,
+  resizeAdvice,
 } from '../docs-astro/src/utils/image-memory-calculator.ts'
+import { convert, explainConvert } from '../src/convert/index.ts'
+
+describe('PNG resize advice', () => {
+  const options = { maxManagedBytes: 8 * 1024 * 1024 }
+  const picture = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: 'red' } })
+
+  async function advice(input: Uint8Array, width: number) {
+    const { managedMemory, reads } = await explainConvert(input, { format: 'png', width }, options)
+    if (managedMemory?.status !== 'unknown') throw Error('Expected an unknown bound')
+    return resizeAdvice(managedMemory.reason, reads.region.width)
+  }
+
+  it('keeps the only row when reducing the width', async () => {
+    const row = await picture(100, 1).png().toBuffer()
+    expect(await advice(row, 100)).toContain('below 100 px')
+    await expect(convert(row, { format: 'png', width: 50 }, options)).resolves.toMatchObject({
+      width: 50,
+      height: 1,
+    })
+  })
+
+  it('asks for a wider source when there is only one column', async () => {
+    const column = await picture(1, 100).png().toBuffer()
+    expect(await advice(column, 1)).toContain('wider than the target')
+    const wider = await picture(2, 100).png().toBuffer()
+    await expect(convert(wider, { format: 'png', width: 1 }, options)).resolves.toMatchObject({
+      width: 1,
+      height: 50,
+    })
+  })
+
+  it('accepts a PNG saved upright at the same target width', async () => {
+    const rotated = await picture(100, 60)
+      .withMetadata({ orientation: 6 })
+      .withIccProfile('srgb', { attach: false })
+      .png()
+      .toBuffer()
+    expect(await advice(rotated, 2)).toContain('upright without the orientation tag')
+    const upright = await sharp(rotated).autoOrient().png().toBuffer()
+    await expect(convert(upright, { format: 'png', width: 2 }, options)).resolves.toMatchObject({
+      width: 2,
+      height: 3,
+    })
+  })
+})
 
 describe('image memory calculator', () => {
   it('adds simultaneous full-size and resized RGBA buffers and counts whole jobs', () => {

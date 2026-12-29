@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import { type ImageSource, SourceReader } from '../source.ts'
 import {
   ascii,
@@ -264,9 +265,9 @@ function parseMasks(data: Uint8Array): Masks {
 /** Names of old files have no stated encoding. Most are ASCII, UTF-8 or Mac Roman. */
 function oldName(data: Uint8Array): string {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+    return decoderFor('utf-8', { fatal: true }).decode(data)
   } catch {
-    return new TextDecoder('macintosh').decode(data)
+    return decoderFor('macintosh').decode(data)
   }
 }
 

@@ -1,6 +1,8 @@
 import {
+  componentSide,
   type DecodeScalePlan,
   type JpegFrameCheck,
+  needsChromaDetail,
   type plannedDecodeScale,
   subsampling,
 } from '../decode-scale.ts'
@@ -47,6 +49,9 @@ import {
 } from './jpeg-source.ts'
 
 const missingComponentStorage = () => invalidInput('JPEG component storage is missing')
+const acOverflow = () => invalidInput('JPEG AC coefficient exceeds its block')
+const invalidRefinement = () =>
+  invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
 const coefficientOverflow = () =>
   invalidInput('Progressive JPEG coefficient exceeds 16-bit storage')
 const missingAcTable = () => invalidInput('Progressive JPEG AC table is missing')
@@ -132,6 +137,7 @@ const chromaBoundsAt = (jpeg: RenderJpeg, blockSize: number): ChromaBounds | und
   jpeg.boundsAtFullSize && blockSize !== 8 ? undefined : jpeg.chromaBounds
 
 interface RenderJpeg {
+  readonly matchChroma?: boolean
   readonly chromaBounds?: ChromaBounds
   /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
   readonly boundsAtFullSize?: boolean
@@ -156,10 +162,14 @@ export type ThumbnailDecoder = (
   reader: JpegEntropyReader,
   renderer: ReturnType<typeof createBandRenderer>,
   predictors: Int32Array,
-  counter?: DecodeCounter,
+  counter: DecodeCounter | undefined,
+  coefficients: Int32Array,
+  workspace: Float64Array,
+  activeRows: Uint8Array,
 ) => AsyncGenerator<PixelBlock, number>
 
 export interface BaselineJpeg {
+  readonly matchChroma?: boolean
   readonly fullSizeTransform?: InverseDct
   readonly chromaBounds?: ChromaBounds
   /** Reduced pictures keep the samples of the last block. Most encoders repeat the edge there. */
@@ -485,15 +495,21 @@ const refuseDamage: JpegDamageHandler = (_rows, _height, error) => {
 
 /** The color profile of a file. A picture can be shown without it, so its errors wait for the end. */
 const profileReader = () => {
+  let bytes = 0
   const chunks: JpegIccChunk[] = []
   let failure: unknown
   return {
-    add(payload: Uint8Array, budgeted: boolean) {
+    add(payload: Uint8Array, budget: JpegFrameCheck | false | undefined) {
+      if (budget && payload.length >= 14 && segmentHasName(payload, 'ICC_PROFILE\0')) {
+        bytes += payload.length - 14
+        budget.checkProfile(bytes)
+        if (budget.inspectOnly) return
+      }
       try {
-        const chunk = parseJpegIccChunk(payload, 0, payload.byteLength, budgeted)
+        const chunk = parseJpegIccChunk(payload, 0, payload.byteLength)
         if (chunk) chunks.push(chunk)
       } catch (error) {
-        if (budgeted) throw error
+        if (budget) throw error
         failure ??= error
       }
     },
@@ -692,7 +708,7 @@ const sourceSegment = async (reader: SourceReader): Promise<Uint8Array> => {
 export const parseBaselineJpegSource = async (
   source: ImageSource,
   applyIcc = true,
-  budgeted = false,
+  budget: JpegFrameCheck | false = false,
   pdfColorTransform?: 0 | 1,
   pdf = false,
   onDamage = refuseDamage,
@@ -722,7 +738,7 @@ export const parseBaselineJpegSource = async (
       motionJpeg ||= isAvi1Segment(payload, start, end)
       jfif ||= isJfifSegment(payload, start, end)
     } else if (marker === 0xe2) {
-      profile.add(payload, !!budgeted)
+      profile.add(payload, budget)
     } else if (marker === 0xee) {
       adobeTransform = jpegAdobeTransform(payload, start, end) ?? adobeTransform
     } else if (isArithmeticFrameMarker(marker)) {
@@ -804,7 +820,7 @@ const decodeBlock = (
       continue
     }
     index += zeroes
-    if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    if (index >= 64) throw acOverflow()
     const amplitude = packed >> 12
     coefficients[byte(zigZag, index)] =
       amplitude === 0 ? reader.receiveAndExtend(length) : amplitude
@@ -813,15 +829,14 @@ const decodeBlock = (
   return index
 }
 
-const lastZigZagForScale = (scaleDenominator: JpegScaleDenominator): number => {
-  if (scaleDenominator === 1) return 63
-  if (scaleDenominator === 2) return 24
-  if (scaleDenominator === 4) return 4
+const lastZigZagForSide = (side: number): number => {
+  if (side === 8) return 63
+  if (side === 4) return 24
+  if (side === 2) return 4
   return 0
 }
 
 const clearReducedCoefficients = (coefficients: Int32Array, lastZigZag: number): void => {
-  coefficients[0] = 0
   if (lastZigZag === 0) return
   coefficients[1] = 0
   coefficients[8] = 0
@@ -841,33 +856,7 @@ const clearReducedCoefficients = (coefficients: Int32Array, lastZigZag: number):
   coefficients[27] = 0
 }
 
-const skipRemainingAc = (
-  reader: JpegEntropyReader,
-  table: HuffmanTable,
-  startIndex: number,
-): void => {
-  let index = startIndex
-  while (index < 64) {
-    index = reader.skipRemainingAc(table.fastLengths, table.fastSymbols, index)
-    if (index < 0) return
-    // This code is longer than eight bits, or it lies at the end of the data.
-    const symbol = decodeHuffman(reader, table)
-    const zeroes = symbol >>> 4
-    const length = symbol & 15
-    if (length === 0) {
-      if (zeroes !== 15) return
-      index += 16
-      continue
-    }
-    index += zeroes
-    if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
-    reader.skipBits(length)
-    index += 1
-  }
-}
-
-// Return the end of the zigzag scan for the full-size IDCT. Reduced transforms
-// already have their own kernels and must not dispatch to the 8x8 shortcuts.
+// Return 1 for DC alone. Only full blocks use the low-frequency 8x8 shortcut.
 const decodeBlockLimited = (
   reader: JpegEntropyReader,
   component: FrameComponent,
@@ -879,12 +868,7 @@ const decodeBlockLimited = (
   clearReducedCoefficients(coefficients, lastZigZag)
   const dcLength = decodeHuffman(reader, component.dcTable)
   if (dcLength > 16) throw invalidInput('JPEG DC coefficient is invalid')
-  const nextPredictor = predictor + reader.receiveAndExtend(dcLength)
-  coefficients[0] = nextPredictor
-  if (lastZigZag === 0) {
-    skipRemainingAc(reader, component.acTable, 1)
-    return 64
-  }
+  coefficients[0] = predictor + reader.receiveAndExtend(dcLength)
   const acTable = component.acTable
   let index = 1
   while (index < 64) {
@@ -895,14 +879,15 @@ const decodeBlockLimited = (
     if (length === 0) {
       if (zeroes !== 15) break
       index += 16
-      if (index > lastZigZag) {
-        skipRemainingAc(reader, acTable, index)
-        break
-      }
       continue
     }
     index += zeroes
-    if (index >= 64) throw invalidInput('JPEG AC coefficient exceeds its block')
+    if (index >= 64) {
+      // The old skip loop consumed a short code's magnitude before reporting
+      // overflow. Preserve the first error if the magnitude is truncated.
+      if (packed !== 0 && packed >> 12 === 0) reader.skipBits(length)
+      throw acOverflow()
+    }
     const amplitude = packed >> 12
     if (index <= lastZigZag) {
       coefficients[byte(zigZag, index)] =
@@ -911,12 +896,8 @@ const decodeBlockLimited = (
       reader.skipBits(length)
     }
     index += 1
-    if (index > lastZigZag) {
-      skipRemainingAc(reader, acTable, index)
-      break
-    }
   }
-  return 64
+  return index === 1 && lastZigZag !== 0 ? 1 : 64
 }
 
 // The first basis value squared is slightly above 1/8 in binary64, so an exact
@@ -938,15 +919,18 @@ const fillDcBlock = (
   stride: number,
   blockX: number,
   blockY: number,
+  side: number,
 ): void => {
   const basis = idctBasis[0] ?? 0
   const sample = idctSample(dc * quantization * basis * basis)
-  let offset = blockY * 8 * stride + blockX * 8
-  for (let y = 0; y < 8; y++, offset += stride) {
+  let offset = (blockY * stride + blockX) * side
+  for (let y = 0; y < side; y++, offset += stride) {
     output[offset] = sample
     output[offset + 1] = sample
+    if (side === 2) continue
     output[offset + 2] = sample
     output[offset + 3] = sample
+    if (side === 4) continue
     output[offset + 4] = sample
     output[offset + 5] = sample
     output[offset + 6] = sample
@@ -1374,10 +1358,10 @@ const inverseDct1: InverseDct = (
   output[blockY * outputStride + blockX] = sample < 0 ? 0 : sample > 255 ? 255 : sample
 }
 
-const inverseDctForScale = (scaleDenominator: JpegScaleDenominator): InverseDct => {
-  if (scaleDenominator === 1) return inverseDct
-  if (scaleDenominator === 2) return inverseDct4
-  if (scaleDenominator === 4) return inverseDct2
+const inverseDctForSide = (side: number): InverseDct => {
+  if (side === 8) return inverseDct
+  if (side === 4) return inverseDct4
+  if (side === 2) return inverseDct2
   return inverseDct1
 }
 
@@ -1574,6 +1558,7 @@ const writeComponentRow = (
   data: Uint8Array,
   start: number,
   step: number,
+  roundByRow = false,
 ): void => {
   const component = jpeg.components[index]
   const plane = planes[index]
@@ -1602,8 +1587,10 @@ const writeComponentRow = (
     plan.haloRows
   const y = Math.floor(position)
   const yWeight = verticalWeight(jpeg, plan, component, outputY, position)
-  const evenRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 0 : 1)
-  const oddRound = 32_767 + (fullWidth ? outputY & 1 : fullHeight ? 1 : 0)
+  // The uncommon YCbCr layouts round half levels by row on both axes.
+  const byRow = fullWidth || roundByRow
+  const evenRound = 32_767 + (byRow ? outputY & 1 : fullHeight ? 0 : 1)
+  const oddRound = 32_767 + (byRow ? outputY & 1 : fullHeight ? 1 : 0)
   for (let x = 0; x < region.width; x += 1) {
     data[target] = interpolateSample(
       plane,
@@ -1630,6 +1617,7 @@ const renderComponentRows = (
   data: Uint8Array,
   plan: RenderPlan,
   channels: number,
+  roundByRow = false,
 ): void => {
   if (channels < 1 || channels > jpeg.components.length) {
     throw invalidInput('JPEG native component count is invalid')
@@ -1639,7 +1627,19 @@ const renderComponentRows = (
     for (let index = 0; index < channels; index += 1) {
       const start = row * stride + index
       const outputY = first + row
-      writeComponentRow(jpeg, planes, plan, index, region, rowStart, outputY, data, start, channels)
+      writeComponentRow(
+        jpeg,
+        planes,
+        plan,
+        index,
+        region,
+        rowStart,
+        outputY,
+        data,
+        start,
+        channels,
+        roundByRow,
+      )
     }
   }
 }
@@ -1833,11 +1833,6 @@ const renderHalfWidthChromaRows = (
   }
 }
 
-// The less common sampling layouts interpolate each plane independently.
-// Round once after both dimensions. Halves go down on even rows and up on odd
-// rows, which is what libjpeg does for 4:4:0.
-const interpolationRound = (outputY: number): number => 32_767 + (outputY & 1)
-
 const interpolateSample = (
   plane: Uint8Array,
   width: number,
@@ -1853,223 +1848,6 @@ const interpolateSample = (
   const a = byte(plane, top + left) * (256 - xWeight) + byte(plane, top + right) * xWeight
   const b = byte(plane, bottom + left) * (256 - xWeight) + byte(plane, bottom + right) * xWeight
   return (a * (256 - yWeight) + b * yWeight + round) >> 16
-}
-
-const renderYcbcrRows = (
-  jpeg: RenderJpeg,
-  planes: readonly Uint8Array[],
-  region: JpegRegion,
-  rowStart: number,
-  first: number,
-  height: number,
-  output: Uint8Array,
-  plan: RenderPlan,
-): void => {
-  const data = new Uint8ClampedArray(output.buffer, output.byteOffset, output.length)
-  const luminance = jpeg.components[0]
-  const blueChroma = jpeg.components[1]
-  const redChroma = jpeg.components[2]
-  const luminancePlane = planes[0]
-  const blueChromaPlane = planes[1]
-  const redChromaPlane = planes[2]
-  if (
-    !luminance ||
-    !blueChroma ||
-    !redChroma ||
-    !luminancePlane ||
-    !blueChromaPlane ||
-    !redChromaPlane
-  ) {
-    throw missingColorComponents()
-  }
-  const luminanceWidth = plan.componentWidths[0] ?? 0
-  const blueChromaWidth = plan.componentWidths[1] ?? 0
-  const redChromaWidth = plan.componentWidths[2] ?? 0
-  const luminanceX = plan.componentX[0]
-  const blueChromaX = plan.componentX[1]
-  const redChromaX = plan.componentX[2]
-  const luminanceRightX = plan.componentRightX[0]
-  const blueChromaRightX = plan.componentRightX[1]
-  const redChromaRightX = plan.componentRightX[2]
-  const luminanceXWeights = plan.componentXWeights[0]
-  const blueChromaXWeights = plan.componentXWeights[1]
-  const redChromaXWeights = plan.componentXWeights[2]
-  if (
-    !luminanceX ||
-    !blueChromaX ||
-    !redChromaX ||
-    !luminanceRightX ||
-    !blueChromaRightX ||
-    !redChromaRightX ||
-    !luminanceXWeights ||
-    !blueChromaXWeights ||
-    !redChromaXWeights
-  ) {
-    throw invalidInput('JPEG color render plan is missing')
-  }
-  if (
-    luminance.horizontalSampling === jpeg.maximumHorizontalSampling &&
-    luminance.verticalSampling === jpeg.maximumVerticalSampling &&
-    blueChroma.horizontalSampling === jpeg.maximumHorizontalSampling &&
-    blueChroma.verticalSampling === jpeg.maximumVerticalSampling &&
-    redChroma.horizontalSampling === jpeg.maximumHorizontalSampling &&
-    redChroma.verticalSampling === jpeg.maximumVerticalSampling
-  ) {
-    // At 4:4:4 the three planes share the same stride and integer coordinates.
-    let target = 0
-    for (let row = 0; row < height; row += 1) {
-      let source = (plan.haloRows + first + row - rowStart) * luminanceWidth + region.x
-      const end = source + region.width
-      for (; source < end; source++, target += 3) {
-        const y = luminancePlane[source] ?? 0
-        const cb = blueChromaPlane[source] ?? 0
-        const cr = redChromaPlane[source] ?? 0
-        writeYcbcrPixel(data, target, y, cb, cr)
-      }
-    }
-    return
-  }
-  if (
-    luminance.horizontalSampling === jpeg.maximumHorizontalSampling &&
-    luminance.verticalSampling === jpeg.maximumVerticalSampling &&
-    blueChroma.verticalSampling === jpeg.maximumVerticalSampling &&
-    redChroma.verticalSampling === jpeg.maximumVerticalSampling
-  ) {
-    for (let row = 0; row < height; row += 1) {
-      const sourceY = plan.haloRows + first + row - rowStart
-      const round = interpolationRound(first + row) >> 8
-      const lumaRow = sourceY * luminanceWidth
-      const blueRow = sourceY * blueChromaWidth
-      const redRow = sourceY * redChromaWidth
-      for (let x = 0; x < region.width; x += 1) {
-        const y = byte(luminancePlane, lumaRow + (luminanceX[x] ?? 0))
-        const blueChromaXWeight = blueChromaXWeights[x] ?? 0
-        const redChromaXWeight = redChromaXWeights[x] ?? 0
-        const cb =
-          (byte(blueChromaPlane, blueRow + (blueChromaX[x] ?? 0)) * (256 - blueChromaXWeight) +
-            byte(blueChromaPlane, blueRow + (blueChromaRightX[x] ?? 0)) * blueChromaXWeight +
-            round) >>
-          8
-        const cr =
-          (byte(redChromaPlane, redRow + (redChromaX[x] ?? 0)) * (256 - redChromaXWeight) +
-            byte(redChromaPlane, redRow + (redChromaRightX[x] ?? 0)) * redChromaXWeight +
-            round) >>
-          8
-        const target = (row * region.width + x) * 3
-        writeYcbcrPixel(data, target, y, cb, cr)
-      }
-    }
-    return
-  }
-  if (
-    luminance.horizontalSampling === jpeg.maximumHorizontalSampling &&
-    luminance.verticalSampling === jpeg.maximumVerticalSampling
-  ) {
-    for (let row = 0; row < height; row += 1) {
-      const outputY = first + row
-      const round = interpolationRound(outputY)
-      const lumaRow = (plan.haloRows + outputY - rowStart) * luminanceWidth
-      const blueChromaPosition =
-        ((outputY + 0.5) * blueChroma.verticalSampling) / jpeg.maximumVerticalSampling -
-        0.5 -
-        (rowStart * blueChroma.verticalSampling) / jpeg.maximumVerticalSampling +
-        plan.haloRows
-      const redChromaPosition =
-        ((outputY + 0.5) * redChroma.verticalSampling) / jpeg.maximumVerticalSampling -
-        0.5 -
-        (rowStart * redChroma.verticalSampling) / jpeg.maximumVerticalSampling +
-        plan.haloRows
-      const blueChromaY = Math.floor(blueChromaPosition)
-      const redChromaY = Math.floor(redChromaPosition)
-      const blueChromaYWeight = verticalWeight(jpeg, plan, blueChroma, outputY, blueChromaPosition)
-      const redChromaYWeight = verticalWeight(jpeg, plan, redChroma, outputY, redChromaPosition)
-      for (let x = 0; x < region.width; x += 1) {
-        const y = byte(luminancePlane, lumaRow + (luminanceX[x] ?? 0))
-        const cb = interpolateSample(
-          blueChromaPlane,
-          blueChromaWidth,
-          blueChromaY,
-          blueChromaX[x] ?? 0,
-          blueChromaRightX[x] ?? 0,
-          blueChromaXWeights[x] ?? 0,
-          blueChromaYWeight,
-          round,
-        )
-        const cr = interpolateSample(
-          redChromaPlane,
-          redChromaWidth,
-          redChromaY,
-          redChromaX[x] ?? 0,
-          redChromaRightX[x] ?? 0,
-          redChromaXWeights[x] ?? 0,
-          redChromaYWeight,
-          round,
-        )
-        const target = (row * region.width + x) * 3
-        writeYcbcrPixel(data, target, y, cb, cr)
-      }
-    }
-    return
-  }
-  for (let row = 0; row < height; row += 1) {
-    const outputY = first + row
-    const round = interpolationRound(outputY)
-    const luminancePosition =
-      ((outputY + 0.5) * luminance.verticalSampling) / jpeg.maximumVerticalSampling -
-      0.5 -
-      (rowStart * luminance.verticalSampling) / jpeg.maximumVerticalSampling +
-      plan.haloRows
-    const blueChromaPosition =
-      ((outputY + 0.5) * blueChroma.verticalSampling) / jpeg.maximumVerticalSampling -
-      0.5 -
-      (rowStart * blueChroma.verticalSampling) / jpeg.maximumVerticalSampling +
-      plan.haloRows
-    const redChromaPosition =
-      ((outputY + 0.5) * redChroma.verticalSampling) / jpeg.maximumVerticalSampling -
-      0.5 -
-      (rowStart * redChroma.verticalSampling) / jpeg.maximumVerticalSampling +
-      plan.haloRows
-    const luminanceY = Math.floor(luminancePosition)
-    const blueChromaY = Math.floor(blueChromaPosition)
-    const redChromaY = Math.floor(redChromaPosition)
-    const luminanceYWeight = verticalWeight(jpeg, plan, luminance, outputY, luminancePosition)
-    const blueChromaYWeight = verticalWeight(jpeg, plan, blueChroma, outputY, blueChromaPosition)
-    const redChromaYWeight = verticalWeight(jpeg, plan, redChroma, outputY, redChromaPosition)
-    for (let x = 0; x < region.width; x += 1) {
-      const y = interpolateSample(
-        luminancePlane,
-        luminanceWidth,
-        luminanceY,
-        luminanceX[x] ?? 0,
-        luminanceRightX[x] ?? 0,
-        luminanceXWeights[x] ?? 0,
-        luminanceYWeight,
-        round,
-      )
-      const cb = interpolateSample(
-        blueChromaPlane,
-        blueChromaWidth,
-        blueChromaY,
-        blueChromaX[x] ?? 0,
-        blueChromaRightX[x] ?? 0,
-        blueChromaXWeights[x] ?? 0,
-        blueChromaYWeight,
-        round,
-      )
-      const cr = interpolateSample(
-        redChromaPlane,
-        redChromaWidth,
-        redChromaY,
-        redChromaX[x] ?? 0,
-        redChromaRightX[x] ?? 0,
-        redChromaXWeights[x] ?? 0,
-        redChromaYWeight,
-        round,
-      )
-      const target = (row * region.width + x) * 3
-      writeYcbcrPixel(data, target, y, cb, cr)
-    }
-  }
 }
 
 const renderFourComponentRows = (
@@ -2133,7 +1911,7 @@ const renderRows = (
   planes: readonly Uint8Array[],
   mcuRow: number,
   region: JpegRegion,
-  plan: RenderPlan | HalfWidthChromaPlan,
+  plan: RenderPlan | HalfWidthChromaPlan | { width: number; haloRows: number },
   data: Uint8Array,
   blockSize: number,
   nativeChannels?: number,
@@ -2149,7 +1927,26 @@ const renderRows = (
   const bytesPerPixel = nativeChannels ?? 3
   const stride = region.width * bytesPerPixel
 
-  if ('chromaWidth' in plan) {
+  if ('width' in plan) {
+    // The three planes have the same stride. Their samples have the same centers.
+    const [luma, blue, red] = planes
+    if (!luma || !blue || !red) throw missingColorComponents()
+    const output = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length)
+    let target = 0
+    for (let row = 0; row < height; row++) {
+      let source = (plan.haloRows + first - rowStart + row) * plan.width + region.x
+      const end = source + region.width
+      if (jpeg.colorTransform === 'rgb') {
+        for (; source < end; source++) {
+          data[target++] = luma[source] ?? 0
+          data[target++] = blue[source] ?? 0
+          data[target++] = red[source] ?? 0
+        }
+      } else
+        for (; source < end; source++, target += 3)
+          writeYcbcrPixel(output, target, luma[source] ?? 0, blue[source] ?? 0, red[source] ?? 0)
+    }
+  } else if ('chromaWidth' in plan) {
     const bounds = chromaBoundsAt(jpeg, blockSize)
     renderHalfWidthChromaRows(
       planes,
@@ -2169,10 +1966,24 @@ const renderRows = (
     renderComponentRows(jpeg, planes, region, rowStart, first, height, data, plan, nativeChannels)
   } else if (jpeg.colorTransform === 'gray') {
     renderGrayRows(jpeg, planes, region, rowStart, first, height, data, plan)
-  } else if (jpeg.colorTransform === 'rgb') {
-    renderComponentRows(jpeg, planes, region, rowStart, first, height, data, plan, 3)
-  } else if (jpeg.colorTransform === 'ycbcr') {
-    renderYcbcrRows(jpeg, planes, region, rowStart, first, height, data, plan)
+  } else if (jpeg.colorTransform === 'rgb' || jpeg.colorTransform === 'ycbcr') {
+    renderComponentRows(
+      jpeg,
+      planes,
+      region,
+      rowStart,
+      first,
+      height,
+      data,
+      plan,
+      3,
+      jpeg.colorTransform === 'ycbcr',
+    )
+    if (jpeg.colorTransform === 'ycbcr') {
+      const output = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length)
+      for (let i = 0; i < stride * height; i += 3)
+        writeYcbcrPixel(output, i, data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0)
+    }
   } else if (jpeg.colorTransform === 'components') {
     throw invalidInput('JPEG native component streams require the native sample decoder')
   } else {
@@ -2204,16 +2015,29 @@ const renderRows = (
   }
 }
 
-// Keep just two MCU bands per scale. Each band needs its neighbor for chroma interpolation.
+// Matched 4:2:0 needs one MCU band. Interpolation needs the neighboring band too.
 // A consumer may retain the RGB output until it explicitly releases it.
 const createBandRenderer = (
-  jpeg: RenderJpeg,
+  jpeg: BaselineJpeg | JpegCoefficientRenderImage,
   region: JpegRegion,
   blockSize: number,
   nativeChannels?: number,
+  dcOnly = false,
 ) => {
-  const plan =
-    nativeChannels === undefined
+  const matched = !!jpeg.matchChroma && blockSize < 8
+  const direct =
+    matched ||
+    (nativeChannels === undefined &&
+      jpeg.colorTransform === 'ycbcr' &&
+      jpeg.components.every(
+        (c) =>
+          c.horizontalSampling === jpeg.maximumHorizontalSampling &&
+          c.verticalSampling === jpeg.maximumVerticalSampling,
+      ))
+  const width = jpeg.mcusPerLine * jpeg.maximumHorizontalSampling * blockSize
+  const plan = direct
+    ? { width, haloRows: matched ? 0 : blockSize }
+    : nativeChannels === undefined
       ? createColorRenderPlan(jpeg, region, blockSize)
       : createRenderPlan(jpeg, region, blockSize)
   const recycled: Uint8Array[] = []
@@ -2222,21 +2046,36 @@ const createBandRenderer = (
   let pending: Uint8Array[] | undefined
   let pendingRow = -1
   const renderer = {
-    planes: componentPlanes(jpeg, blockSize),
+    halo: matched ? 0 : 1,
+    transforms: jpeg.components.map((component, index) => {
+      const side = componentSide(blockSize, matched, index)
+      return {
+        width: jpeg.mcusPerLine * component.horizontalSampling * side,
+        inverse: inverseDctForSide(side),
+        table: side === 8 ? prepareIdct(component) : undefined,
+        last: lastZigZagForSide(side),
+        side,
+      }
+    }),
+    planes: matched
+      ? jpeg.components.map(() =>
+          new Uint8Array(width * jpeg.maximumVerticalSampling * blockSize).fill(missingSample),
+        )
+      : componentPlanes(jpeg, blockSize),
     advance(row?: number): PixelBlock | undefined {
-      const previous = pending
-      const previousRow = pendingRow
-      if (row === undefined) {
+      const previous = matched ? renderer.planes : pending
+      const previousRow = matched ? row : pendingRow
+      if (!matched && row === undefined) {
         if (!previous) return
         replicateBottomHalo(jpeg, previous, blockSize)
-      } else {
+      } else if (!matched && row !== undefined) {
         if (previous) linkPlaneHalos(jpeg, previous, renderer.planes, blockSize)
         else if (row === 0) replicateTopHalo(jpeg, renderer.planes, blockSize)
         pending = renderer.planes
         pendingRow = row
         renderer.planes = previous ?? componentPlanes(jpeg, blockSize)
       }
-      if (!previous) return
+      if (!previous || previousRow === undefined) return
       const data = recycled.pop() ?? new Uint8Array(bytes)
       const output = renderRows(
         jpeg,
@@ -2256,6 +2095,7 @@ const createBandRenderer = (
       let released = false
       return {
         ...output,
+        ...(dcOnly && { dcOnly }),
         release() {
           if (released) return
           released = true
@@ -2274,7 +2114,7 @@ export const decodeBaselineJpeg = async function* (
   metrics?: JpegDecodeMetrics,
   tolerantDecoding: boolean | 'partial' = false,
   nativeChannels?: number,
-  additionalScales?: readonly JpegScaleDenominator[],
+  additionalScales?: readonly (JpegScaleDenominator | 'dc')[],
   counter?: DecodeCounter,
   fullSizeTransform: InverseDct | undefined = scaleDenominator === 1
     ? jpeg.fullSizeTransform
@@ -2323,26 +2163,32 @@ export const decodeBaselineJpeg = async function* (
   let restart = restartPoint ? restartPoint.marker - 0xd0 + 1 : 0
   const input = jpeg.source ?? jpeg.data
   if (!input) throw invalidInput('JPEG entropy source is missing')
-  const reader = new JpegEntropyReader(input, restartPoint?.offset ?? jpeg.scanOffset, tolerant)
+  const reader = new JpegEntropyReader(
+    input,
+    restartPoint?.offset ?? jpeg.scanOffset,
+    tolerant,
+    false,
+    !cropped,
+  )
   const predictors = new Int32Array(jpeg.components.length)
   const coefficients = new Int32Array(64)
   const workspace = new Float64Array(64)
   const activeRowIndices = new Uint8Array(8)
-  const scaledTables = scaleDenominator === 1 ? jpeg.components.map(prepareIdct) : undefined
-  const inverseBlock = fullSizeTransform ?? inverseDctForScale(scaleDenominator)
-  const lastNeededZigZag = lastZigZagForScale(scaleDenominator)
   const renderer = createBandRenderer(jpeg, region, blockSize, nativeChannels)
   // The largest reconstruction retains every frequency needed by smaller IDCTs.
-  const additional = additionalScales?.map((scale) => {
-    if (scale <= scaleDenominator || jpeg.width % scale || jpeg.height % scale)
+  const additional = additionalScales?.map((grid) => {
+    const dcOnly = grid === 'dc'
+    const scale = dcOnly ? 8 : grid
+    if ((!dcOnly && scale <= scaleDenominator) || jpeg.width % scale || jpeg.height % scale)
       throw invalidInput('Invalid JPEG variant scale')
-    const size = outputSizeForScale(scale)
     const bounds = { x: 0, y: 0, width: jpeg.width / scale, height: jpeg.height / scale }
-    return {
-      size,
-      inverse: inverseDctForScale(scale),
-      renderer: createBandRenderer(jpeg, bounds, size),
-    }
+    return createBandRenderer(
+      dcOnly ? { ...jpeg, matchChroma: false } : jpeg,
+      bounds,
+      outputSizeForScale(scale),
+      undefined,
+      dcOnly,
+    )
   })
 
   const totalMcus = jpeg.mcusPerLine * jpeg.mcusPerColumn
@@ -2354,8 +2200,17 @@ export const decodeBaselineJpeg = async function* (
   }
   // Hand off the last short window to the regular reader at an MCU boundary
   let first = initialMcu
-  if (jpeg.thumbnail && scaleDenominator === 8 && !cropped && !metrics) {
-    first = yield* jpeg.thumbnail(jpeg, reader, renderer, predictors, counter)
+  if (jpeg.thumbnail && scaleDenominator === 8 && !cropped && !metrics && !additional) {
+    first = yield* jpeg.thumbnail(
+      jpeg,
+      reader,
+      renderer,
+      predictors,
+      counter,
+      coefficients,
+      workspace,
+      activeRowIndices,
+    )
   }
   let entropyEnded = false
   for (let mcu = first; mcu < totalMcus; mcu += 1) {
@@ -2385,8 +2240,10 @@ export const decodeBaselineJpeg = async function* (
         ) {
           const component = jpeg.components[componentIndex]
           const plane = renderer.planes[componentIndex]
-          if (!component || !plane) throw missingComponentStorage()
-          const planeWidth = jpeg.mcusPerLine * component.horizontalSampling * blockSize
+          const transform = renderer.transforms[componentIndex]
+          if (!component || !plane || !transform) throw missingComponentStorage()
+          const { width: planeWidth, last: lastNeededZigZag } = transform
+          const inverseBlock = fullSizeTransform ?? transform.inverse
           for (let blockY = 0; blockY < component.verticalSampling; blockY += 1) {
             for (let blockX = 0; blockX < component.horizontalSampling; blockX += 1) {
               const zigZagEnd = decodeBlockLimited(
@@ -2402,18 +2259,19 @@ export const decodeBaselineJpeg = async function* (
                 if (metrics) metrics.blocksReconstructed += 1
                 if (additional) {
                   for (const extra of additional) {
-                    const target = extra.renderer.planes[componentIndex]
-                    if (!target) throw missingComponentStorage()
-                    extra.inverse(
+                    const target = extra.planes[componentIndex]
+                    const smaller = extra.transforms[componentIndex]
+                    if (!target || !smaller) throw missingComponentStorage()
+                    smaller.inverse(
                       coefficients,
                       component.quantization,
                       workspace,
                       activeRowIndices,
-                      undefined,
+                      smaller.table,
                       target,
-                      jpeg.mcusPerLine * component.horizontalSampling * extra.size,
+                      smaller.width,
                       mcuColumn * component.horizontalSampling + blockX,
-                      blockY + 1,
+                      blockY + extra.halo,
                     )
                   }
                 }
@@ -2424,7 +2282,8 @@ export const decodeBaselineJpeg = async function* (
                     plane,
                     planeWidth,
                     mcuColumn * component.horizontalSampling + blockX,
-                    blockY + 1,
+                    blockY + renderer.halo,
+                    transform.side,
                   )
                   continue
                 }
@@ -2435,7 +2294,7 @@ export const decodeBaselineJpeg = async function* (
                     plane,
                     planeWidth,
                     mcuColumn * component.horizontalSampling + blockX,
-                    blockY + 1,
+                    blockY + renderer.halo,
                   )
                   continue
                 }
@@ -2444,11 +2303,11 @@ export const decodeBaselineJpeg = async function* (
                   component.quantization,
                   workspace,
                   activeRowIndices,
-                  scaledTables?.[componentIndex],
+                  transform.table,
                   plane,
                   planeWidth,
                   mcuColumn * component.horizontalSampling + blockX,
-                  blockY + 1,
+                  blockY + renderer.halo,
                 )
               }
             }
@@ -2480,7 +2339,7 @@ export const decodeBaselineJpeg = async function* (
     if (output) yield output
     if (additional) {
       for (const extra of additional) {
-        const band = extra.renderer.advance(mcuRow)
+        const band = extra.advance(mcuRow)
         if (band) yield band
       }
     }
@@ -2501,7 +2360,7 @@ export const decodeBaselineJpeg = async function* (
   if (output) yield output
   if (additional) {
     for (const extra of additional) {
-      const band = extra.renderer.advance()
+      const band = extra.advance()
       if (band) yield band
     }
   }
@@ -2775,8 +2634,7 @@ const refineCompactAc = (
     }
     spectral = target
     if (newValue !== 0) {
-      if (spectral > scan.spectralEnd)
-        throw invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
+      if (spectral > scan.spectralEnd) throw invalidRefinement()
       storeCompactAc(selected.component, compact, blockOffset, spectral, newValue)
       spectral += 1
     }
@@ -2904,8 +2762,7 @@ const decodeProgressiveAcRefinement = (
       }
       spectral += 1
     }
-    if (spectral > scan.spectralEnd)
-      throw invalidInput('Progressive JPEG AC refinement exceeds its spectral band')
+    if (spectral > scan.spectralEnd) throw invalidRefinement()
     setCoefficient(coefficients, blockOffset + (zigZag[spectral] ?? 0), newCoefficient)
     spectral += 1
   }
@@ -3012,13 +2869,12 @@ const progressiveFrameComponents = (
   maximumCoefficientBytes = Number.MAX_SAFE_INTEGER,
   scale: JpegScaleDenominator = 1,
   refinementBytes?: 0 | 16,
+  matchChroma = false,
 ): ProgressiveFrameComponent[] => {
   // A sequential scan needs no refinement masks. Progressive scans can use two.
-  const stride = outputSizeForScale(scale)
+  const side = outputSizeForScale(scale)
   const bytes =
-    refinementBytes !== undefined && scale !== 1
-      ? BigInt(stride * stride * 2 + refinementBytes)
-      : 128n
+    refinementBytes !== undefined && scale !== 1 ? BigInt(side * side * 2 + refinementBytes) : 128n
   let coefficientBytes = 0n
   for (const component of frame.components) {
     coefficientBytes +=
@@ -3033,16 +2889,17 @@ const progressiveFrameComponents = (
       `JPEG coefficient storage is ${coefficientBytes} bytes; limit is ${maximumCoefficientBytes}`,
     )
   }
-  const blockLength = stride * stride
-  const positions =
-    scale === 1
-      ? undefined
-      : Int8Array.from(zigZag, (index) => {
-          const x = index & 7
-          const y = index >> 3
-          return x < stride && y < stride ? y * stride + x : -1
-        })
-  return frame.components.map((component) => {
+  return frame.components.map((component, index) => {
+    const stride = componentSide(side, matchChroma, index)
+    const blockLength = stride * stride
+    const positions =
+      stride === 8
+        ? undefined
+        : Int8Array.from(zigZag, (index) => {
+            const x = index & 7
+            const y = index >> 3
+            return x < stride && y < stride ? y * stride + x : -1
+          })
     const blocksPerLine = Math.ceil(
       (Math.ceil(frame.width / 8) * component.horizontalSampling) / maximumHorizontalSampling,
     )
@@ -3446,6 +3303,7 @@ export const parseCoefficientJpegSource = async (
   pdfColorTransform?: 0 | 1,
   pdf = false,
   onDamage = refuseDamage,
+  matchChroma = false,
 ): Promise<ProgressiveJpeg | undefined> => {
   let reader = new SourceReader(source)
   const signature = await reader.read(2)
@@ -3496,7 +3354,7 @@ export const parseCoefficientJpegSource = async (
       else if (marker === 0xc4) parseHuffmanTables(payload, 0, end, dcTables, acTables)
       else if (marker === 0xe0) jfif ||= isJfifSegment(payload, 0, end)
       else if (marker === 0xe2) {
-        profile.add(payload, !!budget)
+        profile.add(payload, budget)
       } else if (marker === 0xee) {
         adobeTransform = jpegAdobeTransform(payload, 0, end) ?? adobeTransform
       } else if (isArithmeticFrameMarker(marker)) {
@@ -3515,9 +3373,17 @@ export const parseCoefficientJpegSource = async (
         }
         mcusPerLine = Math.ceil(frame.width / (8 * maximumHorizontalSampling))
         mcusPerColumn = Math.ceil(frame.height / (8 * maximumVerticalSampling))
+        matchChroma = matchChroma && needsChromaDetail(frame, plannedScale)
         if (budget) {
-          budget.check({ ...frame, storage: progressive ? 'progressive' : 'sequential' })
-          if (budget.inspectOnly) return false
+          budget.check({
+            ...frame,
+            matchChroma,
+            storage: progressive ? 'progressive' : 'sequential',
+          })
+          if (budget.inspectOnly) {
+            if (reader.position === source.size) return false
+            continue
+          }
         }
         components = progressiveFrameComponents(
           frame,
@@ -3527,9 +3393,15 @@ export const parseCoefficientJpegSource = async (
           mcusPerColumn,
           maximumCoefficientBytes,
           (progressive || pdf) && plannedScale
-            ? plannedScale(frame.width, frame.height, progressive, subsampling(frame.components))
+            ? plannedScale(
+                frame.width,
+                frame.height,
+                progressive,
+                subsampling(frame.components, matchChroma),
+              )
             : 1,
           pdf ? (progressive ? 16 : 0) : undefined,
+          matchChroma,
         )
       } else if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8) {
         return false
@@ -3537,6 +3409,7 @@ export const parseCoefficientJpegSource = async (
         if (end !== 2) throw invalidInterval()
         restartInterval = readUint16(payload, 0)
       } else if (marker === 0xda) {
+        if (budget?.inspectOnly && frame) return false
         if (!frame || !components) throw missingFrame()
         scanCount += 1
         if (scanCount > 1_024) throw invalidInput('JPEG scan count exceeds 1024')
@@ -3677,6 +3550,7 @@ export const parseCoefficientJpegSource = async (
     width: frame.width,
     height: frame.height,
     components: outputComponents,
+    matchChroma,
     colorTransform: jpegColorTransform,
     ...(iccTransform ? { iccTransform } : {}),
     maximumHorizontalSampling,
@@ -3697,15 +3571,9 @@ export const decodeJpegCoefficientImage = async function* (
   nativeChannels?: number,
 ): AsyncGenerator<PixelBlock> {
   if (counter) counter.starts++
-  const coefficientStride = jpeg.components[0]?.coefficientStride ?? 8
-  const blockLength = coefficientStride * coefficientStride
-  if (outputSizeForScale(scaleDenominator) > coefficientStride)
-    throw invalidInput('JPEG decoder requires a reduced scale')
   const workspace = new Float64Array(64)
   const activeRowIndices = new Uint8Array(8)
-  const scaledTables = scaleDenominator === 1 ? jpeg.components.map(prepareIdct) : undefined
   const blockSize = outputSizeForScale(scaleDenominator)
-  const inverseBlock = inverseDctForScale(scaleDenominator)
   const renderer = createBandRenderer(jpeg, region, blockSize, nativeChannels)
   const mcuWidth = jpeg.maximumHorizontalSampling * blockSize
   const mcuHeight = jpeg.maximumVerticalSampling * blockSize
@@ -3721,8 +3589,13 @@ export const decodeJpegCoefficientImage = async function* (
     for (let componentIndex = 0; componentIndex < jpeg.components.length; componentIndex += 1) {
       const component = jpeg.components[componentIndex]
       const plane = renderer.planes[componentIndex]
-      if (!component || !plane) throw missingComponentStorage()
-      const planeWidth = jpeg.mcusPerLine * component.horizontalSampling * blockSize
+      const transform = renderer.transforms[componentIndex]
+      if (!component || !plane || !transform) throw missingComponentStorage()
+      const { width: planeWidth, inverse: inverseBlock } = transform
+      const coefficientStride = component.coefficientStride ?? 8
+      const blockLength = coefficientStride * coefficientStride
+      if (transform.side > coefficientStride)
+        throw invalidInput('JPEG decoder requires a reduced scale')
       for (let blockY = 0; blockY < component.verticalSampling; blockY += 1) {
         const sourceBlockY = mcuRow * component.verticalSampling + blockY
         for (let mcuColumn = firstMcuColumn; mcuColumn <= lastMcuColumn; mcuColumn += 1) {
@@ -3733,11 +3606,11 @@ export const decodeJpegCoefficientImage = async function* (
               component.quantization,
               workspace,
               activeRowIndices,
-              scaledTables?.[componentIndex],
+              transform.table,
               plane,
               planeWidth,
               sourceBlockX,
-              blockY + 1,
+              blockY + renderer.halo,
               (sourceBlockY * component.blocksPerLineForMcu + sourceBlockX) * blockLength,
               coefficientStride,
             )

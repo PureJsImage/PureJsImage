@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { afniHeaderLimit, parseAfniHead } from '../formats/afni-head.ts'
 import {
@@ -49,7 +50,7 @@ export const createAfniReader = (options: Readonly<AfniReaderOptions> = {}): Sci
       const { primary } = context
       if (!resourceHasHint(primary, descriptor.extensions, descriptor.mediaTypes))
         return { confidence: 0 }
-      const prefix = new TextDecoder().decode(
+      const prefix = decoderFor().decode(
         await primary.source.read(0, Math.min(primary.source.size, 4096), context),
       )
       const header =

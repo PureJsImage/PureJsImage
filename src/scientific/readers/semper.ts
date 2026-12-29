@@ -1,4 +1,5 @@
 import { checkFileEnd, invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { indexAxis, viewOf } from './microscopy-shared.ts'
 
@@ -34,7 +35,7 @@ export const semperReader = arrayReader(semperReaderDescriptor, signature, (byte
   if (flags % 1000) record(flags % 1000)
   if (flags >= 21000) {
     const label = record(512)
-    if (new TextDecoder('utf-16le').decode(label.subarray(0, 12)) !== 'Semper')
+    if (decoderFor('utf-16le').decode(label.subarray(0, 12)) !== 'Semper')
       throw invalidInput('Invalid SEMPER label')
   }
   const row = width * pixelBytes

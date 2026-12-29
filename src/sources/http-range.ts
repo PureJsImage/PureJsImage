@@ -1,15 +1,16 @@
 import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts'
 import { ImageError, invalidInput, truncatedInput } from '../errors.ts'
 import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
+import { hostClass } from '../host-globals.ts'
 import {
+  type ImageSource,
+  type ImageSourceReadOptions,
   readLength,
   sourceReadEvidenceDependencies,
   stableSourceBuffers,
-  type ImageSource,
-  type ImageSourceReadOptions,
 } from '../source.ts'
-import type { RemoteSourceIdentity } from '../source-identity.ts'
-import { imageSourceIdentity, normalizeSourceIdentity } from '../source-identity.ts'
+import { imageSourceIdentity, type RemoteSourceIdentity } from '../source-identity-contract.ts'
+import { normalizeSourceIdentity } from '../source-identity-values.ts'
 
 const defaultBufferBytes = 262_144
 const defaultBufferSlots = 4
@@ -234,8 +235,9 @@ const resolveOpenSignal = (options: Readonly<HttpRangeSourceOptions>): AbortSign
 const displayUrl = (url: URL): string => `${url.origin}${url.pathname}`
 
 const parseAbsoluteUrl = (value: string, name: string): URL => {
+  const Url = hostClass('URL')
   try {
-    return new URL(value)
+    return new Url(value)
   } catch {
     throw invalidInput(`${name} must be an absolute URL`)
   }

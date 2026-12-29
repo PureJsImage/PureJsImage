@@ -13,6 +13,7 @@ import type {
   ConvertOptions,
   ConvertPlan,
   ConvertResult,
+  ExplainConvertOptions,
 } from './types.ts'
 
 export * from './public.ts'
@@ -29,7 +30,10 @@ const entry = createConvert<ImageInput>({
   platform: async () => (await import('../inspect/node-formats.ts')).nodeFormats,
   async file(input, options) {
     if (typeof input !== 'string') {
-      const name = input instanceof Blob && 'name' in input ? input.name : undefined
+      const name =
+        typeof Blob === 'function' && input instanceof Blob && 'name' in input
+          ? input.name
+          : undefined
       const source = await createImageSource(input, anySize, options)
       return { source, name: typeof name === 'string' ? name : undefined }
     }
@@ -76,7 +80,7 @@ export function convert(
 export function convertMany<K extends string>(
   input: ConvertInput<ImageInput>,
   recipes: Readonly<Record<K, ConvertRecipe>>,
-  options?: ConvertOptions,
+  options?: Omit<ConvertOptions, 'maxManagedBytes'>,
 ): Promise<Readonly<Record<K, ConvertResult>>> {
   return entry.convertMany(input, recipes, options)
 }
@@ -85,7 +89,7 @@ export function convertMany<K extends string>(
 export function explainConvert(
   input: ConvertInput<ImageInput>,
   recipe: ConvertRecipe,
-  options?: ConvertOptions,
+  options?: ExplainConvertOptions,
 ): Promise<ConvertPlan> {
   return entry.explainConvert(input, recipe, options)
 }

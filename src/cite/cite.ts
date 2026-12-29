@@ -15,6 +15,7 @@ import { notesOfDrawing, notesOfWords } from './notes.ts'
 import { citePage, madeBy, outward, pageTokens, withNotes } from './page.ts'
 import { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
+import { type Spectral, spectral } from './spectral.ts'
 import type {
   Citation,
   CiteAnswer,
@@ -78,10 +79,18 @@ const chosen = (options: CiteOptions): PictureChoice =>
   )
 
 /** Find a value in a PDF, or name a part of any picture, and keep where it is. */
-export const citeWith = (host: Host, options: CiteOptions): Promise<CiteAnswer> => {
+export const citeWith = (host: Host, options: CiteOptions) =>
+  citeUsing(host, options, openFile, spectral)
+
+export const citeUsing = (
+  host: Host,
+  options: CiteOptions,
+  open: typeof openFile,
+  readers: Spectral,
+): Promise<CiteAnswer> => {
   if (typeof options !== 'object' || options === null || Array.isArray(options))
     throw invalidInput('Pass the options as an object, such as { find: "23.41" }.')
-  return cancellable(answer(host, options), options.signal)
+  return cancellable(answer(host, options, open, readers), options.signal)
 }
 
 /** One part of a picture, with a number when one was asked for. */
@@ -94,9 +103,14 @@ export interface Seen {
   readonly notes?: readonly string[]
 }
 
-async function answer(host: Host, options: CiteOptions): Promise<CiteAnswer> {
+async function answer(
+  host: Host,
+  options: CiteOptions,
+  open: typeof openFile,
+  readers: Spectral,
+): Promise<CiteAnswer> {
   const question = await questionOf(options)
-  return askFile(await openFile(host, options), question, options)
+  return ask(await open(host, options), question, options, readers)
 }
 
 /** Check a question. Wrong options fail here, before a file is read. */
@@ -136,10 +150,15 @@ export interface Known {
 }
 
 /** Ask one question about an open file. */
-export async function askFile(
+export function askFile(file: OpenedFile, question: Question, options: CiteOptions, known?: Known) {
+  return ask(file, question, options, spectral, known)
+}
+
+async function ask(
   file: OpenedFile,
   { find, named, near, region, number, recipe, choice }: Question,
   options: CiteOptions,
+  readers: Spectral,
   known?: Known,
 ): Promise<CiteAnswer> {
   if (file.pdf && choice.dataset === undefined && !recipe) {
@@ -160,11 +179,11 @@ export async function askFile(
     )
   if (recipe?.by === 'request' && asksPlaces(recipe.request)) {
     if (recipe.point) throw invalidInput('Set roi for a search by ratio. Leave out point.')
-    return (await import('./ratio.ts')).citeRatios(file, recipe.request, options, known)
+    return (await readers.ratios()).citeRatios(file, recipe.request, options, known)
   }
   const made: Seen | { readonly why: string } =
     number && recipe
-      ? await number.citeNumber(file, recipe, options)
+      ? await number.citeNumber(file, recipe, options, readers)
       : {
           seen: await (await import('./image.ts')).lookAt(file, choice, region, options),
           reason: 'This is the part that you chose.',

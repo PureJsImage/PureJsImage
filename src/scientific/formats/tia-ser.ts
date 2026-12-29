@@ -1,8 +1,9 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { rasterSampleBytes } from '../../raster.ts'
+import { headerText } from '../../host-globals.ts'
 import type { RasterSampleType } from '../../raster.ts'
+import { rasterSampleBytes } from '../../raster.ts'
 import type { ImageSource } from '../../source.ts'
 import { readExactly } from '../../source.ts'
 
@@ -237,12 +238,7 @@ class TiaSerIndexer {
 
 const readText = (bytes: Uint8Array, label: string): string | undefined => {
   if (bytes.byteLength === 0) return undefined
-  let value: string
-  try {
-    value = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput(`TIA SER ${label} is not valid UTF-8`)
-  }
+  const value = headerText(bytes, `TIA SER ${label} is not valid UTF-8`)
   const normalized = value.replaceAll('\0', '').trim()
   return normalized.length === 0 ? undefined : normalized
 }

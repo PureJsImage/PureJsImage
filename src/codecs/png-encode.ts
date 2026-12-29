@@ -161,11 +161,8 @@ export const nativePngColorSignal = (
   throw unsupportedOperation('PNG cannot represent the native pixel color semantics exactly')
 }
 
-const filteredMagnitudeTable = Uint8Array.from({ length: 256 }, (_entry, value) =>
-  Math.min(value, 256 - value),
-)
-
-const filteredMagnitude = (value: number): number => filteredMagnitudeTable[value] ?? 0
+// PNG scores each residual as a signed byte, including values that wrap.
+const filteredMagnitude = (value: number): number => Math.abs((value << 24) >> 24)
 
 const chooseAdaptiveFilter = (
   row: DataView,
@@ -339,26 +336,27 @@ const filterScanline = (
   predictAverage: boolean,
 ): 0 | 1 | 2 | 3 | 4 | undefined => {
   let filter: 0 | 1 | 2 | 3 | 4 = 0
-  // An all-zero row gives None the lowest possible score and it wins all ties.
-  if (adaptive === 'paeth') {
-    output[0] = 4
-    for (let i = 0; i < source.length; i++) {
-      const left = i < bytesPerPixel ? 0 : (source[i - bytesPerPixel] ?? 0)
-      const corner = i < bytesPerPixel ? 0 : (previous[i - bytesPerPixel] ?? 0)
-      output[i + 1] = (source[i] ?? 0) - paethByte(paethOffsets, left, previous[i] ?? 0, corner)
-    }
-    return 4
-  }
-  if (adaptive) {
+  if (adaptive === 'paeth') filter = 4
+  else if (adaptive) {
+    // An all-zero row gives None the lowest possible score and it wins all ties.
     const sourceView = new DataView(source.buffer, source.byteOffset, source.byteLength)
     const prefix = zeroPrefix(sourceView, source.byteLength)
     if (prefix === source.byteLength) return undefined
     const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
+    // Up wins on a repeated nonzero row. None and Sub both have a nonzero residual.
+    const length = source.byteLength
+    let same = 0
+    while (same + 4 <= length && sourceView.getUint32(same) === previousView.getUint32(same))
+      same += 4
+    if (same === length) {
+      output.fill(0)
+      output[0] = 2
+      return 2
+    }
     let sub = 0
     let up = 0
     let average = 0
     let paethScore = 0
-    const length = source.byteLength
     for (let index = 0; index < bytesPerPixel && index < length; index += 1) {
       const value = source[index] ?? 0
       const above = previous[index] ?? 0
@@ -417,19 +415,15 @@ const filterScanline = (
       output[0] = filter
       return filter
     }
-    if (filter === 4) {
-      output[0] = 4
-      for (let index = 0; index < end; index += 1) {
-        const left = index < bytesPerPixel ? 0 : sourceView.getUint8(index - bytesPerPixel)
-        const corner = index < bytesPerPixel ? 0 : previousView.getUint8(index - bytesPerPixel)
-        output[index + 1] =
-          sourceView.getUint8(index) -
-          paethByte(paethOffsets, left, previousView.getUint8(index), corner)
-      }
-      return filter
-    }
   }
-  applyFilterScanline(source, previous, bytesPerPixel, output, filter)
+  if (filter === 4) {
+    output[0] = 4
+    for (let i = 0; i < source.length; i++) {
+      const left = i < bytesPerPixel ? 0 : (source[i - bytesPerPixel] ?? 0)
+      const corner = i < bytesPerPixel ? 0 : (previous[i - bytesPerPixel] ?? 0)
+      output[i + 1] = (source[i] ?? 0) - paethByte(paethOffsets, left, previous[i] ?? 0, corner)
+    }
+  } else applyFilterScanline(source, previous, bytesPerPixel, output, filter)
   return filter
 }
 

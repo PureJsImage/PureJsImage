@@ -1,3 +1,4 @@
+import { utf8Text } from './codecs/plain-text.ts'
 import { invalidInput, limitExceeded } from './errors.ts'
 import { positiveInteger } from './limits.ts'
 
@@ -165,7 +166,10 @@ export const parseBoundedXml = (
   if (bytes.byteLength > limits.maxBytes) throw limitExceeded('XMP XML exceeds its byte limit')
   let text: string
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    text =
+      typeof TextDecoder === 'function'
+        ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+        : utf8Text(bytes)
   } catch {
     throw invalidInput('XMP XML is not valid UTF-8')
   }

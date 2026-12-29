@@ -58,7 +58,7 @@ export async function findTableNames(
   input: string | readonly string[],
   options: TableNameOptions = {},
 ): Promise<TableNames> {
-  return (await import('./folder-node.ts')).inFolder(input, options)
+  return (await import('./folder-node.ts')).inFolder(input, options, nodeInput)
 }
 
 /** PNG sheets of the places to check in the text or tables. For several text files pass a lookup by name. */

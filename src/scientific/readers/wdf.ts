@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -35,7 +36,7 @@ interface Block {
 const mapBlocks = async (context: ScientificOpenContext) => {
   const { source } = context.primary
   const blocks = new Map<string, Block>()
-  const text = new TextDecoder()
+  const text = decoderFor()
   let offset = 512
   let count = 0
   while (offset < source.size) {

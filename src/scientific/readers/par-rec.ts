@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
@@ -49,7 +50,7 @@ export const createParRecReader = (
       if (!resourceHasHint(primary, descriptor.extensions, descriptor.mediaTypes))
         return { confidence: 0 }
       const prefix = await primary.source.read(0, Math.min(primary.source.size, 4096), context)
-      return { confidence: isParHeader(new TextDecoder().decode(prefix)) ? 0.98 : 0 }
+      return { confidence: isParHeader(decoderFor().decode(prefix)) ? 0.98 : 0 }
     },
     async open(context: Readonly<ScientificOpenContext>) {
       const { primary } = context

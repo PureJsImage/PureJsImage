@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import { checkKeys } from '../input-keys.ts'
 import { choices, type PictureInput, splitPicture } from '../picture.ts'
 import { recordValue, requiredString } from '../scientific/input-values.ts'
@@ -50,7 +51,7 @@ export function selection(value: unknown): Selection {
 }
 /** A search reads each file as a whole, and an index needs its date. A URL has neither. */
 export function refuseUrl(file: unknown) {
-  if (file instanceof URL || (typeof file === 'string' && /^https?:/iu.test(file)))
+  if (isUrl(file) || (typeof file === 'string' && /^https?:/iu.test(file)))
     throw invalidInput(
       'findCopies does not take URLs. Download the files first and pass their folder, paths or bytes.',
     )

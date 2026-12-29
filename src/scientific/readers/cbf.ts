@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openCbf } from '../formats/cbf.ts'
@@ -21,9 +22,10 @@ export const cbfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
 })
 
 const hasCbfIdentification = (bytes: Uint8Array): boolean => {
+  const decoder = decoderFor('utf-8', { fatal: true })
   let text: string
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    text = decoder.decode(bytes)
   } catch {
     return false
   }

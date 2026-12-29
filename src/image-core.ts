@@ -667,13 +667,14 @@ export class Image<Input, Output extends Uint8Array> {
   }
 
   async toRaw(options: Readonly<RawOutputOptions> = {}): Promise<RawPixels> {
-    const { result } = await this[readPixels](options)
+    const { result } = await this[readPixels](options, false)
     if (!result) throw invalidInput('Missing raw output')
     return result
   }
 
   async [readPixels](
     options: Readonly<RawOutputOptions>,
+    compare: boolean,
     consume?: RawOutput['collect'],
   ): Promise<RawOutput> {
     throwIfAborted(options.signal)
@@ -692,7 +693,7 @@ export class Image<Input, Output extends Uint8Array> {
     const source = bindImageSourceSignal(this.#context.source, signal)
     return withSourceSession(source, async () => {
       const { executePipeline, RawOutput } = await import('./executor.ts')
-      const output = new RawOutput(format, consume)
+      const output = new RawOutput(format, consume, compare)
       await executePipeline(
         { ...this.#context, source },
         this.#operations,

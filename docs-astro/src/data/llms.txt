@@ -2,11 +2,11 @@
 
 > Reads, converts, measures and draws images in Node.js 22 and newer and in browsers. TypeScript, no native code, no runtime dependencies.
 
-Run `npm ls purejsimage` first. From 0.29.0 on, start with `node_modules/purejsimage/AGENTS.md`, with `docs/index.md` next to it. Those two have the shortest calls and match the installed version. The pages below describe [purejsimage {{version}}](https://purejsimage.com/docs/v/{{version}}/index.json). Without an install, read [the same guide on unpkg](https://unpkg.com/purejsimage@{{version}}/AGENTS.md).
+Run `npm ls purejsimage`. From 0.29.0 read `node_modules/purejsimage/AGENTS.md` and `docs/index.md` in the package. These pages describe [{{version}}](https://purejsimage.com/docs/v/{{version}}/index.json). [AGENTS.md on unpkg](https://unpkg.com/purejsimage@{{version}}/AGENTS.md)
 
-Start with the [short agent guide](https://purejsimage.com/docs/agents.md). The [full guide](https://purejsimage.com/llms-full.txt) (120 KB) has signatures, options, limits, errors and migration notes.
+[Agent guide](https://purejsimage.com/docs/agents.md) · [Full guide](https://purejsimage.com/llms-full.txt) · [Setup](https://purejsimage.com/docs/agents/#skill) · [Skills](https://github.com/PureJsImage/skills)
 
-To [set up a project for an agent](https://purejsimage.com/docs/agents/#skill), copy one line, install the [three skills](https://github.com/PureJsImage/skills) or use a prompt. The skills are for photos and other image files, for finding and comparing pictures, and for PDF files.
+[Will this image job fit?](https://purejsimage.com/guides/image-memory.md) Using `maxManagedBytes` with `purejsimage/convert` needs a version after 0.32.0. On refusal before writing, retry once with the offered `sameOutput: true` sink. Otherwise stop, report `details.required` or the reason and ask. Never reduce size or quality without consent.
 
 [Give an agent one file in a V8 isolate](https://purejsimage.com/guides/isolates/).
 

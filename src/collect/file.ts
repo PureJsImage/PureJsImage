@@ -6,11 +6,14 @@ import { type Host, identify, type OpenedFile, openFile } from '../cite/host.ts'
 import { isAboutRows } from '../cite/names-notes.ts'
 import { isAboutPicture } from '../cite/notes.ts'
 import { namesOnly } from '../cite/page-search.ts'
-import { isNoNumber, isUnit, printed } from '../cite/printed.ts'
+import { copyPicture } from '../cite/picture.ts'
+import { isNoNumber, isUnclearSign, isUnit, printed } from '../cite/printed.ts'
 import { firstRow } from '../cite/support.ts'
+import type { LastSide } from '../cite/table-sides.ts'
 import type { Citation, CiteAnswer, CitedRole, CiteOptions } from '../cite/types.ts'
 import { commonUnit, unitColumn, unitsIn } from '../cite/units.ts'
 import { ImageError, invalidInput } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { type CheckedAsk, type CheckedJob, type CheckedValue, isInRow } from './job.ts'
 import type { Answer, CollectOptions, FileAnswers } from './types.ts'
 import { compareNumbers, moved, stepsBetween } from './units.ts'
@@ -34,6 +37,7 @@ interface Opened {
   readonly file: OpenedFile
   readonly known: Known
   readonly options: Reading
+  readonly last?: LastSide
 }
 interface Draft extends Omit<Answer, 'file' | 'name' | 'min' | 'max' | 'within'> {
   /** The limits in its own row, when the job gives their headings. */
@@ -251,22 +255,25 @@ async function lineOf(
     ...(heading ? { heading } : {}),
     ...(picture ? { picture } : {}),
   }
+  const uncertain = !first.value && first.notes.some(isUnclearSign)
   // No number stands for several places.
   if (found === 'unclear')
     return {
       ...facts,
-      state: 'unclear',
+      state: uncertain && citations.length === 1 ? 'look' : 'unclear',
       notes: [
         reason,
         ...first.notes.filter((one) => !isAboutPicture(one) && !reason.includes(one)),
       ],
       citations,
     }
-  const { note, citation, ...number } = await numberOf(opened, first, unit, units)
+  const { note, citation, ...number }: Read = uncertain
+    ? {}
+    : await numberOf(opened, first, unit, units)
   const notes = [
     ...first.notes.filter(
       // The citation keeps these. Without a unit in the job, the words are the answer.
-      (one) => !isAboutPicture(one) && !(unit === undefined && isNoNumber(one)),
+      (one) => !isAboutPicture(one) && !(unit === undefined && isNoNumber(one) && !uncertain),
     ),
     ...(note === undefined ? [] : [note]),
     ...(check ? [check] : []),
@@ -361,6 +368,7 @@ async function valuesOf(
     each === 'row',
     file.platform,
     { ...asked, ...options },
+    opened.last,
   )
   const lines: Draft[] = []
   for (const { citation, value, page, beside: found, ...one } of values) {
@@ -655,6 +663,21 @@ export function reasonOf(error: unknown) {
 
 const failed = (note: string): Draft => ({ state: 'failed', notes: [note], citations: [] })
 
+/**
+ * The whole question, so that a new option cannot share an answer by mistake. Of the limits, only
+ * the headings in the row affect the reading. Other limits are compared later.
+ */
+function rowKey({ asks, unit, min, max }: CheckedValue) {
+  const [ask] = asks
+  if (asks.length !== 1 || ask?.each !== 'row') return
+  return JSON.stringify([
+    ask.options,
+    unit,
+    isInRow(min) ? min.heading : undefined,
+    isInRow(max) ? max.heading : undefined,
+  ])
+}
+
 /** Ask all questions of a job about one file, which is opened once. */
 export async function answersOf(
   { name, host, companions }: Entry,
@@ -672,6 +695,7 @@ export async function answersOf(
   }
   const why = (error: unknown) => {
     outer?.throwIfAborted()
+    checkHost(error)
     return clock.aborted
       ? `This file takes longer than ${maxSeconds} seconds. Give it more time, or split it.`
       : reasonOf(error)
@@ -695,25 +719,47 @@ export async function answersOf(
       : { identity: await identify(file, signal) }
     if (known.paper && job.values.every(({ asks }) => asks.every(({ question }) => question.named)))
       namesOnly.set(known.paper, {})
-    opened = { file, known, options }
+    opened = { file, known, options, ...(job.values.length > 1 ? { last: {} } : {}) }
   } catch (error) {
     return whole(why(error))
   }
   const { bytes, sha256 } = opened.known.identity
   if (!bytes) return whole('This file is empty. It has 0 bytes.', { bytes, sha256 })
   const all = new Map<string, readonly Draft[]>()
+  // At most one key per job value. The lines already stay in all for comparisons.
+  const rows = new Map<string, readonly Draft[]>()
   try {
     for (const value of job.values) {
       await pause()
       try {
         signal.throwIfAborted()
-        all.set(value.name, await drafted(opened, value))
+        const key = opened.last && typeof structuredClone === 'function' && rowKey(value)
+        const known = key && rows.get(key)
+        if (known) {
+          // A picture has a function. Copy its bytes separately, including Node Buffers.
+          all.set(
+            value.name,
+            known.map((line) => ({
+              ...line,
+              citations: structuredClone(line.citations),
+              notes: [...line.notes],
+              ...(line.picture ? { picture: copyPicture(line.picture) } : {}),
+            })),
+          )
+          continue
+        }
+        const lines = await drafted(opened, value)
+        all.set(value.name, lines)
+        if (key) rows.set(key, lines)
       } catch (error) {
         all.set(value.name, [failed(why(error))])
       }
     }
-    const found = [...all.values()].flat()
-    if (found.every(({ state, citations }) => state === 'unclear' && !citations.length)) {
+    const found = [...all.values()].flat().filter(({ state }) => state !== 'failed')
+    if (
+      found.length &&
+      found.every(({ state, citations }) => state === 'unclear' && !citations.length)
+    ) {
       const { some, unread } = await wordsOf(opened)
       isEmpty = !some && !unread
     }
@@ -721,12 +767,19 @@ export async function answersOf(
     opened.known.paper?.close()
     if (companions) for (const name of opened.file.beside) companions.add(name)
   }
-  if (isEmpty)
-    return whole(
+  if (isEmpty) {
+    const scan = whole(
       'No page of this file has stored words, so nothing can be found in it. Look at its pages.',
       { bytes, sha256 },
       'unclear',
     )
+    const failures = job.values.flatMap((value) =>
+      (all.get(value.name) ?? []).flatMap((line) =>
+        line.state === 'failed' ? [{ file: name, name: value.name, ...line }] : [],
+      ),
+    )
+    return { ...scan, lines: [...scan.lines, ...failures] }
+  }
   const drafts = [...all.values()].flat()
   const [first] = drafts
   // One error for all questions is about the file.

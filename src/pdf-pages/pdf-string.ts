@@ -1,12 +1,23 @@
+import { utf8Text, utf16Text } from '../codecs/plain-text.ts'
+import { missingGlobal } from '../errors.ts'
 import type { File } from '../readers/pdf/file.ts'
 import { bad, bound, type Value } from '../readers/pdf/syntax.ts'
 import type { Room } from './path.ts'
 
+function utf8(bytes: Uint8Array) {
+  if (typeof TextDecoder === 'function') return new TextDecoder().decode(bytes)
+  try {
+    return utf8Text(bytes)
+  } catch {
+    // Only the decoder of the host can replace the damaged letters.
+    missingGlobal('TextDecoder')
+  }
+}
+
 export function replacement(bytes: Uint8Array) {
   bound(bytes.length <= 8192)
-  if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder('utf-16be').decode(bytes)
-  if (bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191)
-    return new TextDecoder().decode(bytes)
+  if (bytes[0] === 254 && bytes[1] === 255) return utf16Text(bytes.subarray(2))
+  if (bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) return utf8(bytes)
   // PDFDocEncoding differs from Latin-1 at these positions.
   let text = ''
   for (const c of bytes) {

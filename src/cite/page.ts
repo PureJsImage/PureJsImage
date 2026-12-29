@@ -4,6 +4,7 @@ import type { FormatPlatform } from '../inspect/formats.ts'
 import { modelSize, type SizeOptions, tokensOf } from '../view/model-sizes.ts'
 import { mostText } from './check.ts'
 import { crossing } from './crossed.ts'
+import { checkDrawing } from './number-marks.ts'
 import type { Paper } from './paper.ts'
 import { wordsIn } from './picture.ts'
 import type { Turn } from './turn.ts'
@@ -87,6 +88,7 @@ export async function citePage(
   const { words } = await paper.text(page)
   const boxes = parts.map((part) => outward(part, size))
   const drawing = words.length ? await paper.colors(page) : undefined
+  if (drawing && boxes[0]) checkDrawing(drawing, words, boxes[0], turn)
   const pixels = await paper.pixels(page, boxes, platform)
   let strike: string | undefined
   let long = false
@@ -119,7 +121,7 @@ export async function citePage(
   })
   return {
     citation: 1,
-    file,
+    file: { ...file },
     picture: { page },
     size: { width: size.width, height: size.height },
     regions,

@@ -95,6 +95,7 @@
     "docs/convert.md",
     "docs/evidence.md",
     "docs/find-copies.md",
+    "docs/image-memory.md",
     "docs/index.md",
     "docs/inspect.md",
     "docs/locate.md",
@@ -119,20 +120,23 @@
       "default": "./dist/index.js"
     },
     "./inspect": {
-      "types": "./dist/inspect/node.d.ts",
       "node": "./dist/inspect/node.js",
+      "browser": "./dist/inspect/index.js",
+      "types": "./dist/inspect/node.d.ts",
       "default": "./dist/inspect/index.js"
     },
     "./inspect/node": "./dist/inspect/node.js",
     "./convert": {
-      "types": "./dist/convert/node.d.ts",
       "node": "./dist/convert/node.js",
+      "browser": "./dist/convert/index.js",
+      "types": "./dist/convert/node.d.ts",
       "default": "./dist/convert/index.js"
     },
     "./command": "./dist/command/index.js",
     "./blocks": {
-      "types": "./dist/blocks/node.d.ts",
       "node": "./dist/blocks/node.js",
+      "browser": "./dist/blocks/index.js",
+      "types": "./dist/blocks/node.d.ts",
       "default": "./dist/blocks/index.js"
     },
     "./blocks/node": "./dist/blocks/node.js",
@@ -202,23 +206,33 @@
     },
     "./readers/pdf": "./dist/readers/pdf.js",
     "./changes": {
-      "types": "./dist/changes/node.d.ts",
       "node": "./dist/changes/node.js",
+      "browser": "./dist/changes/index.js",
+      "types": "./dist/changes/node.d.ts",
       "default": "./dist/changes/index.js"
     },
     "./cite": {
-      "types": "./dist/cite/node.d.ts",
       "node": "./dist/cite/node.js",
+      "browser": "./dist/cite/index.js",
+      "types": "./dist/cite/node.d.ts",
       "default": "./dist/cite/index.js"
     },
+    "./cite/pdf": {
+      "node": "./dist/cite/pdf/node.js",
+      "browser": "./dist/cite/pdf/index.js",
+      "types": "./dist/cite/pdf/node.d.ts",
+      "default": "./dist/cite/pdf/index.js"
+    },
     "./collect": {
-      "types": "./dist/collect/node.d.ts",
       "node": "./dist/collect/node.js",
+      "browser": "./dist/collect/index.js",
+      "types": "./dist/collect/node.d.ts",
       "default": "./dist/collect/index.js"
     },
     "./pdf-pages": {
-      "types": "./dist/pdf-pages/node.d.ts",
       "node": "./dist/pdf-pages/node.js",
+      "browser": "./dist/pdf-pages/index.js",
+      "types": "./dist/pdf-pages/node.d.ts",
       "default": "./dist/pdf-pages/index.js"
     },
     "./scientific/readers/*": "./dist/scientific/readers/*.js",
@@ -284,6 +298,7 @@
     "browser:test": "playwright test",
     "browser:test:full": "PUREJSIMAGE_BROWSER_FULL=1 playwright test",
     "test:measurement-site": "playwright test -c browser-tests/site/playwright.config.ts",
+    "bench:isolates": "node benchmark/isolates/matrix.mts",
     "bench:ordinary": "npm run build && node benchmark/ordinary/node.ts",
     "bench:browser-thumbnail": "node benchmark/ordinary/browser.ts",
     "bench:webp-quality": "node benchmark/ordinary/webp.ts",

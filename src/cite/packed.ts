@@ -77,7 +77,28 @@ export function grayOf(rgb: Rgb | Packed): Plane {
   const gray = new Uint8Array(width * height)
   if (!('runs' in rgb)) {
     const { data } = rgb
-    for (let i = 0, from = 0; i < gray.length; i++, from += 3)
+    // Four white pixels cover three whole words in RGB and one in gray, in either byte order.
+    const words =
+      data.byteOffset % 4
+        ? undefined
+        : new Uint32Array(data.buffer, data.byteOffset, data.length >> 2)
+    const out = new Uint32Array(gray.buffer, 0, gray.length >> 2)
+    let i = 0,
+      from = 0
+    if (words) {
+      for (let k = 0; k < out.length; k++) {
+        const p = k * 3
+        if (words[p] === 0xffffffff && words[p + 1] === 0xffffffff && words[p + 2] === 0xffffffff) {
+          out[k] = 0xffffffff
+          i += 4
+          from += 12
+        } else {
+          for (let j = 0; j < 4; j++, from += 3)
+            gray[i++] = lightOf(data[from] ?? 0, data[from + 1] ?? 0, data[from + 2] ?? 0)
+        }
+      }
+    }
+    for (; i < gray.length; i++, from += 3)
       gray[i] = lightOf(data[from] ?? 0, data[from + 1] ?? 0, data[from + 2] ?? 0)
     return { width, height, data: gray }
   }

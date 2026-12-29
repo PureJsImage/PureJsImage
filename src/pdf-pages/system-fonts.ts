@@ -1,7 +1,9 @@
 // Only the Node entry point imports this module. No PDF value is used as a path.
+
 import { closeSync, constants, fstatSync, opendirSync, openSync, readSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { savedDecoder } from '../host-globals.ts'
 import { characterMap, Table } from '../text/tables.ts'
 import type { FontLookup } from './font.ts'
 import type { Program } from './fonts/program.ts'
@@ -80,7 +82,7 @@ function part(fd: number, offset: number, length: number) {
   return bytes
 }
 
-const utf16 = new TextDecoder('utf-16be')
+const utf16 = savedDecoder('utf-16be')
 function names(table: Buffer) {
   const labels = new Map<number, string>()
   const start = table.readUInt16BE(4)

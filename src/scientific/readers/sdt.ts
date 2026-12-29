@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import {
@@ -34,7 +35,7 @@ const signature = (bytes: Uint8Array) =>
   bytes.length >= 42 &&
   viewOf(bytes).getUint32(2, true) === 42 &&
   /^\*IDENTIFICATION\s+ID\s*:\s*SPC Setup & Data File/.test(
-    new TextDecoder().decode(bytes.subarray(42)).replace('\x04', ''),
+    decoderFor().decode(bytes.subarray(42)).replace('\x04', ''),
   )
 
 const readScan = async (context: Readonly<ScientificOpenContext>) => {
@@ -67,7 +68,7 @@ const readScan = async (context: Readonly<ScientificOpenContext>) => {
     throw invalidInput('Overlapping SDT header sections')
   checkFileExtent(block, 22, source.size)
   const description = await readExactly(source, measurement, 203, context)
-  if (new TextDecoder().decode(description.subarray(117, 124)) !== 'SPC-730')
+  if (decoderFor().decode(description.subarray(117, 124)) !== 'SPC-730')
     throw unsupportedOperation('SDT requires an SPC-730 measurement')
   const scan = viewOf(description)
   const bins = scan.getUint16(82, true)

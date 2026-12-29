@@ -1,4 +1,5 @@
 import { ImageError, invalidInput, unsupportedOperation } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 
 export interface UncompressedComponent {
   readonly alignSize: number
@@ -307,7 +308,11 @@ const writePixel = (
 
 const inflate = async (data: Uint8Array, encoding: 'deflate' | 'zlib'): Promise<Uint8Array> => {
   if (typeof DecompressionStream !== 'function') {
-    throw unsupportedOperation('HEIF generic compression requires DecompressionStream')
+    throw new ImageError(
+      'UNSUPPORTED_OPERATION',
+      'HEIF generic compression requires DecompressionStream',
+      { details: { missing: 'DecompressionStream' } },
+    )
   }
   const inflateOnce = async (format: CompressionFormat): Promise<Uint8Array> => {
     const stream = new Blob([data.slice()]).stream().pipeThrough(new DecompressionStream(format))
@@ -346,6 +351,7 @@ const inflate = async (data: Uint8Array, encoding: 'deflate' | 'zlib'): Promise<
     return await inflateOnce(primary)
   } catch (error) {
     if (error instanceof ImageError) throw error
+    checkHost(error)
     try {
       return await inflateOnce(fallback)
     } catch {

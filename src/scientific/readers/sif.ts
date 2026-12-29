@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { bindImageSourceSignal, readExactly, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import { cameraSequence } from '../formats/spe-sif.ts'
@@ -39,7 +40,7 @@ const headerReader = (context: ScientificOpenContext) => {
     1024,
   )
   const buffer = new Uint8Array(8192)
-  const decoder = new TextDecoder('latin1')
+  const decoder = decoderFor('latin1')
   const line = async () => {
     throwIfAborted(context.signal)
     let length = 0
@@ -66,7 +67,7 @@ type Header = ReturnType<typeof headerReader>
 // exposure. Keep those as metadata, never as a common wavelength axis.
 const frameCalibration = (bytes: Uint8Array) => {
   const end = bytes.indexOf(0)
-  const text = new TextDecoder('latin1').decode(end === -1 ? bytes : bytes.subarray(0, end))
+  const text = decoderFor('latin1').decode(end === -1 ? bytes : bytes.subarray(0, end))
   const prefix = 'Calibration data for frame '
   const table: number[][] = []
   if (!text.startsWith(prefix)) return table
@@ -269,7 +270,7 @@ export const sifReader: ScientificReader = Object.freeze({
   matchesHeader: (bytes: Uint8Array) => bytes[0] === 65 && bytes[1] === 110,
   async probe(context: Readonly<ScientificOpenContext>) {
     const bytes = await context.primary.source.read(0, signature.length + 1, context)
-    return { confidence: new TextDecoder().decode(bytes) === `${signature}\n` ? 1 : 0 }
+    return { confidence: decoderFor().decode(bytes) === `${signature}\n` ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const input = headerReader(context)

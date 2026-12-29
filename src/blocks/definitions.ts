@@ -1,5 +1,6 @@
 import type { ImageKind } from '../engine/types.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import { checkKeys } from '../input-keys.ts'
 import type { OperationJsonObject } from '../operations/descriptor.ts'
 
@@ -201,7 +202,7 @@ export class StepError extends ImageError {
     super(
       cause instanceof ImageError ? cause.code : 'INVALID_INPUT',
       `${where} ${reason}${fix ? ` ${fix}` : ''}`,
-      { cause },
+      { cause, ...(cause instanceof ImageError && cause.details && { details: cause.details }) },
     )
     this.name = 'StepError'
     this.step = step
@@ -235,6 +236,11 @@ export function stepFailure(
   inside?: Inside,
 ): StepError {
   let cause = error
+  try {
+    checkHost(error)
+  } catch (missing) {
+    cause = missing
+  }
   // Library errors are clear and safe to show. Only a failed read hides the reason below it.
   while (
     cause instanceof Error &&
@@ -246,7 +252,13 @@ export function stepFailure(
   const text = cause instanceof Error ? cause.message : ''
   let fix = `Check the parameters of ${block} and the image it receives.`
   // This message already says what helps.
-  if (cause instanceof ImageError && /^(?:EXPECT_FAILED|CHOOSE_\w+)$/u.test(cause.code)) fix = ''
+  if (
+    cause instanceof ImageError &&
+    (cause.details?.limit ||
+      cause.details?.missing ||
+      /^(?:EXPECT_FAILED|CHOOSE_\w+)$/u.test(cause.code))
+  )
+    fix = ''
   else if (text.startsWith('There is no input named ')) fix = ''
   else if (/\bSet "\w+" to\b|\bleave (?:it )?out\b|^There is no component\b/iu.test(text)) fix = ''
   else if (/^(PNG .*chunks\.|Reading the PNG header exceeds)/u.test(text)) fix = ''

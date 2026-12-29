@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { storedUnit } from '../../netcdf/stored-unit.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { imageAxes, imageRecords, imageStrides, scaleImage } from '../formats/planetary-image.ts'
@@ -148,7 +149,7 @@ export const createPds3Reader = (options: Readonly<Pds3ReaderOptions> = {}): Sci
       const { primary } = context
       if (!resourceHasHint(primary, descriptor.extensions, descriptor.mediaTypes))
         return { confidence: 0 }
-      const prefix = new TextDecoder().decode(
+      const prefix = decoderFor().decode(
         await primary.source.read(0, Math.min(512, primary.source.size), context),
       )
       return {

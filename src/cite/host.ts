@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
-import { invalidInput, unsupportedOperation } from '../errors.ts'
+import { enableCompression } from '../compression/portable.ts'
+import { invalidInput } from '../errors.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { inspectionLimits } from '../inspect/limits.ts'
 import { namedInput } from '../inspect/source.ts'
@@ -8,6 +9,8 @@ import { createImageSource, type ImageSource, readExactly, withSourceSession } f
 import { hashSourceWith, IncrementalSha256 } from '../source-identity.ts'
 import type { OpenInput } from '../view/open-file.ts'
 import type { Citation, PictureOptions } from './types.ts'
+
+enableCompression()
 
 /** How a runtime opens an input. */
 export type Host = Omit<OpenInput, 'select'>
@@ -24,10 +27,8 @@ export interface OpenedFile {
 
 /** `%PDF-` within the first 1024 bytes, as readers of the format accept it. */
 async function isPdf(source: ImageSource, signal?: AbortSignal) {
-  if (typeof TextDecoder !== 'function')
-    throw unsupportedOperation('Provide TextDecoder to identify the file.')
   const head = await readExactly(source, 0, Math.min(source.size, 1032), signal ? { signal } : {})
-  return new TextDecoder('latin1').decode(head).includes('%PDF-')
+  return String.fromCharCode(...head).includes('%PDF-')
 }
 
 const shared = ({ name, companions }: PictureOptions) => ({

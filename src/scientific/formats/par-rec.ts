@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import { rasGeometry, type VolumeShape } from './brain-volume.ts'
 
@@ -175,7 +176,7 @@ type ImageRow = {
 
 export const parsePar = (bytes: Uint8Array, resourceId: string) => {
   const { version, columns, rows, depth, echoes, dynamics, angles, center, repetitionTimeMs } =
-    parseTable(new TextDecoder().decode(bytes))
+    parseTable(decoderFor().decode(bytes))
   const first = rows[0]?.split(/\s+/u)
   if (!first) throw invalidInput('Missing PAR image rows')
   const width = positive(numberAt(first, 9)),

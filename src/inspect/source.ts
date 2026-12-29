@@ -1,6 +1,7 @@
 import { type AbortOptions, combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { ReadMeter } from '../analysis/measurements/source.ts'
 import { ImageError, invalidInput, limitExceeded } from '../errors.ts'
+import { isUrl } from '../host-globals.ts'
 import { resolveLimits } from '../limits.ts'
 import {
   foldersIn,
@@ -18,7 +19,6 @@ import {
   readLength,
   sameSourceBuffers,
 } from '../source.ts'
-import type { InspectionSession } from './session.ts'
 import type { InspectionOptions, NamedInput } from './types.ts'
 
 // Only a local path can suggest a different file after discovery fails.
@@ -72,10 +72,6 @@ function httpError(error: unknown, size?: number) {
   return invalidInput('Could not read the HTTP source. Check access or download the file first.')
 }
 
-function isUrl(input: ImageInput | URL): input is URL {
-  return typeof URL === 'function' && input instanceof URL
-}
-
 export async function inspectionInput<T extends InspectionOptions>(
   input: ImageInput | URL,
   options: T,
@@ -85,7 +81,7 @@ export async function inspectionInput<T extends InspectionOptions>(
   return remote.reader()
 }
 
-async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
+export async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
   throwIfAborted(options.signal)
   const url = new URL(input.href)
   if (url.protocol !== 'http:' && url.protocol !== 'https:')
@@ -127,69 +123,6 @@ async function httpInput<T extends InspectionOptions>(input: URL, options: T) {
     return { input: source, options: { ...options, signal, ...(name ? { name } : {}) }, failed }
   }
   return { lifetime, reader }
-}
-
-export async function openUrlSession(
-  url: URL,
-  options: InspectionOptions,
-  open: (input: ImageSource, options: InspectionOptions) => Promise<InspectionSession>,
-): Promise<InspectionSession> {
-  const { lifetime, reader } = await httpInput(url, options)
-  async function openReader(create: typeof reader, signal?: AbortSignal) {
-    throwIfAborted(signal)
-    const source = create()
-    // Only the operation that triggered a reopen can cancel that metadata read.
-    const cancel = () => source.failed.abort(signal?.reason)
-    signal?.addEventListener('abort', cancel, { once: true })
-    try {
-      const session = await open(source.input, source.options)
-      return { session, signal: source.options.signal, create }
-    } finally {
-      signal?.removeEventListener('abort', cancel)
-    }
-  }
-  let active: Awaited<ReturnType<typeof openReader>> | undefined = await openReader(reader)
-  let busy = false
-  async function run<T>(
-    signal: AbortSignal | undefined,
-    operation: (session: InspectionSession) => Promise<T>,
-  ) {
-    if (!active) throw invalidInput('Inspection is closed')
-    if (busy) throw invalidInput('Inspection is busy')
-    throwIfAborted(lifetime)
-    throwIfAborted(signal)
-    busy = true
-    try {
-      if (active.signal.aborted) {
-        // A reader may cache a rejected promise or an incomplete dataset.
-        await active.session.close()
-        active = await openReader(active.create, signal)
-      }
-      return await operation(active.session)
-    } finally {
-      busy = false
-    }
-  }
-  const session: InspectionSession = {
-    inspection: active.session.inspection,
-    preview(options) {
-      return run(options?.signal, (current) => current.preview(options))
-    },
-    readPoint(options) {
-      return run(options.signal, (current) => current.readPoint(options))
-    },
-    extract(options) {
-      return run(options?.signal, (current) => current.extract(options))
-    },
-    async close() {
-      if (!active) return
-      if (busy) throw invalidInput('Inspection is busy')
-      const { session } = active
-      active = undefined
-      await session.close()
-    },
-  }
-  return Object.freeze(session)
 }
 
 export function relativeName(name: string) {

@@ -1,5 +1,5 @@
 import { PNG } from 'pngjs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createImageLibrary as browserLibrary } from '../src/browser.ts'
 import { netpbmCodec } from '../src/codec-entries/netpbm.ts'
 import { pngCodec } from '../src/codec-entries/png.ts'
@@ -686,6 +686,19 @@ describe('WOFF 1 fonts', () => {
       }
     },
   )
+
+  it('names DecompressionStream when a host lacks it for a WOFF font', async () => {
+    const bytes = await woffFixture(textFontFixture())
+    vi.stubGlobal('DecompressionStream', undefined)
+    try {
+      await expect(loadFontAsync(bytes)).rejects.toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        details: { missing: 'DecompressionStream' },
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 
   it('bounds the WOFF directory, compressed input and exact table expansion', async () => {
     const bytes = await woffFixture(textFontFixture())

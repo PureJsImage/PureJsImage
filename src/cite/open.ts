@@ -18,23 +18,40 @@ import { citePage, outward, pageTokens } from './page.ts'
 import type { Paper } from './paper.ts'
 import { drawCited } from './picture.ts'
 import { isNoNumber, printed, printedAgain } from './printed.ts'
+import { type Spectral, spectral } from './spectral.ts'
 import type { Turn } from './turn.ts'
 import type { Citation, CitedRegion, PictureOptions, ReopenedCitation } from './types.ts'
 
-export const reopenWith = (
+export const reopenWith = (value: unknown, host: Host, options: PictureOptions) =>
+  reopenUsing(value, host, options, openFile, spectral)
+
+export const reopenUsing = (
   value: unknown,
   host: Host,
   options: PictureOptions,
-): Promise<ReopenedCitation> => cancellable(reopen(value, host, options), options.signal)
-
-const reopen = async (value: unknown, host: Host, options: PictureOptions) =>
-  reopenIn(value, () => openFile(host, options), options)
+  open: typeof openFile,
+  readers: Spectral,
+): Promise<ReopenedCitation> =>
+  cancellable(
+    reopen(value, () => open(host, options), options, readers),
+    options.signal,
+  )
 
 /** Look at a citation in a file. `known` is a file that is open already. */
-export async function reopenIn(
+export function reopenIn(
   value: unknown,
   open: () => OpenedFile | Promise<OpenedFile>,
   options: PictureOptions,
+  known?: Known,
+) {
+  return reopen(value, open, options, spectral, known)
+}
+
+async function reopen(
+  value: unknown,
+  open: () => OpenedFile | Promise<OpenedFile>,
+  options: PictureOptions,
+  readers: Spectral,
   known?: Known,
 ): Promise<ReopenedCitation> {
   const { citation, unknown } = readCitation(value)
@@ -47,11 +64,11 @@ export async function reopenIn(
   checkPicture(options)
   const file = await open()
   if (citation.spectrum) {
-    const { reopenRatio } = await import('./ratio.ts')
+    const { reopenRatio } = await readers.ratios()
     return reopenRatio(file, citation, options, known, unknown)
   }
   const { page } = citation.picture
-  if (page === undefined) return reopenPicture(citation, file, options, others, known)
+  if (page === undefined) return reopenPicture(citation, file, options, others, readers, known)
   if (!file.pdf) {
     const { sha256 } = await identify(file, options.signal)
     return missing(
@@ -317,6 +334,7 @@ async function reopenPicture(
   file: OpenedFile,
   options: PictureOptions,
   others: readonly string[],
+  readers: Spectral,
   known: Known | undefined,
 ): Promise<ReopenedCitation> {
   const identity = known?.identity ?? (await identify(file, options.signal))
@@ -327,7 +345,7 @@ async function reopenPicture(
   if (!place) throw invalidInput('This citation has no parts.')
   const { lookAt, overview } = await import('./image.ts')
   const number = value && (await import('./number.ts'))
-  const again = value && (await number?.calculateAgain(file, citation, value, options))
+  const again = value && (await number?.calculateAgain(file, citation, value, options, readers))
   let now: Awaited<ReturnType<typeof lookAt>>
   try {
     // The same file gives its own range again. In another file the old one shows what changed.

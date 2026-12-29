@@ -1,4 +1,5 @@
 import { invalidInput } from '../errors.ts'
+import { isFile, savedEncoder } from '../host-globals.ts'
 import { browserFormats } from '../inspect/browser-formats.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import { namedInput, sourceFor } from '../inspect/source.ts'
@@ -92,20 +93,16 @@ export async function findCopiesWith(
       Array.isArray(files) || (typeof FileList !== 'undefined' && files instanceof FileList)
         ? async (wanted) => {
             const digest = new IncrementalSha256()
-            const encoder = new TextEncoder()
+            const encoder = savedEncoder()
             const sources = new Map<string, Input>()
             let count = 0
             for (const item of files) {
-              if (
-                !item ||
-                typeof item !== 'object' ||
-                (!(item instanceof File) && !('input' in item))
-              )
+              if (!item || typeof item !== 'object' || (!isFile(item) && !('input' in item)))
                 return { sources, count, inventory: '' }
               const { name, input } = namedInput(item)
               if (input === query?.input) self = name
               if (wanted.has(name)) originals.set(name, input)
-              if (!(input instanceof File)) return { sources, count, inventory: '' }
+              if (!isFile(input)) return { sources, count, inventory: '' }
               digest.update(encoder.encode(JSON.stringify([name, input.size, input.lastModified])))
               if (wanted.has(name)) sources.set(name, await browserInput(item))
               count++
@@ -128,7 +125,7 @@ export async function findCopiesWith(
     }
     return run(inputs, store, options, platform, query, undefined, true, snapshot)
   }
-  if (index !== undefined && !(index instanceof Uint8Array) && !(index instanceof File)) {
+  if (index !== undefined && !(index instanceof Uint8Array) && !isFile(index)) {
     if (
       index?.kind !== 'file' ||
       typeof index.getFile !== 'function' ||
@@ -145,5 +142,5 @@ export async function findCopiesWith(
   }
   const store = new MemoryStore(index)
   const report = await opened(await collect(store))
-  return { ...report, index: index instanceof File ? store.file() : store.bytes() }
+  return { ...report, index: isFile(index) ? store.file() : store.bytes() }
 }

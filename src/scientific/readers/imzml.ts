@@ -1,5 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import {
@@ -280,7 +281,7 @@ export const createImzmlReader = (options?: ImzmlReaderOptions): ScientificReade
       const { primary } = context
       const { extensions, mediaTypes } = imzmlReaderDescriptor
       if (!resourceHasHint(primary, extensions, mediaTypes)) return { confidence: 0 }
-      const prefix = new TextDecoder().decode(
+      const prefix = decoderFor().decode(
         await primary.source.read(0, Math.min(primary.source.size, 4096), context),
       )
       return {

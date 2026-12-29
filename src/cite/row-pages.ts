@@ -13,9 +13,9 @@ import {
   type Named,
   NamedPage,
 } from './named-page.ts'
-import { indexFor } from './page-search.ts'
+import { indexFor, lastPage } from './page-search.ts'
 import type { Paper } from './paper.ts'
-import { isContinued } from './running.ts'
+import { continuationNote } from './table-pages.ts'
 import { uprightSize } from './turn.ts'
 
 /** A name in the first column is often a label only. Its heading is in the corner. */
@@ -36,23 +36,6 @@ export async function column(one: NamedPage, asked: Asked, more: Continued | und
     ...found,
     both: closestOf([...both, ...found.both.filter((cell) => !inContinuation(more, cell))]),
   }
-}
-
-/** The numbering of the rows continues over the break. */
-function consecutive({ before, more }: Continued) {
-  const last = before.names.at(-1)?.text
-  const next = more.model.rows[0]?.names.at(-1)?.text
-  if (!last || !next) return false
-  const suffix = /\d+$/u
-  const a = suffix.exec(last)
-  const b = suffix.exec(next)
-  return (
-    !!a &&
-    !!b &&
-    last.slice(0, a.index) === next.slice(0, b.index) &&
-    Number.isSafeInteger(Number(b[0])) &&
-    Number(a[0]) + 1 === Number(b[0])
-  )
 }
 
 /** Count possible rows even when the page has turned or the columns no longer agree. */
@@ -127,6 +110,7 @@ export async function* rowPages(
           ? await chain.read(number)
           : undefined
       if (has || more) {
+        const previous = lastPage.get(paper)
         const one = await NamedPage.open(paper, number)
         const found = await column(one, asked, more)
         if (found.more) notes.push(`Some cells on page ${number} were left out. Check the page.`)
@@ -140,20 +124,13 @@ export async function* rowPages(
           more.more.model.rows.length < 3
         const values = weak ? found.both.filter((cell) => !cell.continued) : found.both
         if (values.length) {
-          const check =
-            more &&
-            goesOn?.headingsOn &&
-            goesOn.isSure &&
-            !goesOn.rest &&
-            !goesOn.cut &&
-            !text.words.slice(0, 12).some((word) => isContinued(word.text)) &&
-            !consecutive(more)
-              ? `The columns line up with page ${goesOn.headingsOn}, but the headings are missing here. Check that this is the same table.`
-              : undefined
+          const check = more && continuationNote(more.before, more.more, text)
           yield { number, one, values, more, check }
           last = values.at(-1)
           continue
         }
+        // A mention of the heading in the introduction should not evict the table.
+        if (previous) lastPage.set(paper, previous)
       }
       if (last) {
         const left = await leftOut(paper, number, last)

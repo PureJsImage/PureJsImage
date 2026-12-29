@@ -1,3 +1,4 @@
+import { enableCompression } from '../src/compression/portable.ts'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveLimits } from '../src/limits.ts'
@@ -8,6 +9,7 @@ import {
   probeFitsGzip,
 } from '../src/scientific/formats/fits-compression.ts'
 import { MemorySource } from '../src/source.ts'
+import { portable } from '../src/host-globals.ts'
 
 const hex = (value: string): Uint8Array => Uint8Array.from(Buffer.from(value, 'hex'))
 
@@ -176,10 +178,18 @@ describe('whole-file FITS gzip', () => {
   it('reports unavailable gzip support without attempting an unbounded fallback', async () => {
     vi.stubGlobal('DecompressionStream', undefined)
     try {
-      expect(await probeFitsGzip(gzip)).toBeUndefined()
-      await expect(openFitsGzip(source, resolveLimits())).rejects.toMatchObject({
-        code: 'UNSUPPORTED_OPERATION',
-      })
+      const lost = { code: 'UNSUPPORTED_OPERATION', details: { missing: 'DecompressionStream' } }
+      await expect(probeFitsGzip(gzip)).rejects.toMatchObject(lost)
+      const previous = portable.inflate
+      enableCompression()
+      try {
+        // The JavaScript streams tell a cut file from a damaged one, like the host.
+        expect((await probeFitsGzip(gzip.subarray(0, 4096)))?.length).toBe(80)
+        expect(await probeFitsGzip(gzip.subarray(0, 5))).toBeUndefined()
+      } finally {
+        portable.inflate = previous
+      }
+      await expect(openFitsGzip(source, resolveLimits())).rejects.toMatchObject(lost)
     } finally {
       vi.unstubAllGlobals()
     }

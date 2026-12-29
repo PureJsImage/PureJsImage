@@ -2,11 +2,12 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { performance } from 'node:perf_hooks'
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { createWasmJpegAcceleratorWithLoader } from '../../src/accelerators/wasm/jpeg.ts'
 import { jpegCodec } from '../../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../../src/codec-entries/png.ts'
 import { webpCodec } from '../../src/codec-entries/webp.ts'
 import { createImageLibrary, type ImageLibrary } from '../../src/image.ts'
-import { createWasmJpegAcceleratorWithLoader } from '../../src/accelerators/wasm/jpeg.ts'
+import { resize } from './resize.ts'
 
 type EngineId = 'javascript' | 'wasm-jpeg'
 type WorkflowId =
@@ -227,22 +228,7 @@ export const handler = async (event: unknown): Promise<BenchmarkResult> => {
   const wasmBefore = wasmSnapshot()
 
   const operationStart = performance.now()
-  const image = (await Image.open(input)).resize({
-    width: workflow.resizeWidth,
-    withoutEnlargement: true,
-  })
-  let output: Uint8Array
-  switch (workflow.output) {
-    case 'jpeg':
-      output = await image.encode('jpeg', { quality: 80, background: '#ffffff' }).toBuffer()
-      break
-    case 'png':
-      output = await image.encode('png', { compressionLevel: 6 }).toBuffer()
-      break
-    case 'webp':
-      output = await image.encode('webp', { quality: 80 }).toBuffer()
-      break
-  }
+  const output = await resize(Image, input, workflow)
   const operationMs = performance.now() - operationStart
 
   const validationStart = performance.now()

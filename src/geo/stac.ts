@@ -1,5 +1,6 @@
 import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import { HttpRangeSource, type HttpRangeSourceOptions } from '../sources/http-range.ts'
 
 export interface StacSearch {
@@ -83,7 +84,7 @@ async function readPage(response: Response, signal?: AbortSignal): Promise<unkno
     throw limitExceeded('STAC page exceeds 4 MiB')
   }
   const reader = response.body.getReader()
-  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const decoder = decoderFor('utf-8', { fatal: true })
   let bytes = 0,
     json = ''
   try {

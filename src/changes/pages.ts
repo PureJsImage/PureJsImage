@@ -1,6 +1,7 @@
 import type { AbortOptions } from '../abort.ts'
 import { throwIfAborted } from '../abort.ts'
 import { nextTurn } from '../engine/turn.ts'
+import { checkHost } from '../host-globals.ts'
 import { around, type Token } from './lines.ts'
 import { type Drift, driftOf, type Move, straightened, strongestMoved } from './moves.ts'
 import type { Origin } from './origin.ts'
@@ -190,6 +191,7 @@ export class Looks {
         return found
       } catch (error) {
         throwIfAborted(this.#abort.signal)
+        checkHost(error)
         fail(error instanceof Error ? error.message : 'Check the page.')
         this.lost.old.push({ page: from, box: [0, 0, ...before.grid] })
         this.lost.new.push({ page, box: [0, 0, ...after.grid] })
@@ -201,8 +203,9 @@ export class Looks {
       const picture = paper.part(number, box, 2 * pageDetail)
       try {
         return await picture.read(picture.width, picture.height)
-      } catch {
+      } catch (error) {
         throwIfAborted(this.#abort.signal)
+        checkHost(error)
         return
       }
     }

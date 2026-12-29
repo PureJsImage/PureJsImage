@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
@@ -36,12 +37,7 @@ const footer = async (context: ScientificOpenContext) => {
   if (source.size - offset > footerLimit) throw limitExceeded('SPE XML exceeds 4 MiB')
   throwIfAborted(context.signal)
   const bytes = await readExactly(source, offset, source.size - offset, context)
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('Invalid SPE XML encoding')
-  }
+  const text = headerText(bytes, 'Invalid SPE XML encoding')
   const root = parseXmlDocument(text, { maxCharacters: footerLimit, maxElements: 65536 })
   if (xmlLocalName(root.name) !== 'SpeFormat' || root.attributes.version !== '3.0')
     throw invalidInput('SPE XML root does not match version 3.0')

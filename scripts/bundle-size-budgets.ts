@@ -17,6 +17,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Owner approved for find, compare and read: raised by 3,000 bytes for the checks of the page
   // steps, picture addresses, and the short functions locate, openView and findCopies.
   core: { maxMinifiedBytes: 72_000 },
+  'cite-pdf': { maxMinifiedBytes: 2_200_000 },
   // 2026-11-24: raised from 73 KiB to 74 KiB, owner approved, for the opaque RGBA resize path
   // that filters RGB only when the decoder reports every pixel is opaque.
   // 2026-11-24: raised from 74 KiB to 76 KiB, owner approved. A single-file bundle inlines the

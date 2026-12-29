@@ -1,4 +1,5 @@
 import { isTiff } from '../../codecs/tiff-signature.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement } from '../../xml.ts'
 import type { ScientificOpenContext } from '../reader.ts'
@@ -74,7 +75,7 @@ export const probeTiffTags = async (
     textTag === 700 ? 1 : 2,
   )
   if (!xml) return undefined
-  const decoder = new TextDecoder()
+  const decoder = decoderFor()
   if (softwarePrefix) {
     if (software === undefined) return undefined
     const prefix = range(software, 4 * 1024 * 1024, softwarePrefix.length)

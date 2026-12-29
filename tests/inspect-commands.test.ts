@@ -4,7 +4,8 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
-import { answered } from '../src/cli/answer.ts'
+import { answered, refused } from '../src/cli/answer.ts'
+import { ImageError } from '../src/errors.ts'
 import { recordValue } from '../src/scientific/dataset.ts'
 import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { uncalibratedBcf } from './helpers/bcf.ts'
@@ -45,6 +46,30 @@ function argumentsOf(entries: readonly unknown[]) {
   expect(calls).toHaveLength(entries.length)
   return calls.map((call) => call.split('\0'))
 }
+
+it('reports limit details without exposing the cause in command JSON', () => {
+  const cause = new Error('private path')
+  const details = {
+    stage: 'plan',
+    limit: 'maxManagedBytes',
+    unit: 'bytes',
+    allowed: 2,
+    required: 3,
+    bytesWritten: 0,
+  } as const
+  const error = new ImageError('LIMIT_EXCEEDED', 'Needs 3 bytes.', { cause, details })
+  expect(error.cause).toBe(cause)
+  expect(error.details).toBe(details)
+  const report = (error: ImageError) => JSON.parse(refused(error, [], basename, false, '').stderr)
+  expect(report(error)).toEqual({
+    schemaVersion: 1,
+    error: { code: error.code, message: error.message, details },
+  })
+  expect(report(new ImageError('INVALID_INPUT', 'Empty.')).error).toEqual({
+    code: 'INVALID_INPUT',
+    message: 'Empty.',
+  })
+})
 
 const plane = 'view statistics point extract'
 const bcf = 'scientific-containers/bcf-map.bcf'

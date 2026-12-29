@@ -1,4 +1,5 @@
 import { unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import {
   netCdfAttributeNumbers,
   netCdfAttributeString,
@@ -25,7 +26,7 @@ export const minc1Reader: ScientificReader = Object.freeze({
     const prefix = await primary.source.read(0, 4096, context)
     return {
       confidence:
-        matchesHeader(prefix) && new TextDecoder().decode(prefix).includes('MINC standard variable')
+        matchesHeader(prefix) && decoderFor().decode(prefix).includes('MINC standard variable')
           ? 0.97
           : 0,
     }

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { ImageError } from '../src/errors.ts'
 import { openPdfPages } from '../src/pdf-pages/index.ts'
 import { streamObject } from './helpers/pdf.ts'
@@ -322,4 +322,22 @@ it('turns marks in vertical text that is drawn with another font', async () => {
   // These codes name the glyph itself, once for each direction.
   expect((await ink('/Identity-V', '0299')).wide).toBe(true)
   expect((await ink('/Identity-V', '1ed6')).wide).toBe(false)
+})
+
+it('names TextDecoder for a collection and reads it when the host adds the class', async () => {
+  // A fresh copy of the reader has no tables from the tests above.
+  vi.resetModules()
+  const fresh = await import('../src/pdf-pages/index.ts')
+  const letters = async (...args: Parameters<typeof page>) =>
+    (await (await fresh.openPdfPages(page(...args))).text(1)).lines.flat()[0]?.[0]
+  const japanese = () => letters('/Identity-H', '0cd4', 'Japan1')
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    await expect(japanese()).rejects.toMatchObject({ details: { missing: 'TextDecoder' } })
+    const map = streamObject('', '1 beginbfchar <0cd4> <0041> endbfchar')
+    expect(await letters('/Identity-H', '0cd4', 'Japan1', '/ToUnicode 5 0 R', [map])).toBe('A')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+  expect(await japanese()).toBe('日')
 })

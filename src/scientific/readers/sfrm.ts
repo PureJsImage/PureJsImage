@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { savedDecoder } from '../../host-globals.ts'
 import type { RasterBlock } from '../../raster.ts'
 import { readExactly } from '../../source.ts'
 import {
@@ -21,7 +22,7 @@ export const sfrmReaderDescriptor = Object.freeze({
   capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'xy' }),
 })
 
-const text = new TextDecoder('latin1')
+const text = savedDecoder('latin1')
 const signature = (bytes: Uint8Array) =>
   /^FORMAT :\s*100\s/.test(text.decode(bytes.subarray(0, 80)))
 const padded = (bytes: number) => Math.ceil(bytes / 16) * 16

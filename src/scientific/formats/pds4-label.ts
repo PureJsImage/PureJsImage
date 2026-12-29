@@ -1,4 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
 import { normalizeScientificRelativeName } from '../reader.ts'
@@ -204,12 +205,7 @@ const productMetadata = (root: XmlElement) => {
 }
 
 export const parsePds4Label = (bytes: Uint8Array) => {
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('PDS4 labels must be UTF-8 XML')
-  }
+  const text = headerText(bytes, 'PDS4 labels must be UTF-8 XML')
   const root = parseXmlDocument(text, { maxCharacters: pds4LabelLimit, maxElements: 65_536 })
   if (xmlLocalName(root.name) !== 'Product_Observational')
     throw unsupportedOperation('Expected a PDS4 Product_Observational label')

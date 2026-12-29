@@ -6,6 +6,7 @@ import {
   type JpegSubsampling,
   jpegSubsampling,
   jpegWorkingFrame,
+  needsChromaDetail,
   plannedDecodeScale,
   subsampling,
 } from '../decode-scale.ts'
@@ -131,7 +132,7 @@ class JpegDecoder implements ImageDecoder {
   ) {
     this.width = jpeg.width
     this.height = jpeg.height
-    this[jpegSubsampling] = subsampling(jpeg.components)
+    this[jpegSubsampling] = subsampling(jpeg.components, jpeg.matchChroma)
     this.colorsAsStored = colorsAsStored(jpeg)
     this.#jpeg = jpeg
     this.#accelerations = accelerations
@@ -140,7 +141,7 @@ class JpegDecoder implements ImageDecoder {
     this.#damage = damage
     if (!accelerations.length) {
       this.storage = mcuRows(jpeg)
-      this[decodeScales] = ([first = 1, ...others]) =>
+      this[decodeScales] = ([first = 1, ...others], dcOnly) =>
         decodeBaselineJpeg(
           jpeg,
           region(this.width / first, this.height / first),
@@ -148,7 +149,7 @@ class JpegDecoder implements ImageDecoder {
           undefined,
           tolerantDecoding,
           undefined,
-          others,
+          dcOnly ? [...others, 'dc'] : others,
           undefined,
           undefined,
           damage.report,
@@ -160,15 +161,16 @@ class JpegDecoder implements ImageDecoder {
     return this.#damage.found
   }
 
-  async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
+  async *decode(request: DecodeRequest & { dcOnly?: boolean } = {}): AsyncGenerator<PixelBlock> {
     const scale = scaleDenominator(request)
     const output = region(Math.ceil(this.width / scale), Math.ceil(this.height / scale), request)
+    const input = request.dcOnly ? { ...this.#jpeg, matchChroma: false } : this.#jpeg
     for (const acceleration of this.#accelerations) {
       if (!acceleration.decode) continue
       let accelerated: AsyncIterable<PixelBlock> | undefined
       try {
         accelerated = await acceleration.decode({
-          jpeg: this.#jpeg,
+          jpeg: input,
           region: output,
           scaleDenominator: scale,
           tolerantDecoding: this.#tolerantDecoding,
@@ -179,14 +181,14 @@ class JpegDecoder implements ImageDecoder {
       }
       if (!accelerated) continue
 
-      yield* acceleratedRows(accelerated, this.#rows(this.#jpeg, output, scale))
+      yield* acceleratedRows(accelerated, this.#rows(input, output, scale))
       return
     }
-    const { thumbnail: _thumbnail, ...jpeg } = this.#jpeg
+    const { thumbnail: _thumbnail, ...jpeg } = input
     const rows = this.#rows(jpeg, output, scale, request.counter)
     // The fast path for small pictures cannot go on after damage.
     if (_thumbnail && scale === 8)
-      yield* acceleratedRows(this.#rows(this.#jpeg, output, scale, request.counter), rows)
+      yield* acceleratedRows(this.#rows(input, output, scale, request.counter), rows)
     else yield* rows
   }
 
@@ -231,7 +233,7 @@ class ProgressiveJpegDecoder implements ImageDecoder {
     this.#jpeg = jpeg
     this.#acceleration = acceleration
     this.storage = mcuRows(jpeg)
-    this[jpegSubsampling] = subsampling(jpeg.components)
+    this[jpegSubsampling] = subsampling(jpeg.components, jpeg.matchChroma)
     this.colorsAsStored = colorsAsStored(jpeg)
     this.capabilities = Object.freeze({
       sequential: true,
@@ -241,15 +243,16 @@ class ProgressiveJpegDecoder implements ImageDecoder {
     })
   }
 
-  async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
+  async *decode(request: DecodeRequest & { dcOnly?: boolean } = {}): AsyncGenerator<PixelBlock> {
     const scale = scaleDenominator(request)
     const output = region(Math.ceil(this.width / scale), Math.ceil(this.height / scale), request)
-    const reference = decodeProgressiveJpeg(this.#jpeg, output, scale, request.counter)
+    const input = request.dcOnly ? { ...this.#jpeg, matchChroma: false } : this.#jpeg
+    const reference = decodeProgressiveJpeg(input, output, scale, request.counter)
     if (this.#acceleration?.renderCoefficients) {
       let blocks: AsyncIterable<PixelBlock> | undefined
       try {
         blocks = await this.#acceleration.renderCoefficients({
-          jpeg: this.#jpeg,
+          jpeg: input,
           region: output,
           scaleDenominator: scale,
         })
@@ -280,6 +283,7 @@ export const createJpegDecoder = async (
   accelerations: readonly JpegAcceleration[] = [],
   thumbnail?: ThumbnailDecoder,
 ): Promise<ImageDecoder> => {
+  const matchChroma = !!options.matchChroma
   const applyIcc = options.preserveIcc !== true
   const budget = options[jpegWorkingFrame]
   const { tolerantDecoding } = options
@@ -287,7 +291,7 @@ export const createJpegDecoder = async (
   const baseline = await parseBaselineJpegSource(
     source,
     applyIcc,
-    !!budget,
+    budget,
     options.pdfColorTransform,
     false,
     damage.report,
@@ -295,9 +299,11 @@ export const createJpegDecoder = async (
   )
   if (baseline) {
     validateImageDimensions(baseline.width, baseline.height, 1, limits)
-    if (budget) budget.check({ ...baseline, storage: 'bands' })
+    const matched = matchChroma && needsChromaDetail(baseline, options[plannedDecodeScale])
+    if (budget) budget.check({ ...baseline, matchChroma: matched, storage: 'bands' })
     const input = {
       ...withEdge(baseline),
+      matchChroma: matched,
       ...(options.fullSizeTransform && { fullSizeTransform: options.fullSizeTransform }),
       ...(thumbnail && !budget && { thumbnail }),
     }
@@ -328,6 +334,7 @@ export const createJpegDecoder = async (
     options.pdfColorTransform,
     false,
     damage.report,
+    matchChroma,
   )
   const header = budget?.header
   if (header) return header

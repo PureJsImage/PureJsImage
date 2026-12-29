@@ -1,5 +1,6 @@
 import { openZipArchive } from '../../archive/zip.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { MemorySource } from '../../source.ts'
 import { arrayReader, instrument, sampleCount } from './instrument-array.ts'
 import { viewOf } from './microscopy-shared.ts'
@@ -10,7 +11,7 @@ export const vkReaderDescriptor = instrument('vk', 'Keyence VK3, VK4 and VK6', [
   'vk4',
   'vk6',
 ])
-const header = (b: Uint8Array) => /^VK(?:[34]_|6)/u.test(new TextDecoder().decode(b.subarray(0, 4)))
+const header = (b: Uint8Array) => /^VK(?:[34]_|6)/u.test(decoderFor().decode(b.subarray(0, 4)))
 export const vkReader = arrayReader(vkReaderDescriptor, header, async (input, signal) => {
   let bytes = input
   if (bytes[2] === 54) {

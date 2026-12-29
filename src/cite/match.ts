@@ -2,6 +2,7 @@ import { limitExceeded } from '../errors.ts'
 import { isRaised } from './cells.ts'
 import type { Placed } from './direction.ts'
 import { touching } from './number-words.ts'
+import type { Word } from './paper.ts'
 
 /** Words of a page that say what was looked for. */
 export interface Match {
@@ -18,8 +19,10 @@ export interface Match {
   /** Small raised digits right behind the last word. */
   readonly raised?: string
   readonly mark?: string
-  /** A sign that stands before the number with a gap. It can also mean an empty cell. */
-  readonly apart?: string
+  /** Whether the sign check used the vertical rules of the cell. */
+  readonly ruled?: boolean
+  /** A sign that stands beside the number with a gap. It can also mean an empty cell. */
+  readonly apart?: { readonly sign: string; readonly side: 'before' | 'after' }
   /** The words behind an empty check box. They are not chosen. */
   readonly notChosen?: string
 }
@@ -44,6 +47,9 @@ function digitOf(letter: string) {
 
 /** One spelling for case, width, dashes, quotes, digits and letters that nobody sees. */
 export const plain = (text: string) =>
+  /\P{ASCII}/u.test(text) ? normalized(text) : text.toLowerCase()
+
+const normalized = (text: string) =>
   text
     .replace(unseen, '')
     // A footnote mark, an exponent or a fraction is not one more digit.
@@ -111,6 +117,15 @@ interface Step {
   readonly end: number
 }
 
+// Each number in a table starts a new search in the same page reading.
+function prepare(words: readonly Placed[]) {
+  const spelled = words.map(({ text }) => plain(text))
+  const follow = followers(words)
+  const boxes = new Set(words.flatMap(({ text }, i) => (/^[☐☑☒]$/u.test(text) ? [i] : [])))
+  return { spelled, follow, boxes }
+}
+const prepared = new WeakMap<readonly Placed[], ReturnType<typeof prepare>>()
+
 /**
  * Look for words in the stored words of a page. They can be split or joined in another way there and
  * run over two lines. A number never matches a part of a longer number.
@@ -136,9 +151,13 @@ export class Search {
   in(words: readonly Placed[]): Found {
     const query = this.#query
     if (!query) return { matches: [], longer: [] }
-    const spelled = words.map(({ text }) => plain(text))
-    const follow = followers(words)
-    const boxes = new Set(words.flatMap(({ text }, i) => (/^[☐☑☒]$/u.test(text) ? [i] : [])))
+    let page = prepared.get(words)
+    if (!page) {
+      page = prepare(words)
+      if (words.length <= 6000 && page.spelled.every((word) => word.length <= 256))
+        prepared.set(words, page)
+    }
+    const { spelled, follow, boxes } = page
     /** The words after this one. A check box between two words is passed over, unless it is asked for. */
     const next = (index: number, isBox: boolean) =>
       isBox || !boxes.size
@@ -366,7 +385,7 @@ export class Search {
           last.slice(end) === '-'))
     if (joined || otherUnit(this.#given, text)) return { words: all, text, likeness: 'meaning' }
     const raised = digits && end === last.length ? raisedBehind(words, at) : undefined
-    const apart = number && !start ? signApart(words, spelled, index) : undefined
+    const apart = number && !start ? signApart(words, index, at) : undefined
     const raw = text.normalize('NFC')
     const notChosen = isNotChosen(words, index)
       ? index
@@ -422,25 +441,214 @@ function isNotChosen(words: readonly Placed[], index: number) {
   return false
 }
 
-/** A sign that stands nearer to the number behind it than to the word before it. */
-function signApart(words: readonly Placed[], spelled: readonly string[], index: number) {
-  const own = words[index]
-  let at = index - 1
-  while (words[at]?.line === own?.line && /^\p{Sc}+$/u.test(spelled[at] ?? '')) at--
-  const [sign, before] = [words[at], words[at - 1]]
-  if (!own || !sign || sign.line !== own.line || !signs.test(spelled[at] ?? '')) return
-  const gap = gapOf(sign, own)
-  if (gap > 6 || (before?.line === sign.line && gapOf(before, sign) <= gap)) return
-  // Numbers above or below it, and not in the column of the number, say that it is an empty cell.
-  const over = (a: Placed, b: Placed) => a.x < b.x + b.width && b.x < a.x + a.width
-  const isCell = words.some(
-    (word) =>
-      word.turn === own.turn &&
-      over(word, sign) &&
-      !over(word, own) &&
-      /^\P{L}*\d\P{L}*$/u.test(word.text),
+// In accounts a sign can stand at the left edge of its cell. The unit is the height of a word.
+// A drawn border shows the real end of the cell and replaces these limits.
+const farthestSign = 6
+const farthestAfter = 2
+const numeric = /^[$€£¥(+−-]?[.,]?\d/u
+
+// A soft hyphen inside a word can disappear. A separate printed one is a dash.
+const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
+
+/** A dash beyond the aligned right edge can start the next column, even if it is empty. */
+function inNextColumn(words: readonly Word[], end: Word, sign: Word, right: number, next?: Word) {
+  if (signOf(sign) !== '-' || gapOf(end, sign) < 1 || /^\p{L}/u.test(next?.text ?? '')) return false
+  // Before a distant word or sign, the dash needs its own column at the same position.
+  const distant = next && gapOf(sign, next) > 2
+  const edge = end.x + end.width
+  return words.some((word, i) => {
+    const other = words[i + 1]
+    return (
+      word.line !== end.line &&
+      other?.line === word.line &&
+      Math.abs(word.y - end.y) <= 8 * end.height &&
+      Math.abs(word.x + word.width - edge) < 0.15 * end.height &&
+      other.x >= sign.x - 0.15 * end.height &&
+      other.x < right &&
+      /[\p{L}\p{N}]/u.test(other.text) &&
+      (!distant || (numeric.test(other.text) && other.x <= sign.x + 0.15 * end.height))
+    )
+  })
+}
+
+/** The nearest word to the left on the page. */
+export function leftOf(words: readonly Word[], own: Word) {
+  let nearest: Word | undefined
+  for (const word of words)
+    if (
+      word.x + word.width <= own.x &&
+      word.x + word.width > (nearest ? nearest.x + nearest.width : -Infinity) &&
+      word.y < own.y + own.height &&
+      word.y + word.height > own.y
+    )
+      nearest = word
+  return nearest
+}
+
+/** The nearest word to the right on the page. A reader can put it on a line of its own. */
+export function rightOf(words: readonly Word[], own: Word) {
+  let nearest: Word | undefined
+  for (const word of words)
+    if (
+      word.x >= own.x + own.width &&
+      word.x < (nearest?.x ?? Infinity) &&
+      word.y < own.y + own.height &&
+      word.y + word.height > own.y
+    )
+      nearest = word
+  return nearest
+}
+
+/** A unit or a percent sign can stand between a number and the sign after it. */
+export const isAfterNumber = (text: string) => isUnit(text) || /^[%‰°]$/u.test(text)
+
+/** A cell can stop just short of a separate sign, even when a search includes it. */
+export function signApart(
+  words: readonly Word[],
+  first: number,
+  last: number,
+  allLines = false,
+  left = -Infinity,
+  right = Infinity,
+): Match['apart'] {
+  const own = words[first]
+  if (!own) return
+  let end = words[last]
+  const beside = (word: Word | undefined, at: number) => {
+    if (allLines) return word && rightOf(words, word)
+    return words[at]?.line === end?.line ? words[at] : undefined
+  }
+  let after = beside(end, last + 1)
+  if (after && after.x < right && isAfterNumber(after.text)) {
+    end = after
+    last++
+    after = beside(end, last + 1)
+  }
+  if (end && after && after.x + after.width / 2 < right && /^[-+±∓)]$/u.test(signOf(after))) {
+    const near = gapOf(end, after) <= farthestAfter
+    const next = beside(after, last + 2)
+    const isEmpty = (following?: Word) =>
+      inNextColumn(words, end, after, right, following) || emptyColumn(words, after, own)
+    const isSign =
+      right < Infinity && signOf(after) === '-'
+        ? near || !isEmpty()
+        : near && (!next || gapOf(end, after) <= gapOf(after, next)) && !isEmpty(next)
+    if (isSign) return { sign: after.text, side: 'after' }
+  }
+  return signBefore(words, first, allLines, left)
+}
+
+function signBefore(
+  words: readonly Word[],
+  first: number,
+  allLines: boolean,
+  left: number,
+): Match['apart'] {
+  const own = words[first]
+  if (!own) return
+  let at = first - 1
+  while (words[at]?.line === own.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
+  // Search only needs a hint. Check the whole gap once for each selected reading.
+  if (allLines) {
+    let edge = left > -Infinity ? left : own.x - farthestSign * own.height
+    at = -1
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i]
+      if (
+        !word ||
+        word.x >= own.x ||
+        word.x + word.width < edge ||
+        word.y >= own.y + own.height ||
+        word.y + word.height <= own.y ||
+        /^\p{Sc}+$/u.test(word.text)
+      )
+        continue
+      edge = word.x + word.width
+      at = i
+    }
+  }
+  const sign = words[at]
+  if (
+    !sign ||
+    sign.x + sign.width / 2 < left ||
+    (!allLines && sign.line !== own.line) ||
+    (sign.text !== '(' && !signs.test(signOf(sign)))
   )
-  return isCell ? undefined : sign.text
+    return
+  const gap = gapOf(sign, own)
+  const near = gap <= farthestSign
+  // A far plus leaves the amount as it is.
+  if (!near && (left === -Infinity || sign.text === '+')) return
+  // A label or a dash in the preceding cell cannot take this sign.
+  const before = words[at - 1]
+  if (before?.line === sign.line && before.x >= left && gapOf(before, sign) < gap) {
+    // A name can end in a dash. Between amounts check the column on either side,
+    // since a merged cell can leave a reading on only one of the rows.
+    const prior = words[at - 2]
+    const amount =
+      prior && prior.line === before.line && isUnit(before.text) && gapOf(prior, before) < 0.6
+        ? prior
+        : before
+    if (!numeric.test(amount.text) || emptyColumn(words, sign, amount)) return
+  }
+  // An outer border can hold several columns, so a far dash can be an empty one of them.
+  return (left === -Infinity || !near) && emptyColumn(words, sign, own)
+    ? undefined
+    : { sign: sign.text, side: 'before' }
+}
+
+/** Look for two neighboring rows with both amounts, or headings over both columns. */
+export function emptyColumn(words: readonly Word[], sign: Word, own: Word) {
+  if (signOf(sign) !== '-') return false
+  const over = (a: Word, b: Word) => a.x < b.x + b.width && b.x < a.x + a.width
+  const beside = new Map<number, Word>()
+  let between = false
+  for (const word of words) {
+    // Between two amounts the left heading can belong to the first amount.
+    if (word.line === own.line && word.x < sign.x && sign.x < own.x)
+      between = numeric.test(word.text) || (between && isUnit(word.text))
+    if (
+      word.line !== own.line &&
+      Math.abs(word.y - own.y) <= 8 * own.height &&
+      over(word, own) &&
+      !over(word, sign)
+    )
+      beside.set(word.line, word)
+  }
+  let first: number | undefined
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    if (!word || over(word, own)) continue
+    const neighbor = beside.get(word.line)
+    if (!neighbor) continue
+    if (
+      !between &&
+      word.y < own.y &&
+      gapOf(word, neighbor) > 1 &&
+      gapOf(word, sign) < 0.35 &&
+      /^\p{L}/u.test(word.text) &&
+      /^\p{L}/u.test(neighbor.text)
+    )
+      return true
+    if (!over(word, sign) || !numeric.test(neighbor.text)) continue
+    // A right-aligned dash can stand under the unit of another reading.
+    const amount = words[i - 1]
+    if (
+      !numeric.test(word.text) &&
+      !(
+        amount &&
+        amount.line === word.line &&
+        gapOf(amount, word) < 0.6 &&
+        numeric.test(amount.text) &&
+        !over(amount, own) &&
+        /^[\p{L}%/²³]{1,8}$/u.test(word.text)
+      )
+    )
+      continue
+    if (first !== undefined && first !== word.line) return true
+    first = word.line
+  }
+  return false
 }
 
 const units =
@@ -492,7 +700,7 @@ function raisedBehind(words: readonly Placed[], at: number) {
 }
 
 /** The gap between two words of a line, where 1 is the height of a word. */
-const gapOf = (a: Placed, b: Placed) =>
+const gapOf = (a: Word, b: Word) =>
   Math.max(b.x - a.x - a.width, a.x - b.x - b.width) / Math.max(1e-6, a.height, b.height)
 
 interface Follower {
@@ -506,8 +714,6 @@ interface Follower {
  * when it is the last one of its line or cell.
  */
 function followers(words: readonly Placed[]) {
-  const starts = new Map<number, number>()
-  for (const [index, { line }] of words.entries()) if (!starts.has(line)) starts.set(line, index)
   /** The first word of each piece of a line. */
   const heads: number[] = []
   for (const [index, word] of words.entries()) {

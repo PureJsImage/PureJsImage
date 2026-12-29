@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { headerText } from '../../host-globals.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
@@ -30,11 +31,7 @@ export async function metadataText(context: ScientificOpenContext, resource: Sci
   if (resource.source.size > 2 * 1024 * 1024)
     throw limitExceeded('Satellite metadata exceeds 2 MiB')
   const bytes = await readExactly(resource.source, 0, resource.source.size, context)
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('Expected UTF-8 satellite metadata')
-  }
+  return headerText(bytes, 'Expected UTF-8 satellite metadata')
 }
 
 export function productFiles(context: ScientificOpenContext) {

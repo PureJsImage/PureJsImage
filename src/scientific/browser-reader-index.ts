@@ -1,4 +1,5 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
+import { decoderFor } from '../host-globals.ts'
 import { xmlRootPrefix } from '../xml-prefix.ts'
 import { importReader, readerIndex } from './browser-reader-index.generated.ts'
 import { scientificResourceHints } from './names.ts'
@@ -47,7 +48,7 @@ const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[
     (header[12] === 2 || header[12] === 3)
   )
     return ['purejsimage/hamamatsu-img']
-  const text = new TextDecoder().decode(header.subarray(0, 2048)).trimStart()
+  const text = decoderFor().decode(header.subarray(0, 2048)).trimStart()
   if (/^No\d+\s/u.test(text)) return ['purejsimage/kcd']
   if (/^ENVI[\r\n]/u.test(text)) return ['purejsimage/envi']
   if (text.startsWith('###CBF:')) return ['purejsimage/cbf']

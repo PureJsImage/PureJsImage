@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { imageAxes, imageRecords, imageStrides } from '../formats/planetary-image.ts'
@@ -32,7 +33,7 @@ const labelSize = async (context: ScientificOpenContext, offset: number) => {
   const { source } = context.primary
   if (offset >= source.size) throw invalidInput('Missing VICAR label')
   const bytes = await readExactly(source, offset, Math.min(64, source.size - offset), context)
-  const size = Number(new TextDecoder().decode(bytes).match(labelPattern)?.[1])
+  const size = Number(decoderFor().decode(bytes).match(labelPattern)?.[1])
   if (!Number.isSafeInteger(size) || size < 10) throw invalidInput('Invalid VICAR label size')
   checkFileEnd(offset + size, source.size)
   if (size > 4194304) throw limitExceeded('VICAR label exceeds 4 MiB')
@@ -42,7 +43,7 @@ const labelSize = async (context: ScientificOpenContext, offset: number) => {
 // A PROPERTY or TASK section may repeat system keywords. Only system
 // fields before those sections describe the current pixel layout.
 const systemFields = (bytes: Uint8Array) => {
-  const text = new TextDecoder('latin1').decode(bytes)
+  const text = decoderFor('latin1').decode(bytes)
   const token = /\s*([A-Za-z][\w]*)\s*=\s*(?:'((?:[^']|'')*)'|([^\s'\0]+))(?=\s|\0|$)/uy
   const fields = new Map<string, string>()
   let position = 0
@@ -172,7 +173,7 @@ export const vicarReader: ScientificReader = Object.freeze({
   async probe(context: Readonly<ScientificOpenContext>) {
     const { source } = context.primary
     const bytes = await source.read(0, Math.min(source.size, 64), context)
-    return { confidence: labelPattern.test(new TextDecoder().decode(bytes)) ? 0.98 : 0 }
+    return { confidence: labelPattern.test(decoderFor().decode(bytes)) ? 0.98 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const { source } = context.primary

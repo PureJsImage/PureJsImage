@@ -63,7 +63,7 @@ export function hex(b: Uint8Array, start = 0, end = b.length) {
     else out[n >> 1] = d << 4
     n++
   }
-  return out.subarray(0, Math.ceil(n / 2))
+  return n === out.length * 2 ? out : out.subarray(0, Math.ceil(n / 2))
 }
 export class Budget {
   tokens = 16_000_000

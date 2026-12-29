@@ -3,6 +3,7 @@ import { throwIfAborted } from '../abort.ts'
 import type { Colors } from '../blocks/results/canvas.ts'
 import { nextTurn } from '../engine/turn.ts'
 import { ImageError } from '../errors.ts'
+import { checkHost } from '../host-globals.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
 import type { ImageSource } from '../source.ts'
 import { drawings } from './drawings.ts'
@@ -83,6 +84,7 @@ async function wordsOf(
       if (words.length && unread < 0.3 * words.length) lines.set(page, found)
     } catch (error) {
       throwIfAborted(options.signal)
+      checkHost(error)
       if (error instanceof ImageError && error.code === 'WORDS_FAILED') throw error
       const message = error instanceof Error ? error.message : 'Its words cannot be read.'
       failed.push({ file: `${side}, page ${page}`, message })

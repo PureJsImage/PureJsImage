@@ -1,3 +1,5 @@
+import { enableCompression } from './compression/portable.ts'
+
 export type { AbortOptions } from './abort.ts'
 export type {
   PixelAlphaSemantics,
@@ -50,7 +52,7 @@ export type {
   PreservedMetadata,
 } from './codec.ts'
 export { CodecRegistry } from './codec.ts'
-export type { ImageErrorCode } from './errors.ts'
+export type { ImageErrorCode, ImageErrorDetails } from './errors.ts'
 export { ImageError } from './errors.ts'
 export type { ImageExecutionOptions, ImageOpenOptions } from './image-core.ts'
 export type { ResizeBoxSession, ResizeFilterRequest, ResizeFilterSession } from './resize.ts'
@@ -129,6 +131,8 @@ export type { ImageSink } from './sink.ts'
 export { Uint8ArraySink } from './sink.ts'
 export type { ImageInput, ImageSource, ImageSourceReadOptions } from './source.ts'
 export { BlobSource, MemorySource } from './source.ts'
+
+enableCompression()
 
 export const createImageLibrary = (registration: ImageLibraryRegistration): ImageLibrary => {
   const library = createImageLibraryForPlatform(registration, browserPlatform)

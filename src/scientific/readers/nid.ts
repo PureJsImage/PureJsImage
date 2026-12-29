@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { checkFileEnd, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { asciiBytes, headerText } from '../../host-globals.ts'
 import { bindImageSourceSignal, SourceReader } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -16,7 +17,7 @@ export const nidReaderDescriptor = Object.freeze({
   capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'xy' }),
 })
 
-const signature = new TextEncoder().encode('[DataSet]\r\nVersion=2\r\n')
+const signature = asciiBytes('[DataSet]\r\nVersion=2\r\n')
 const matchesHeader = (bytes: Uint8Array) => signature.every((value, i) => bytes[i] === value)
 
 type Section = Map<string, string>
@@ -38,12 +39,7 @@ const number = (section: Section, key: string) => {
 }
 
 const parseSections = (bytes: Uint8Array) => {
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw invalidInput('Invalid NID header encoding')
-  }
+  const text = headerText(bytes, 'Invalid NID header encoding')
   const lines = text.split('\r\n', 8193)
   if (lines.length > 8192) throw limitExceeded('NID exceeds 8192 header lines')
   const sections = new Map<string, Section>()

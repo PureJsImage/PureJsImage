@@ -58,7 +58,7 @@ export async function* smallerRows(
   const done = Promise.withResolvers<void>()
   const running = image
     .resize(resize)
-    [readPixels](signal ? { signal } : {}, async (blocks, width, height, made) => {
+    [readPixels](signal ? { signal } : {}, false, async (blocks, width, height, made) => {
       if (made !== format) throw invalidInput('The photo has other pixels than its header says')
       ready.resolve(orderedPixelBlocks(blocks, width, height, format, signal))
       // The rows are read outside, and the decoder ends when they are not needed any more.

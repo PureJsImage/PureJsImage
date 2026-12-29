@@ -22,26 +22,26 @@ Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks]
 
 | Field | Meaning |
 | --- | --- |
-| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. The command takes it from the output name. |
-| `accept` | Instead of `format`: a list of formats the receiver takes. |
+| `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. CLI default is the extension. |
+| `accept` | List of formats instead of `format`. |
 | `width`, `height` | Largest size, same shape. |
-| `fit` | With both sides set: `inside` (default), `cover` cuts, `contain` pads, `fill` stretches. |
+| `fit` | With both sides set, `inside` (default) fits the box, `cover` crops, `contain` pads and `fill` stretches. |
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
-| `frame` | One frame of an animation or one page, from 0. |
-| `background` | Fills transparent parts in every picture format, `contain` borders and missing samples. `#ffffff` is white. |
+| `frame` | Frame or page, from 0. |
+| `background` | Fill transparency, `contain` borders and missing samples. White is `#ffffff`. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
-| `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | Image, plane or value of a [file with several](#when-a-file-holds-several-images). |
+| `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
-| `maxBytes`, `maxBase64Bytes` | A limit for the file, or for its Base64 text. |
+| `maxBytes`, `maxBase64Bytes` | Most file bytes or Base64 characters. |
 | `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
 
-An animated GIF, WebP or PNG stays animated when `format` is `gif`, `webp`, `png` or `avif`.
+GIF, WebP and PNG keep animation when saved as GIF, WebP, PNG or AVIF.
 
 ## Measured values
 
-Gray with more than 8 bits, maps, stacks and physical values are measured data. This
+Measured data includes grayscale above 8 bits, maps and stacks. This
 [Raman map](https://github.com/PureJsImage/PureJsImage/raw/main/tests/fixtures/scientific-containers/raman.wdf)
 has four planes.
 
@@ -75,9 +75,9 @@ const { report } = await convert('raman.wdf', { format: 'ome-zarr' }, { sink })
 console.log(report.includes('4 planes')) // true
 ```
 
-OME-Zarr 0.5 also holds smaller levels. Without `sink` you get one ZIP file. In a browser, give
-`folderSink` an empty folder from `showDirectoryPicker()`. The command writes a folder for
-`out.ome.zarr`, a ZIP for `out.zarr.zip` and OME-TIFF for `out.ome.tif`.
+OME-Zarr 0.5 includes smaller levels. Without `sink` you get a ZIP. In browsers pass
+an empty folder from `showDirectoryPicker()` to `folderSink`. CLI endings are `.ome.zarr`
+for a folder, `.zarr.zip` for ZIP and `.ome.tif` for OME-TIFF.
 
 ## Stay under a size limit
 
@@ -88,8 +88,19 @@ const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes
 console.log(small.size <= 8_000, small.recipe.quality) // true 63
 ```
 
-Quality drops to 50 before shrinking. `cover`, `contain` and `fill` keep the size, and quality can
-drop to 1. If nothing fits, the error gives the smallest size.
+Quality drops to 50 before shrinking. With `cover`, `contain` or `fill` it can drop to 1.
+
+On `LIMIT_EXCEEDED`, check `error.details`. For example, `details.stage === 'encode' &&
+details.limit === 'maxBytes'` means even `smallest` exceeded the file limit.
+`details.stage === 'plan' && details.limit === 'maxManagedBytes'` means too little memory.
+
+<a id="limit-memory-for-one-jpeg-resize"></a>
+<a id="which-limit-applies"></a>
+
+## Limit memory for one JPEG or PNG resize
+
+`maxManagedBytes` in `purejsimage/convert` limits [buffers per call](image-memory.md#which-limit-applies).
+This needs a version after 0.32.0.
 
 ## Send a picture to a service or a model
 
@@ -105,23 +116,22 @@ const { mimeType, unchanged } = await convert('galaxy.jpg', {
 console.log(mimeType, unchanged) // image/jpeg true
 ```
 
-A file that fits comes back unchanged with an accepted format, one frame, upright pixels, no GPS
-position and nothing to fill. Screenshots, where most pixels equal their left neighbour, become PNG or
-lossless WebP. A photo becomes the first of JPEG, WebP and AVIF in the list. An animation gives its
-first frame, unless `accept` has only one format.
+An accepted file that fits stays unchanged with one upright frame, no GPS and nothing to fill.
+Screenshots (most pixels match their left neighbour) use PNG or lossless WebP.
+Photos use the first listed JPEG, WebP or AVIF. Multiple formats keep only the first frame.
 
 ## See what was lost
 
-Each of `changes` has a `code` and a `message`. `report` is the same as text.
+`changes` lists each `code` and `message`. `report` is plain text.
 
 | Code | Meaning |
 | --- | --- |
-| `TURNED` | Stored on its side, or a map upside down. |
+| `TURNED` | Sideways photo or upside-down map. |
 | `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
 | `METADATA_NOT_CHECKED` | Not checked. |
 | `ALPHA_FLATTENED` | Transparent parts were filled. |
 | `VALUES_TO_COLORS` | Measured values became colors. |
-| `PRECISION_REDUCED` | It has more bits per sample. |
+| `PRECISION_REDUCED` | The output has fewer bits per sample. |
 | `LEVEL_USED` | Made from a smaller copy. |
 | `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
 | `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
@@ -135,14 +145,14 @@ Each of `changes` has a `code` and a `message`. `report` is the same as text.
 
 HEIC gives no `PICTURES_DROPPED`.
 
-Repeat the pixels and frames with `convert(file, result.recipe)`. `program` also works with [`run`](blocks.md#save-a-chain-and-run-it-again). The API and command omit `program`
-for animations and unchanged files that cannot be encoded exactly. Use the recipe for the
-original byte limit. Program output may differ in size.
+Run `convert(file, result.recipe)` for the same pixels, frames and byte limit.
+[`run`](blocks.md#save-a-chain-and-run-it-again) accepts `program` but the file size can differ.
+The API and CLI omit `program` for animations and unchanged files they cannot encode exactly.
 
 ## Several files from one photo
 
-`convertMany` decodes the photo once, or twice when a PNG keeps more than 8 bits.
-`explainConvert` tells the size, losses and memory of one recipe without decoding pixels.
+`convertMany` decodes once, or twice for PNG above 8 bits.
+`explainConvert` gives size, losses and memory without decoding pixels.
 
 ```js
 import { convertMany } from 'purejsimage'
@@ -165,8 +175,9 @@ PNG on white needs 0.30.0.
 npx purejsimage convert logo.png white.png --background=#ffffff
 ```
 
-A slide gives its scan. For other files `convert` asks. The error has a `code` that starts with
-`CHOOSE_`, `choices` and `suggested`, a full recipe. `choose: 'suggested'` runs it.
+For whole-slide files, `convert` selects the main scan.
+A `CHOOSE_` error lists `choices` and a `suggested` recipe.
+`choose: 'suggested'` runs it.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
 ```js
@@ -176,16 +187,20 @@ const error = await convert('raman.wdf', { format: 'png' }).catch((error) => err
 console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOSE_PLANE shift 4
 ```
 
-The CLI exits 2 for a choice or 1 for failure. Import `ChoiceError` and types from `purejsimage/convert`.
+The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimage/convert`.
 
 ## Third argument
 
 | Option | Use |
 | --- | --- |
-| `limits` | Refuse large files: `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }`. The code is `LIMIT_EXCEEDED`. |
-| `signal` | An `AbortSignal` to stop the work. |
-| `sink` | Write there and return no `bytes`, such as `new FileSink('out.webp')` from `purejsimage`. With `accept` or a size limit, the finished file is in memory first. |
+| `limits` | Exceeding `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }` gives `LIMIT_EXCEEDED`. |
+| `maxManagedBytes` | [Bytes per call](image-memory.md). |
+| `destination` | `explainConvert` only. `collect` (default) or `sink`. |
+| `signal` | Your source and sink must obey this `AbortSignal`. |
+| `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. `accept` and size limits buffer output. |
 | `codecs` | Extra codecs, such as HEIC. |
+
+If `close` fails, the sink still gets `abort`. `variants` leaves unopened sinks alone.
 
 HEIC is experimental and read only. Import `experimentalHeicCodec` from
 `purejsimage/codecs/experimental/heic`. HEIC files often carry HEVC data, which patents may cover. The MIT license of this package grants no patent rights for it.
@@ -212,7 +227,7 @@ Pin the version in production. With a bundler, import from `purejsimage`.
 
 ## Other steps: createImageLibrary
 
-Use it to filter, turn, draw or keep metadata. It has only the codecs that you pass.
+Filter, draw or keep metadata. Only the codecs you pass are available.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -225,13 +240,9 @@ await photo.resize({ width: 480 }).grayscale().sharpen().keepExif().jpeg().toFil
 console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
-- Codecs: `jpegCodec` from `purejsimage/codecs/jpeg` and so on. `purejsimage/codecs/all` has all.
-- Steps run in the order written: `crop()`, `rotate(90)`, `flip()`, `flop()`,
-  `modulate()`, `blur()`, `composite()` for a watermark, `text()`.
-- `resize({ width, height })` fills the box, cuts off the rest and enlarges small images, unlike
-  `convert`. `withoutEnlargement: true` stops that.
-- Write with `toFile()`, `toUint8Array()` or `toBlob()`.
+- `jpegCodec` comes from `purejsimage/codecs/jpeg`. See `purejsimage/codecs/all`.
+- Steps run in order. Try `crop()`, `rotate(90)` and `blur()`.
+- `resize({ width, height })` crops to fill. Use `withoutEnlargement: true` to avoid enlarging.
+- Use `toFile()`, `toUint8Array()` or `toBlob()`.
 
-[index.md](index.md#convert) lists the steps. The
-[image pipeline guide](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md)
-has examples.
+[Steps](index.md#convert) and [examples](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md).

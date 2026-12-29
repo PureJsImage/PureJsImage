@@ -1,5 +1,5 @@
 import type { ConvertRecipe } from '../convert/recipe.ts'
-import type { ConvertFacts, ConvertOptions, ConvertResult } from '../convert/types.ts'
+import type { ConvertFacts, ConvertOptions, ConvertPlan, ConvertResult } from '../convert/types.ts'
 import type { Inspection, InspectionLimits, InspectionOptions } from '../inspect/types.ts'
 import type { PageFontOptions } from '../pdf-pages/font.ts'
 import type { PdfPages } from '../pdf-pages/index.ts'
@@ -41,12 +41,18 @@ export interface CommandHost<File> {
     recipe: ConvertRecipe,
     options: ConvertOptions,
   ): Promise<ConvertResult>
-  /** Convert to numbers, and write them while they are made, because they can be large. */
+  /** The Node command line can plan a conversion to a file. */
+  explainConvert?(
+    file: File,
+    recipe: ConvertRecipe,
+    options: ConvertOptions & { maxManagedBytes?: number; destination?: 'sink' },
+  ): Promise<ConvertPlan>
+  /** Write the result to a sink as it is made. */
   convertTo(
     output: string,
     file: File | DrawnPage,
     recipe: ConvertRecipe,
-    options: ConvertOptions,
+    options: ConvertOptions & { maxManagedBytes?: number },
   ): Promise<ConvertFacts>
   /** Check named inputs now and companions as the reader discovers them. */
   protect(

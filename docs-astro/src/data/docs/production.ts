@@ -42,13 +42,15 @@ if (workingMemory.fits) {
   console.log(bytes.byteLength)
 }`,
         expected:
-          'The sample prints `4709976 true` for the buffers, then `20518` for the encoded JPEG. Change 8 to 4 and it prints `4709976 false` and skips the encode.',
+          'With a version after 0.32.0 the sample prints `3193392 true` for the buffers, then `20582` for the encoded JPEG. Change 8 to 3 and it prints `3193392 false` and skips the encode.',
       },
       {
         id: 'capacity',
         title: 'Leave room for the rest of the app',
         text: 'This budget covers managed buffers for one single-threaded JPEG resize with optional orientation and JPEG output. The decoder needs at least 2 MiB to inspect the header. Your input buffer, JavaScript objects and other requests also use memory. Measure peak process memory (RSS) with the number of photos you expect to process at once.',
         links: [
+          { href: '/tools/image-memory-calculator/#live', label: 'Try an 8 MiB JPEG resize' },
+          { href: '/benchmarks/memory/', label: 'Compare memory by runtime' },
           { href: '/api/#entry-evidence', label: 'Check which JPEG operations support a budget' },
           {
             href: '/guides/upgrade-from-0-17/#memory',
@@ -204,7 +206,7 @@ if (typeof document === 'undefined') {
   }
 }`,
         expected:
-          'The browser console prints the JPEG size in bytes, `20518`. The returned Uint8Array contains a 350 × 216 JPEG. The original ArrayBuffer detaches as soon as the client accepts the job.',
+          'The browser console prints the JPEG size in bytes, `20582`. The returned Uint8Array contains a 350 × 216 JPEG. The original ArrayBuffer detaches as soon as the client accepts the job.',
       },
       {
         id: 'phone',

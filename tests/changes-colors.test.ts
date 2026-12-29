@@ -2,6 +2,27 @@ import sharp, { type Sharp } from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { findChanges } from '../src/changes/node.ts'
 
+it('finds color edits of equal brightness in full and partial blocks in either order', async () => {
+  const raw = { width: 65, height: 65, channels: 3 as const }
+  const pixels = Buffer.alloc(65 * 65 * 3)
+  for (let y = 0; y < 65; y++) pixels.fill(y % 2 ? 200 : 76, y * 195, (y + 1) * 195)
+  const before = await sharp(pixels, { raw }).png().toBuffer()
+  // Red has the same rounded brightness as gray 76.
+  pixels.set([255, 0, 0], 7 * 3)
+  pixels.set([255, 0, 0], pixels.length - 3)
+  const after = await sharp(pixels, { raw }).png().toBuffer()
+  for (const [a, b] of [
+    [before, after],
+    [after, before],
+  ] as const) {
+    const report = await findChanges(a, b)
+    expect(report).toMatchObject({
+      failed: [],
+      pictures: [{ verdict: 'edited', changes: [{ old: [64, 64, 1, 1] }, { old: [0, 0, 8, 8] }] }],
+    })
+  }
+})
+
 describe('pictures without detail', () => {
   const svg = (body: string) =>
     sharp(

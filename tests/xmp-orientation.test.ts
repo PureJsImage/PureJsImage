@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { maxOrientationPacketBytes, xmpOrientation } from '../src/xmp-orientation.ts'
 
 const encode = (xml: string) => new TextEncoder().encode(xml)
@@ -72,4 +72,17 @@ it('discards ambiguous, malformed and oversized optional metadata', () => {
   expect(xmpOrientation(Uint8Array.of(...encode(packet), 0xff))).toBeUndefined()
   expect(xmpOrientation(encode(packet.padEnd(maxOrientationPacketBytes)))).toBe(1)
   expect(xmpOrientation(encode(packet.padEnd(maxOrientationPacketBytes + 1)))).toBeUndefined()
+})
+
+it('reads the orientation without TextDecoder', () => {
+  const packet = encode(graph('<r:Description p:Make="日本" p:Orientation="6"/>'))
+  vi.stubGlobal('TextDecoder', undefined)
+  try {
+    expect(xmpOrientation(encode(graph('')))).toBeUndefined()
+    expect(xmpOrientation(packet)).toBe(6)
+    // Text that is not UTF-8 counts as no orientation, as with the class.
+    expect(xmpOrientation(Uint8Array.of(...packet, 255))).toBeUndefined()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

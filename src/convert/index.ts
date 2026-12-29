@@ -1,3 +1,4 @@
+import { enableCompression } from '../compression/portable.ts'
 import type { SinkOptions } from '../programs/types.ts'
 import type { ImageInput } from '../source.ts'
 import { browserHost } from './browser-host.ts'
@@ -9,13 +10,16 @@ import type {
   ConvertOptions,
   ConvertPlan,
   ConvertResult,
+  ExplainConvertOptions,
 } from './types.ts'
 
 export * from './public.ts'
 
+enableCompression()
+
 const entry = createConvert<ImageInput>({
   ...browserHost,
-  platform: async () => (await import('../inspect/browser-formats.ts')).browserFormats,
+  platform: async () => (await import('./browser-formats.ts')).browserFormats,
 })
 
 /**
@@ -44,7 +48,7 @@ export function convert(
 export function convertMany<K extends string>(
   input: ConvertInput<ImageInput>,
   recipes: Readonly<Record<K, ConvertRecipe>>,
-  options?: ConvertOptions,
+  options?: Omit<ConvertOptions, 'maxManagedBytes'>,
 ): Promise<Readonly<Record<K, ConvertResult>>> {
   return entry.convertMany(input, recipes, options)
 }
@@ -53,7 +57,7 @@ export function convertMany<K extends string>(
 export function explainConvert(
   input: ConvertInput<ImageInput>,
   recipe: ConvertRecipe,
-  options?: ConvertOptions,
+  options?: ExplainConvertOptions,
 ): Promise<ConvertPlan> {
   return entry.explainConvert(input, recipe, options)
 }

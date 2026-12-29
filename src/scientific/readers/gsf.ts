@@ -1,4 +1,5 @@
 import { throwIfAborted } from '../../abort.ts'
+import { asciiBytes } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
 import { openGsf } from '../formats/gsf.ts'
@@ -12,7 +13,7 @@ import type {
 } from '../reader.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
-const gsfMagic = new TextEncoder().encode('Gwyddion Simple Field 1.0\n')
+const gsfMagic = asciiBytes('Gwyddion Simple Field 1.0\n')
 
 export const gsfReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/gsf',

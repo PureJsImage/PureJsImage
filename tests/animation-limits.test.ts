@@ -12,6 +12,13 @@ const exact = { maxAnimationPixels: total }
 const short = { maxAnimationPixels: total - 1 }
 const tooLarge = {
   code: 'LIMIT_EXCEEDED',
+  details: {
+    stage: 'plan',
+    limit: 'maxAnimationPixels',
+    unit: 'pixels',
+    allowed: total - 1,
+    required: total,
+  },
   message: `Animation has ${total} pixels; maxAnimationPixels is ${total - 1}`,
 }
 

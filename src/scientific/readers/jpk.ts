@@ -1,6 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { readTiffTags, type TiffTagDocument, type TiffTags } from '../../codecs/tiff-read.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { decoderFor } from '../../host-globals.ts'
 import { bindImageSourceSignal, readExactly } from '../../source.ts'
 import type { ScientificAxisDescriptor } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
@@ -44,7 +45,7 @@ const thumbnailSignature = async (context: ScientificOpenContext) => {
     ![0x8001, 0x8042, 0x8043, 0x8046, 0x8047].every((t) => tags.has(t))
   )
     return false
-  return new TextDecoder().decode(await readExactly(source, offset, 10, context)) === 'thumbnail\0'
+  return decoderFor().decode(await readExactly(source, offset, 10, context)) === 'thumbnail\0'
 }
 
 const text = async (page: TiffTags, tag: number) => {

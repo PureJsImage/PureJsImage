@@ -14,7 +14,9 @@ that file on the next run.
 - `npm start` gives the uploaded file and the library to the agent in [demo.ts](demo.ts).
 - `npm start -- --binding` keeps both in the host. The agent calls `tools.run()` once.
   [jobs/cite.ts](jobs/cite.ts) fixes the question and the limits.
-- Inside a built checkout add `--checkout` after `--` to use the local build.
+- In a built checkout, `npm start -- --checkout` uses `purejsimage/cite/pdf` for the sample.
+  Run `npm run module -- cite-pdf image.js --checkout` to save this bundle. Use `cite` in place of
+  `cite-pdf` for other file types or if your installation lacks the PDF entry.
 
 ## Supply the agent and file
 
@@ -33,9 +35,11 @@ block local workerd. The test uses a separate watchdog.
 
 [local.ts](local.ts) starts workerd with a Worker Loader named `LOADER`. It sends a POST to
 [worker.ts](worker.ts) with the UTF-8 module followed by the file. `Agent-Bytes` gives the byte
-length of the module. `Content-Length` covers both. The host sends a new request to the Dynamic
-Worker without the caller's headers. It gives it no outbound network access. Only the test starts
-both hosts at once.
+length of the module. `Content-Length` covers both. The module can have 16,384 bytes, the file
+12,000,000 and the answer 1,000,000 with its base64 pictures. A larger one gets HTTP 413. A client
+that is still sending can lose that answer, so check the size first. The host sends a new request to
+the Dynamic Worker without the caller's headers. It gives it no outbound network access. Only the
+test starts both hosts at once.
 
 ## Check it
 
