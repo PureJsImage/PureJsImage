@@ -32,7 +32,7 @@ import {
   unsupportedOperation,
 } from './errors.ts'
 import type { EvidenceContext } from './evidence.ts'
-import { fillAlpha } from './execution-plan-contract.ts'
+import { fillAlpha, observeVariant, type VariantObserver } from './execution-plan-contract.ts'
 import { encodedGainMap, type GainMapSource, prepareGainMap } from './gain-map-pipeline.ts'
 import type { ImageLimits } from './limits.ts'
 import { validateAnimationPixels, validateImageDimensions } from './limits.ts'
@@ -120,6 +120,8 @@ export interface OutputPlan {
 export interface PipelineExecutionOptions extends AbortOptions {
   readonly evidence?: EvidenceContext
   readonly [fillAlpha]?: { background: `#${string}`; transparent: boolean }
+  /** Look at the final rows of each frame. */
+  readonly [observeVariant]?: VariantObserver
 }
 
 /** Fill the finished rows, after cropping and resizing, for still pictures and each frame. */
@@ -790,7 +792,8 @@ const executeAnimatedPipeline = async (
         })
       }
       const frameEncoder = await encoder.frame({ durationMs: frame.durationMs })
-      await writeEncoderBlocks(frameEncoder, blocks, signal)
+      const observed = options[observeVariant]?.('', frameEncoder, { width, height, pixelFormat })
+      await writeEncoderBlocks(observed ?? frameEncoder, blocks, signal)
     }
     if (!encoder) throw invalidInput('Animation contains no frames')
     await encoder.finish()

@@ -1,4 +1,4 @@
-import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { measurementLimits } from '../analysis/measurements/source.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, limitExceeded } from '../errors.ts'
 import { checkKeys } from '../input-keys.ts'
@@ -28,7 +28,7 @@ export function inspectionLimits(value: unknown): Limits {
   const working = positiveInteger(maxWorkingBytes, 'maxWorkingBytes')
   if (working > 1024 * mib) throw limitExceeded('maxWorkingBytes cannot exceed 1 GiB')
   return Object.freeze({
-    ...resolveMeasurementLimits({
+    ...measurementLimits({
       maxMetadataBytes: 64 * mib,
       maxMetadataReads: 16384,
       maxExecutionBytes: 512 * mib,

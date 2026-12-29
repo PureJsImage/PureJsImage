@@ -44,25 +44,12 @@ const ceilings: Required<MeasurementLimits> = {
 }
 
 const optionNames = Object.keys(defaults)
-const planNames = [...optionNames, 'maxPixels', 'maxSelectedChannels', 'maxSubsetBytes']
 
-function readLimits(
-  input: Readonly<Record<string, unknown>>,
-  form: 'options' | 'plan',
-): Required<MeasurementLimits> {
-  measurementKeys(input, form === 'plan' ? planNames : optionNames, 'measurement limits')
-  if (
-    form === 'plan' &&
-    (Object.keys(input).length !== planNames.length ||
-      input.maxPixels !== maxPixels ||
-      input.maxSelectedChannels !== maxChannels ||
-      input.maxSubsetBytes !== maxSubsetBytes)
-  )
-    throw invalidInput('Measurement limits differ from the profile')
+type LimitValues = Readonly<Record<string, unknown>>
+
+function readLimits(input: LimitValues, fallback?: Required<MeasurementLimits>) {
   function read(key: keyof MeasurementLimits) {
-    const value = input[key]
-    if (value === undefined && form === 'options') return defaults[key]
-    const n = positiveInteger(value, key)
+    const n = positiveInteger(input[key] === undefined ? fallback?.[key] : input[key], key)
     if (n > ceilings[key]) throw limitExceeded(`${key} exceeds ${ceilings[key]}`)
     return n
   }
@@ -76,15 +63,36 @@ function readLimits(
   })
 }
 
+/** Limits that a caller chose. Those that are left out get their defaults. */
+export function measurementLimits(input: LimitValues): Required<MeasurementLimits> {
+  measurementKeys(input, optionNames, 'measurement limits')
+  return readLimits(input, defaults)
+}
+
+/** A saved plan also holds the three fixed ceilings. */
+function planLimits(input: LimitValues): Required<MeasurementLimits> {
+  const names = [...optionNames, 'maxPixels', 'maxSelectedChannels', 'maxSubsetBytes']
+  measurementKeys(input, names, 'measurement limits')
+  if (
+    Object.keys(input).length !== names.length ||
+    input.maxPixels !== maxPixels ||
+    input.maxSelectedChannels !== maxChannels ||
+    input.maxSubsetBytes !== maxSubsetBytes
+  )
+    throw invalidInput('Measurement limits differ from the profile')
+  return readLimits(input)
+}
+
 export function resolveMeasurementLimits(value: unknown): Required<MeasurementLimits> {
   const input = recordValue(value === undefined ? {} : value, 'Measurement limits')
   // Reopening with job.limits must check the three fixed ceilings as well.
-  return readLimits(input, Object.hasOwn(input, 'maxPixels') ? 'plan' : 'options')
+  return Object.hasOwn(input, 'maxPixels') ? planLimits(input) : measurementLimits(input)
 }
 
 export function savedLimits(job: unknown) {
-  const saved = recordValue(recordValue(job, 'Measurement job').limits, 'Measurement job limits')
-  return readLimits(saved, 'plan')
+  return planLimits(
+    recordValue(recordValue(job, 'Measurement job').limits, 'Measurement job limits'),
+  )
 }
 
 export interface MeasurementResource {

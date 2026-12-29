@@ -12,7 +12,7 @@ export const fillAlpha = Symbol('fillAlpha')
 export const imageExecutionPlanInput = Symbol.for('purejsimage.imageExecutionPlanInput')
 export const directImageExecutionPlan = Symbol('purejsimage.directImageExecutionPlan')
 
-/** Lets a caller of variants() look at the final rows of each output while they are written. */
+/** Lets a caller look at the final rows of each variant or animation frame while they are written. */
 export const observeVariant = Symbol('purejsimage.observeVariant')
 export type VariantObserver = (
   name: string,

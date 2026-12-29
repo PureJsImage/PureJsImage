@@ -10,7 +10,12 @@ import {
   TrialSink,
 } from '../encode-trials.ts'
 import { ImageError, invalidInput, missingEncoder, unsupportedOperation } from '../errors.ts'
-import { fillAlpha, imageExecutionPlanInput } from '../execution-plan-contract.ts'
+import {
+  fillAlpha,
+  imageExecutionPlanInput,
+  observeVariant,
+  type VariantObserver,
+} from '../execution-plan-contract.ts'
 import type { PipelineExecutionOptions } from '../executor.ts'
 import { createImageLibraryForPlatform, type Image } from '../image-core.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -255,8 +260,19 @@ export class Renderer {
     const { context, operations } = picture[imageExecutionPlanInput]()
     let rows: CachedRows | undefined
     const options = writeOptions(this.plan.recipe, encoding, this.plan.signal)
-    if (this.plan.animated) await picture.toSink(sink, options)
-    else
+    if (this.plan.animated) {
+      // GIF makes soft edges clear or solid. Look at the finished rows of every frame.
+      let frames: SeenRows | undefined
+      const observe: VariantObserver = (_name, frame, request) => {
+        frames ??= new SeenRows(request, false)
+        return watched(frame, frames)
+      }
+      await picture.toSink(sink, {
+        ...options,
+        ...(encoding.format === 'gif' && { [observeVariant]: observe }),
+      })
+      this.seen = frames?.partial ? frames : undefined
+    } else
       await executePipeline(context, operations, sink, options, (encoder, request) => {
         const { width, height, pixelFormat } = request
         const stride = width * pixelBytesPerPixel(pixelFormat)
