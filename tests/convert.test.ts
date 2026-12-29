@@ -1245,6 +1245,52 @@ describe('convert command', () => {
   const { signal } = new AbortController()
   const run = (...args: string[]) => convertCommand(args, signal)
 
+  it('passes upload flags to the recipe and options for both calls', async () => {
+    const args = [
+      join(folder, 'photo.jpg'),
+      join(folder, 'flag.png'),
+      '--metadata',
+      'none',
+      '--color',
+      'keep',
+      '--describe',
+      '--verify',
+    ]
+    const stop = new Error('received')
+    const receive = vi.fn(async () => {
+      throw stop
+    })
+    const host = { ...nodeHost, convert: receive, explainConvert: receive }
+    for (const flags of [[], ['--explain']]) {
+      await expect(convertWith(host, [...args, ...flags], signal)).rejects.toBe(stop)
+      expect(receive).toHaveBeenLastCalledWith(
+        args[0],
+        expect.objectContaining({ format: 'png', metadata: 'none', color: 'keep' }),
+        expect.objectContaining({ describe: true, verify: true }),
+      )
+    }
+  })
+
+  it('collects verified data files and refuses a folder or a managed sink before writing', async () => {
+    const input = join(folder, 'photo.jpg')
+    const output = join(folder, 'checked.npy')
+    const target = join(folder, 'checked.zarr')
+    await expect(run(input, target, '--verify')).rejects.toThrow('.zarr.zip')
+    await expect(run(input, output, '--verify', '--max-managed-bytes', '10000')).rejects.toThrow(
+      'sink',
+    )
+    expect(await readdir(folder)).not.toContain('checked.zarr')
+    try {
+      const result = await run(input, output, '--verify')
+      expect(result).toMatchObject({
+        checks: expect.arrayContaining([expect.objectContaining({ name: 'decodes', ok: true })]),
+      })
+      expect((await readFile(output)).toString('ascii', 1, 6)).toBe('NUMPY')
+    } finally {
+      await rm(output, { force: true })
+    }
+  })
+
   it('reports the input error before refusing a reader with a memory limit', async () => {
     const empty = join(folder, 'empty.jpg')
     const text = join(folder, 'text.txt')
