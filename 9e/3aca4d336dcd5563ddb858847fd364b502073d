@@ -1,0 +1,107 @@
+docs-astro/src/data/tasks.ts
+  s_8ccd3553d86d61::t_70377c2c236555 105
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_8ccd3553d86d61::t_daacf89be93fb8 103
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_8ccd3553d86d61::t_fd87ab093f1125 57,63-64
+docs-astro/src/pages/guides/cloudflare-pdf-page.astro
+  s_8ccd3553d86d61::t_a7de6ade3f9caa 55
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_8ccd3553d86d61::t_c00919c5f675d5 52,65
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_8ccd3553d86d61::t_d88cfedc2bdfd2 54
+docs-astro/src/pages/guides/nifra.astro
+  s_8ccd3553d86d61::t_c85d10eefe5dd9 47
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_8ccd3553d86d61::t_94d7387c12de72 45
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_8ccd3553d86d61::t_d9711dbe790cf6 35,60,71,84-85,87,89,92,103,108-109,117,135,138
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_8ccd3553d86d61::t_fd2a32dc225a37 54
+docs/cloudflare-pdf-page.md
+  s_8ccd3553d86d61::t_ff1dec26bbd960 11
+docs/developer-adoption.md
+  s_8ccd3553d86d61::t_e63b5e4db7280c 179
+docs/isolates.md
+  s_8ccd3553d86d61::t_b303b05d861436 259,261-265
+examples/astro-image-service/package.json
+  s_8ccd3553d86d61::t_6f2474d7544006 14
+examples/bun-attachment/README.md
+  s_8ccd3553d86d61::t_719cff672cafd0 40
+examples/bun-attachment/package-lock.json
+  s_8ccd3553d86d61::t_337a91fb6d7627 9,13-15
+examples/bun-attachment/package.json
+  s_8ccd3553d86d61::t_c520309fed5f4e 6
+examples/cloudflare-dynamic-worker/package-lock.json
+  s_8ccd3553d86d61::t_0ac0bd3b7cb14a 13,1370-1372
+examples/cloudflare-dynamic-worker/package.json
+  s_8ccd3553d86d61::t_aaf3d763ffe89d 16
+examples/cloudflare-pdf-page/README.md
+  s_8ccd3553d86d61::t_1bee11ee951584 3
+examples/cloudflare-pdf-page/package.json
+  s_8ccd3553d86d61::t_cca4637669013c 16
+examples/image-endpoints/README.md
+  s_8ccd3553d86d61::t_4e4c2bda79947a 19
+examples/image-endpoints/package.json
+  s_8ccd3553d86d61::t_cec0fcfe51d27a 17
+examples/image-js/README.md
+  s_8ccd3553d86d61::t_4c3acb43195043 3
+examples/image-js/package-lock.json
+  s_8ccd3553d86d61::t_0f65ca3b5d7e37 11,466-468
+examples/image-js/package.json
+  s_8ccd3553d86d61::t_0a5cd2ed553abb 11
+examples/jimp-webp/README.md
+  s_8ccd3553d86d61::t_451bdcd5ea781b 28
+examples/jimp-webp/package.json
+  s_8ccd3553d86d61::t_e39834b99a25cc 14
+examples/migrations/playground/README.md
+  s_8ccd3553d86d61::t_43974fcbff7697 12
+examples/migrations/playground/index.html
+  s_8ccd3553d86d61::t_909a481e746ab4 25
+examples/migrations/playground/package.json
+  s_8ccd3553d86d61::t_8d28c95519f5bd 10
+examples/nifra/README.md
+  s_8ccd3553d86d61::t_8bed384107f47e 4
+examples/nifra/package.json
+  s_8ccd3553d86d61::t_4df7bcaff0ac2f 13
+examples/node-red/README.md
+  s_8ccd3553d86d61::t_abb5d1b2ec29f1 5,10
+examples/node-red/flow.json
+  s_8ccd3553d86d61::t_a75af8e55e711d 7
+examples/node-red/package.json
+  s_8ccd3553d86d61::t_3c09b6baab5e03 13
+examples/react-upload/README.md
+  s_8ccd3553d86d61::t_34723b36a3480c 16
+examples/react-upload/package.json
+  s_8ccd3553d86d61::t_30fb3d4e33a19c 12
+examples/tess-light-curve/package.json
+  s_8ccd3553d86d61::t_a204bf8f50d45b 11
+examples/webpack-jpeg-budget/README.md
+  s_8ccd3553d86d61::t_fbe62ad5fa6c42 21
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_8ccd3553d86d61::t_3f0c458c525d51 30
+examples/webpack-jpeg-budget/package.json
+  s_8ccd3553d86d61::t_9a34172f1f51bc 12
+examples/worker-upgrade/README.md
+  s_8ccd3553d86d61::t_5cb4cbdb412986 4,30,34,36-38,85,109,112,140-142
+examples/worker-upgrade/checkout/check.ts
+  s_8ccd3553d86d61::t_097fa08520c1cd 77,80
+examples/worker-upgrade/package.json
+  s_8ccd3553d86d61::t_7d3240519104b7 9,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e3aca4d336dcd5563ddb858847fd364b502073d",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
