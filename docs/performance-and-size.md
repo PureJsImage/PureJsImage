@@ -67,15 +67,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 110.9 KiB | 45.9 KiB | 41.1 KiB |
-| Common web codecs | 946.8 KiB | 364.5 KiB | 301.4 KiB |
-| All stable codecs | 1848.3 KiB | 675.7 KiB | 543.9 KiB |
-| Scientific platform | 281.9 KiB | 96.3 KiB | 82.1 KiB |
-| All scientific readers | 2311.6 KiB | 761.7 KiB | 598.8 KiB |
+| Core API | 110.7 KiB | 46.0 KiB | 41.3 KiB |
+| Common web codecs | 952.4 KiB | 366.9 KiB | 303.5 KiB |
+| All stable codecs | 1854.0 KiB | 678.2 KiB | 546.5 KiB |
+| Scientific platform | 281.0 KiB | 96.4 KiB | 82.4 KiB |
+| All scientific readers | 2311.7 KiB | 761.9 KiB | 599.0 KiB |
 | Geo raster platform | 157.3 KiB | 45.8 KiB | 39.3 KiB |
-| All Geo readers | 1000.0 KiB | 322.6 KiB | 262.1 KiB |
+| All Geo readers | 1000.0 KiB | 322.6 KiB | 262.3 KiB |
 
-The extracted npm package is 24.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 24.9 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->

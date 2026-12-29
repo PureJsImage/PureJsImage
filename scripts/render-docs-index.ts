@@ -47,9 +47,9 @@ const inspectCalls = [
 ]
 
 const convertCalls = [
-  `- convert(file, recipe): New size, format or byte limit. Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'tolerantDecoding', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Third argument: ${options<ConvertOptions>('limits', 'signal', 'codecs')} sink.`,
-  '- convertMany(file, recipes): Several files from one decode.',
-  '- explainConvert(file, recipe): Size, losses and memory without decoding.',
+  `- convert(file, recipe): Recipe: ${options<ConvertRecipe>('version', 'format', 'accept', 'width', 'height', 'fit', 'maxPixels', 'region', 'dataset', 'page', 'axes', 'at', 'kind', 'stored', 'tolerantDecoding', 'metadata', 'color', 'channel', 'frame', 'component', 'range', 'palette', 'background', 'quality', 'lossless', 'maxBytes', 'maxBase64Bytes', 'choose')}. Options: ${options<ConvertOptions>('limits', 'signal', 'codecs', 'describe', 'verify', 'inputBytes', 'maxManagedBytes', 'memoryBudget')} sink.`,
+  '- convertMany(file, recipes): Several files, one decode.',
+  '- explainConvert(file, recipe), explainConvertMany(file, recipes): The plan, without decoding.',
 ]
 
 const imageCalls = [
@@ -120,13 +120,13 @@ ${blocks.join('\n')}
 
 ## Inspect
 
-From \`purejsimage/inspect\`. See [inspect.md](inspect.md).
+From \`purejsimage/inspect\`. See [inspect](inspect.md).
 
 ${inspectCalls.join('\n')}
 
 ## Look closely
 
-From \`purejsimage\`, for a model that looks at pictures. See [view.md](view.md).
+From \`purejsimage\`, for a model that looks at pictures. See [view](view.md).
 
 - openView(file, ${options<OpenViewOptions>('for', 'maxEdge', 'maxTokens', 'range', 'component', 'background', 'store')}): An overview that a model gets without further shrinking. Also takes dataset axes at channel frame.
 - overview, hidden: The picture, and what cannot be seen in it.
@@ -150,13 +150,13 @@ From \`purejsimage\`. See [compare](compare.md), [copies](find-copies.md), [loca
 
 ## Convert
 
-From \`purejsimage\`. See [convert.md](convert.md).
+From \`purejsimage\`. See [convert](convert.md).
 
 ${convertCalls.join('\n')}
 
-For an app that must be one file, \`createTools({ codecs, readers })\` from \`purejsimage/tools\` gives
-\`openImage\`, \`run\` and \`convert\` with only the formats that you pass. \`createInspect\`, \`createConvert\`,
-\`createLocate\`, \`createFindCopies\` and \`createOpenView\` make one function each.
+For a single-file app, \`createTools({ codecs, readers })\` from \`purejsimage/tools\` gives
+\`openImage\`, \`run\` and \`convert\` with your formats. \`createInspect\`, \`createConvert\`,
+\`createLocate\`, \`createFindCopies\` and \`createOpenView\` make one each.
 
 Other steps, chained after \`createImageLibrary(codecs).open(file)\`:
 
