@@ -86,11 +86,11 @@ Generated for purejsimage 0.33.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API | `purejsimage` | 110.7 KiB | 46.0 KiB | 41.3 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 952.4 KiB | 366.9 KiB | 303.5 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1854.0 KiB | 678.2 KiB | 546.5 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 281.0 KiB | 96.4 KiB | 82.4 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 2311.7 KiB | 761.9 KiB | 599.0 KiB |
+| Core API | `purejsimage` | 111.0 KiB | 46.1 KiB | 41.4 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 955.3 KiB | 368.2 KiB | 304.6 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1856.9 KiB | 679.4 KiB | 547.4 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 281.5 KiB | 96.6 KiB | 82.4 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 2312.0 KiB | 762.1 KiB | 599.4 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1037.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
