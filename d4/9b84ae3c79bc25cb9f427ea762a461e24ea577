@@ -1,0 +1,36 @@
+tests/generated/capability-expectations.json
+  s_9f74f7604127cc::t_5f4a0ee42d7492 35
+docs/codecs/webp-codec-support.md
+  s_9f74f7604127cc::t_5f4a0ee42d7492 110-111,117,122
+  s_9f74f7604127cc::t_46592e900b01a5 123
+docs/codecs/jpeg-codec-support.md
+  s_9f74f7604127cc::t_5f4a0ee42d7492 132-134,140,156-157
+docs-astro/src/pages/codecs.astro
+  s_9f74f7604127cc::t_5f4a0ee42d7492 126
+docs/codecs/heif-codec-support.md
+  s_9f74f7604127cc::t_5f4a0ee42d7492 210
+capabilities/manifest.json
+  s_9f74f7604127cc::t_10d52d0dacc0ab 2430,2463,2610-2612,2618,2634-2635,2912-2913,2919,3174-3175,3181,3186-3187,5754
+docs-astro/src/data/llms-full.txt
+  s_9f74f7604127cc::t_5f4a0ee42d7492 553
+docs/codecs/png-codec-support.md
+  s_9f74f7604127cc::t_5f4a0ee42d7492 138-139,145
+docs-astro/public/capabilities.json
+  s_9f74f7604127cc::t_1aef2114e7ed7e 19,46,307,315,337-340,838,846,1341,1349,1355-1358,5726-5729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d49b84ae3c79bc25cb9f427ea762a461e24ea577",
+  "prompts": {},
+  "sessions": {
+    "s_9f74f7604127cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c245-afc5-7ad2-a07c-ae358ebfa350",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
