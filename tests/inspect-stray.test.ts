@@ -40,3 +40,15 @@ it('points SVG uploads to the rasterizer', async () => {
   await expect(explainConvert(file, { format: 'png' })).rejects.toThrow(message)
   await expect(convert(file, { format: 'png' })).rejects.toThrow(message)
 })
+
+it('reports the memory restriction for a grid stored as text', async () => {
+  const grid = new File(
+    ['ncols 2\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 1\n1 2\n3 4\n'],
+    'map.asc',
+  )
+  const recipe = { format: 'png' } as const
+  await expect(convert(grid, recipe)).resolves.toMatchObject({ width: 2, height: 2 })
+  const limited = convert(grid, recipe, { maxManagedBytes: 1 << 24 })
+  await expect(limited).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  await expect(limited).rejects.not.toHaveProperty('details.input')
+})

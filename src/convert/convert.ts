@@ -172,7 +172,7 @@ async function quickPhoto(
     memory?.optIn(message)
     throw unsupportedFormat(message)
   }
-  if (memory?.checkHeader) await memory.checkHeader(header, limits, recognized, supplied)
+  if (memory?.checkHeader) await memory.checkHeader(header, limits, name, recognized, supplied)
   if (!supplied && !format) return
   const codec = supplied ?? (format ? await formats.codec(format, 'picture') : undefined)
   if (!codec) return
