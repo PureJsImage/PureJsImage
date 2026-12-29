@@ -1,0 +1,21 @@
+src/working-memory.ts
+  s_8ccd3553d86d61::t_4db99bb17c8d5b 10,52-53,55-64
+tests/working-memory.test.ts
+  s_8ccd3553d86d61::t_ecf253ec77d50b 160-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f708a032b55453f08e4a8f5541e2049b3e25a55",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
