@@ -110,6 +110,17 @@ export function readerReason(format?: string) {
     ? `The ${name} reader has no managed memory bound. Leave out the memory limit and use limits.maxPixels.`
     : 'This reader or chain has no managed memory bound. Leave out the memory limit and use limits.maxPixels.'
 }
+export function dataReaderReason({ session, stored, photo }: Place) {
+  const opened = session?.opened
+  if (opened?.kind === 'image' && !stored) {
+    const { bitDepth, format } = opened.metadata
+    return `The ${bitDepth}-bit gray samples in this ${format.toUpperCase()} use a data reader without a memory bound. Leave out the memory limit and use limits.maxPixels.`
+  }
+  return readerReason(
+    session?.inspection.pdf ? 'PDF' : (session?.inspection.format ?? photo?.codec.format),
+  )
+}
+
 export const urlReason = 'The HTTP cache has no conversion bound. Pass the file bytes instead.'
 
 export function unknownMemory(budget: Budget, reason = readerReason()): ManagedMemory {
@@ -237,7 +248,8 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
         if (isDrawnPage(input)) refuse(unknownMemory(budget))
       },
       async convert(place: Place, recipe: ConvertRecipe, job: Job) {
-        if (!place.photo || !takesPicture(place.photo, recipe)) refuse(unknownMemory(budget))
+        if (!place.photo || !takesPicture(place.photo, recipe))
+          refuse(unknownMemory(budget, dataReaderReason(place)))
         return (await import('./managed.ts')).convertManagedPhoto(
           place.photo,
           recipe,

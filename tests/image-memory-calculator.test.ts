@@ -6,6 +6,7 @@ import {
   maxDimension,
   maxJobs,
   photo,
+  resizeAdvice,
 } from '../docs-astro/src/utils/image-memory-calculator.ts'
 import { convert } from '../src/convert/index.ts'
 
@@ -13,6 +14,15 @@ describe('PNG resize advice', () => {
   const options = { maxManagedBytes: 8 * 1024 * 1024 }
   const picture = (width: number, height: number) =>
     sharp({ create: { width, height, channels: 3, background: 'red' } })
+
+  it('still explains plans from the earlier PNG reader', () => {
+    const size = 'Choose a smaller PNG with inside or fill sizing.'
+    expect(resizeAdvice(size, 100)).toContain('below 100 px')
+    expect(resizeAdvice(size, 1)).toContain('wider than the target')
+    expect(resizeAdvice('The PNG bound covers a resize without rotation', 60)).toContain(
+      'upright without the orientation tag',
+    )
+  })
 
   async function original(input: Uint8Array, width: number) {
     const recipe = { format: 'png', width } as const

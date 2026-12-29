@@ -1515,3 +1515,17 @@ it('checks JPEG scan markers beyond the first page of a byte array', async () =>
   const input = Buffer.concat([await fixture(), Buffer.alloc(262144)])
   await exactUpload(input, { format: 'jpeg', width: 32, metadata: 'basic' })
 })
+
+it('names the data reader for 16-bit gray PNG in both plans', async () => {
+  const input = await uploadImage().removeAlpha().toColourspace('grey16').png().toBuffer()
+  const request = { format: 'png', width: 23 } as const
+  const options = { maxManagedBytes: 1e8 }
+  const reason = /16-bit gray.*PNG.*limits[.]maxPixels/u
+  const plan = await explainConvert(input, request, options)
+  expect(plan.managedMemory?.reason).toMatch(reason)
+  await expect(portable.explainConvertMany(input, { a: request }, options)).rejects.toThrow(reason)
+  await expect(portable.convertMany(input, { a: request }, options)).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    details: { bytesWritten: 0 },
+  })
+})
