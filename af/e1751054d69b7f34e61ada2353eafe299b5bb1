@@ -1,0 +1,22 @@
+src/codecs/hevc-residual.ts
+  s_93c9e64fb07159::t_dbbe7e4821b48f 222-225,252
+  s_93c9e64fb07159::t_3828b6ba2330c6 81-83,86-88,122-133,178-193,226,232-233,245-247,250-251,253-256
+tests/hevc-residual.test.ts
+  s_93c9e64fb07159::t_dbbe7e4821b48f 115-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afe1751054d69b7f34e61ada2353eafe299b5bb1",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
