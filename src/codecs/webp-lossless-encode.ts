@@ -1715,11 +1715,12 @@ const directTransform = (
   }
   // A gradient across rows can have long horizontal runs. Preserve
   // prediction when most of those runs change color in the next row.
-  if (equal >= 3072 && vertical * 2 < equal) return
+  if (equal >= 3072 && vertical * 2 < equal) return compare ? 'compare' : undefined
   const mostlyGray = gray >= 3840
   // Antialiasing adds many shades to text. Broad flat areas in both
   // directions still favor copying the original colors on opaque screens.
-  if (opaque && !mostlyGray && distinct <= 512 && equal >= 2816 && vertical >= 2560) return 'green'
+  if (!compare && opaque && !mostlyGray && distinct <= 512 && equal >= 2816 && vertical >= 2560)
+    return 'green'
   // A few off-gray colors can push an otherwise regular gray pattern
   // past the palette limit. Prediction still captures its repeated rows.
   if (opaque && mostlyGray && gray < 4096 && vertical >= 2048) return
