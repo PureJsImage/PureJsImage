@@ -750,6 +750,10 @@ export async function processFile(
   if (damage) {
     result.message = damage.message
     result.losses.push('Detail in the damaged area')
+    // createImageBitmap refuses a cut file that <img> can still show in part.
+    result.mode = 'browser'
+    result.label = ''
+    result.comparison = file
   }
   if (!svg && !result.comparison && result.mode === 'handler') {
     result.mode = 'browser'

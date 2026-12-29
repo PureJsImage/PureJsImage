@@ -125,11 +125,7 @@ for (const first of [0, 5, 10, 15])
         await expect(page.locator('#finding')).toContainText('damaged')
         await expect(page.locator('#lost')).toContainText('Detail in the damaged area')
         await expect(page.locator('#after img')).toHaveJSProperty('naturalWidth', 720)
-        if (await page.locator('#before .missing').count())
-          await expect(page.locator('#before .missing')).toHaveText(
-            'This browser cannot show a JPEG file.',
-          )
-        else await expect(page.locator('#before img')).toHaveCount(1)
+        await expect(page.locator('#before img')).toHaveJSProperty('naturalWidth', 720)
         const recovered = await largestDownload(page)
         expect(await recovered.metadata()).toMatchObject({
           format: 'webp',
