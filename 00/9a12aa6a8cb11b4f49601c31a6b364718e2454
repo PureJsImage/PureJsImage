@@ -1,0 +1,25 @@
+src/convert/convert.ts
+  s_9d32b31cb4bec7::t_7cfe29d9a9056c 164
+  s_9d32b31cb4bec7::t_4df63e7f917350 547,684
+src/convert/budget.ts
+  s_9d32b31cb4bec7::t_7cfe29d9a9056c 4,9,189-198,222,224-233,270-284
+  s_9d32b31cb4bec7::t_53981041500691 285
+tests/working-memory.test.ts
+  s_9d32b31cb4bec7::t_7828758638f4d2 1513-1517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "009a12aa6a8cb11b4f49601c31a6b364718e2454",
+  "prompts": {},
+  "sessions": {
+    "s_9d32b31cb4bec7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-0a3c-7992-99c6-fa8459d1f9da",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
