@@ -108,10 +108,10 @@ export async function webpInput(
       )
     const reader: ImageCodec = {
       ...codec,
-      async createDecoder(_, limits) {
+      async createDecoder(_, limits, options) {
         const input = await boundedWebpInput(tagged ? pixelFile(data) : data, limits)
         if (input.bytes > bytes) throw invalidInput('WebP reader changed after planning.')
-        if (!colorTransform) return input.decoder
+        if (!colorTransform || options?.preserveIcc) return input.decoder
         const { ColorManagedDecoder } = await import('../codecs/webp-icc.ts')
         return new ColorManagedDecoder(input.decoder, colorTransform)
       },
@@ -207,6 +207,7 @@ async function webpWriter(
       if (width > w || height > h || (!exact && q > quality) || trial.bytes > largest.bytes)
         throw invalidInput('WebP writer changed after planning.')
       let left = largest.maxFileBytes + (recipe.metadata === 'basic' ? 32768 : 0)
+      if (request.metadata?.icc) left += request.metadata.icc.length + 28
       const checked: ImageSink = {
         write(chunk) {
           left -= chunk.length
@@ -216,7 +217,8 @@ async function webpWriter(
         close: () => sink.close(),
         abort: (reason) => sink.abort(reason),
       }
-      if (!request.metadata?.exif && !request.metadata?.xmp) return trial.create(checked, q)
+      if (!request.metadata?.icc && !request.metadata?.exif && !request.metadata?.xmp)
+        return trial.create(checked, q)
       const tagged = withTags(checked, request, !!exact)
       const encoder = trial.create(tagged.sink, q)
       return {
@@ -310,10 +312,11 @@ export async function jpegRegion(plan: Plan, job: PhotoJob, budget: Budget) {
   return raster(plan, job, budget, reader, buffers, 3)
 }
 
-export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
+export async function pngRaster(plan: Plan, job: PhotoJob, budget: Budget) {
   const { pngWorkingMemory } = await import('../png-working-memory.ts')
   const { maxBytes, maxBase64Bytes, ...fixed } = plan.recipe
-  const checked = await pngWorkingMemory(plan.file, fixed, 'sink')
+  // Ask for the reader only. The writer can change at every size.
+  const checked = await pngWorkingMemory(plan.file, fixed, 'reader')
   if (!checked.buffers || !checked.codec) return checked.reason ?? 'Choose a smaller PNG.'
   const { hasAlpha, colorSpace } = plan.file.metadata
   return raster(
@@ -321,9 +324,7 @@ export async function pngWebp(plan: Plan, job: PhotoJob, budget: Budget) {
     job,
     budget,
     checked.codec,
-    checked.buffers.filter(
-      (b) => b.kind !== 'filters' && b.kind !== 'queued-rows' && b.kind !== 'orientation',
-    ),
+    checked.buffers,
     hasAlpha ? 4 : colorSpace === 'gray' ? 1 : 3,
   )
 }
@@ -339,8 +340,8 @@ async function raster(
   const { recipe, size, limit } = plan
   const { width, height } = plan.area
   const { width: w, height: h } = size
-  if (recipe.fit === 'contain' || w > width || h > height)
-    return 'Padding or enlargement has no bound. Choose inside, cover or fill sizing.'
+  if (recipe.fit !== 'contain' && (w > width || h > height))
+    return 'Enlargement has no bound. Choose inside sizing.'
   const { pngResize, pngWriter, guardPng } = await import('../png-working-memory.ts')
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)
@@ -349,6 +350,9 @@ async function raster(
   let axes = 0
   let peak = 0
   let largest: WorkingMemoryBuffer[] = []
+  const gray = channels === 1 && size.resize?.fit !== 'contain'
+  const pngChannels = gray ? 1 : channels === 4 && !recipe.background ? 4 : 3
+  const pngFormat = `${gray ? 'gray' : pngChannels === 4 ? 'rgba' : 'rgb'}${deep ? 16 : 8}`
   const pngTrials = recipe.format === 'png' && limit < Infinity
   let pngFile = 0
   function measure(x: number, y: number) {
@@ -356,10 +360,17 @@ async function raster(
     // A smaller PNG can become eligible for an opaque trial even if
     // the first one was too large. Price each reachable writer.
     if (pngTrials)
-      pngWriter(x, y, 4, 'collect', (kind, bytes) => {
-        if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
-        else resize.push({ kind, bytes, outputs })
-      })
+      pngWriter(
+        x,
+        y,
+        pngChannels,
+        'collect',
+        (kind, bytes) => {
+          if (kind === 'collection') pngFile = Math.max(pngFile, bytes / 2)
+          else resize.push({ kind, bytes, outputs })
+        },
+        deep,
+      )
     pngResize(plan.area, plan.geometry.orientation, x, y, channels, deep, recipe, (kind, bytes) => {
       if (kind === 'filters') axes = Math.max(axes, bytes - (deep || channels === 1 ? 0 : 524288))
       resize.push({ kind, bytes, outputs })
@@ -405,19 +416,26 @@ async function raster(
         async createEncoder(sink, request) {
           const { width: x, height: y } = request
           if (x > w || y > h) throw invalidInput('PNG trial exceeds the planned size.')
-          const { primary, indexed } = pngWriter(x, y, 4, 'sink', () => {})
-          const guarded = guardPng(pngCodec, x, y, 'rgba8', 'sink', primary, indexed)
+          const { primary, indexed } = pngWriter(x, y, pngChannels, 'sink', () => {}, deep)
+          const guarded = guardPng(pngCodec, x, y, pngFormat, 'sink', primary, indexed)
           if (!guarded.createEncoder) throw invalidInput('Missing PNG writer')
           return guarded.createEncoder(sink, request)
         },
       }
-      return { buffers, codec, writer }
+      return {
+        buffers,
+        codec:
+          codec.format === 'png' && writer.createEncoder
+            ? { ...codec, createEncoder: writer.createEncoder }
+            : codec,
+        writer,
+      }
     }
-    const { primary, indexed } = pngWriter(w, h, 4, budget.destination, add)
+    const { primary, indexed } = pngWriter(w, h, pngChannels, budget.destination, add, deep)
     return {
       buffers,
       codec,
-      writer: guardPng(pngCodec, w, h, 'rgba8', budget.destination, primary, indexed),
+      writer: guardPng(pngCodec, w, h, pngFormat, budget.destination, primary, indexed),
     }
   }
   if (recipe.format !== 'webp') return 'Choose JPEG, PNG or WebP output.'
@@ -425,7 +443,7 @@ async function raster(
     plan,
     job,
     budget,
-    channels === 4 ? 'rgba8' : channels === 3 ? 'rgb8' : 'gray8',
+    channels === 4 ? 'rgba8' : channels === 3 || size.resize?.fit === 'contain' ? 'rgb8' : 'gray8',
     add,
   )
   if (typeof writer === 'string') return writer
@@ -489,6 +507,9 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
     chunks.push(chunk)
     extra += chunk.length
   }
+  // ICCP precedes the image. EXIF and XMP follow it.
+  append(0x49434350, metadata?.icc)
+  const profile = chunks.pop()
   append(0x45584946, metadata?.exif)
   append(0x584d5020, metadata?.xmp)
   let first = true
@@ -507,6 +528,7 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
         view.setUint32(16, 10, true)
         head[20] =
           (extended || (exact && pixelFormat === 'rgba8') ? 16 : 0) |
+          (profile ? 32 : 0) |
           (metadata?.exif ? 8 : 0) |
           (metadata?.xmp ? 4 : 0)
         for (let i = 0; i < 3; i++) {
@@ -514,6 +536,7 @@ function withTags(sink: ImageSink, request: EncodeRequest, exact: boolean) {
           head[27 + i] = (height - 1) >>> (8 * i)
         }
         await sink.write(head)
+        if (profile) await sink.write(profile)
         const rest = bytes.subarray(extended ? 30 : 12)
         if (rest.length) await sink.write(rest)
       },

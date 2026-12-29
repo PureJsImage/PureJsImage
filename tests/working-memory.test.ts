@@ -679,9 +679,9 @@ describe('managed conversion', () => {
   it('declines unknown paths without publishing any bytes', async () => {
     const input = await fixture()
     for (const request of [
-      { format: 'jpeg', color: 'keep' },
-      { format: 'png', width: 12 },
-      { accept: ['jpeg'], width: 16 },
+      { format: 'avif', width: 16 },
+      { format: 'gif', width: 12 },
+      { accept: ['webp', 'avif'], width: 16 },
     ] as const) {
       const { managedMemory: plan } = await explainConvert(input, request, { maxManagedBytes })
       expect(plan?.status).toBe('unknown')
@@ -1267,7 +1267,9 @@ describe('managed upload checks', () => {
     expect((await convert(file, defaults, options)).bytes).toEqual(
       (await convert(file, recipe)).bytes,
     )
-    await expect(convert(file, { ...recipe, color: 'keep' }, options)).rejects.toThrow('srgb')
+    expect(
+      (await explainConvert(file, { ...recipe, color: 'keep' }, options)).managedMemory,
+    ).toEqual((await explainConvert(file, recipe, options)).managedMemory)
   })
   it('checks the final bytes with the saved camera tags on all three inputs', async () => {
     const jpeg = await make().jpeg().toBuffer()
@@ -1335,7 +1337,7 @@ it('keeps the WebP writer pages until the final copy and reserves the whole file
   const input = await fixture()
   const first = { format: 'webp', width: 117, quality: 100 } as const
   const recipes = { a: first, b: { format: 'jpeg', width: 113 } } as const
-  const plan = await portable.explainConvertMany(input, recipes)
+  const plan = await portable.explainConvertMany(input, recipes, { maxManagedBytes: 1e8 })
   const bytes = plan.outputs.a?.managedMemory?.buffers.find((b) => b.kind === 'collection')?.bytes
   if (!bytes) throw Error('Missing collected file')
   expect(plan.strategy.passes[1]?.retained.find((b) => b.kind === 'previous-outputs')?.bytes).toBe(
@@ -1528,4 +1530,96 @@ it('names the data reader for 16-bit gray PNG in both plans', async () => {
     code: 'UNSUPPORTED_OPERATION',
     details: { bytesWritten: 0 },
   })
+})
+
+it('describes an unchanged JPEG and a kept PNG profile exactly as single outputs', async () => {
+  const options = { describe: true, verify: true }
+  for (const [input, a] of [
+    [await fixture(), { accept: ['jpeg'] }],
+    [await uploadImage().withIccProfile('p3').png().toBuffer(), { format: 'png', color: 'keep' }],
+  ] as const) {
+    const one = await portable.explainConvert(input, a, options)
+    const group = await portable.explainConvertMany(input, { a }, options)
+    const result = await portable.convertMany(input, { a }, options)
+    expect(group.outputs.a).toEqual(one)
+    expect(one.unchanged).toBe(result.a.unchanged)
+    expect(one.recipe).toEqual(result.a.recipe)
+  }
+})
+
+it('plans named data outputs without promising a memory bound', async () => {
+  const input = await uploadImage().removeAlpha().toColourspace('grey16').png().toBuffer()
+  const a = { format: 'png', width: 23 } as const
+  const plan = await portable.explainConvertMany(input, { a })
+  expect(plan.outputs.a).toEqual(await portable.explainConvert(input, a))
+  expect(plan.managedMemory.status).toBe('unknown')
+  expect(plan.managedMemory.reason).toMatch(/16-bit gray.*PNG/u)
+  const result = await portable.convertMany(input, { a })
+  expect(plan.outputs.a?.width).toBe(result.a.width)
+})
+
+it('prices the padded canvas and the filled rows for each still writer', async () => {
+  const recipe = { fit: 'contain', width: 55, height: 55, background: '#125678' } as const
+  for (const kind of ['jpeg', 'png', 'webp'] as const) {
+    const input = await uploadImage().toFormat(kind).toBuffer()
+    for (const format of ['jpeg', 'png', 'webp'] as const)
+      await exactUpload(input, { ...recipe, format })
+  }
+})
+
+it('keeps the input RGB profile with each bounded still writer', async () => {
+  for (const kind of ['jpeg', 'png', 'webp'] as const) {
+    const input = await uploadImage().withIccProfile('p3').toFormat(kind).toBuffer()
+    for (const format of ['jpeg', 'png', 'webp'] as const) {
+      await exactUpload(input, { format, width: 31, color: 'keep', metadata: 'basic' })
+    }
+  }
+})
+
+it('uses the ordinary format search and original file under one limit', async () => {
+  const jpg = await fixture()
+  await exactUpload(jpg, { accept: ['jpeg'] })
+  expect(
+    (await explainConvert(jpg, { accept: ['jpeg'] }, { maxManagedBytes: 1e8 })).unchanged,
+  ).toBe(true)
+  for (const input of [
+    jpg,
+    await uploadImage().png().toBuffer(),
+    await uploadImage().webp().toBuffer(),
+  ])
+    await exactUpload(input, { accept: ['webp', 'jpeg'], width: 43, maxBytes: 1400 })
+  const plan = await explainConvert(jpg, { accept: ['webp', 'avif'] }, { maxManagedBytes: 1 })
+  expect(plan.managedMemory?.reason).toContain('AVIF')
+})
+
+it('bounds PNG trials from JPEG and deep PNG through the final size', async () => {
+  const photo = await fixture()
+  const png = await sharp(photo).toColourspace('rgb16').png().toBuffer()
+  for (const input of [photo, png]) {
+    await exactUpload(input, { format: 'png', width: 57, maxBytes: 5800 })
+    await exactUpload(input, { accept: ['png', 'webp', 'jpeg'], width: 39, maxBytes: 3000 })
+  }
+  await exactUpload(photo, { format: 'png', width: 33 })
+})
+
+it('releases JPEG filters when a kept profile falls back to sRGB in a group', async () => {
+  const input = await sharp(await fixture())
+    .toColourspace('cmyk')
+    .jpeg()
+    .toBuffer()
+  const recipes = {
+    a: { format: 'jpeg', width: 43, color: 'keep' },
+    b: { accept: ['webp', 'jpeg'], width: 59, maxBytes: 200000 },
+  } as const
+  const options = { verify: true, describe: true }
+  const plan = await portable.explainConvertMany(input, recipes, { ...options, maxManagedBytes: 1 })
+  const maxManagedBytes = plan.managedMemory.requiredBytes
+  if (!maxManagedBytes) throw Error(plan.managedMemory.reason)
+  expect(plan.outputs.a?.recipe.color).toBe('srgb')
+  expect(await portable.convertMany(input, recipes, { ...options, maxManagedBytes })).toEqual(
+    await portable.convertMany(input, recipes, options),
+  )
+  await expect(
+    portable.convertMany(input, recipes, { ...options, maxManagedBytes: maxManagedBytes - 1 }),
+  ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED', details: { bytesWritten: 0 } })
 })

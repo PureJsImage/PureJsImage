@@ -436,7 +436,7 @@ export async function convertPhotos(
   maxWorkingBytes?: number,
 ): Promise<Record<string, ConvertFacts & { readonly bytes?: Uint8Array }>> {
   const results: Record<string, ConvertFacts & { readonly bytes?: Uint8Array }> = {}
-  let prepared: Map<string, Plan> | undefined
+  const prepared = new Map<string, Plan>()
   const shared: {
     name: string
     plan: Plan
@@ -445,11 +445,8 @@ export async function convertPhotos(
   }[] = []
   for (const [name, recipe] of Object.entries(recipes)) {
     const plan = await planPhoto(file.previews?.get(recipe) ?? file, recipe, job)
-    if (plan.upload || file.previews) {
-      prepared ??= new Map()
-      prepared.set(name, plan)
-      if (plan.upload?.policy && !plan.upload.policy.shares && !maxWorkingBytes) continue
-    }
+    prepared.set(name, plan)
+    if (plan.upload?.policy && !plan.upload.policy.shares && !maxWorkingBytes) continue
     const { format } = recipe
     if (
       format &&
@@ -517,7 +514,7 @@ export async function convertPhotos(
   }
   const ordered: typeof results = {}
   for (const [name, recipe] of Object.entries(recipes))
-    ordered[name] = results[name] ?? (await convertPhoto(file, recipe, job, prepared?.get(name)))
+    ordered[name] = results[name] ?? (await convertPhoto(file, recipe, job, prepared.get(name)))
   return ordered
 }
 
@@ -527,27 +524,48 @@ export async function explainPhoto(
   recipe: ConvertRecipe,
   job: PhotoJob,
 ): Promise<ConvertPlan> {
-  let plan: Plan
+  return explainPrepared(await explanationPlan(file, recipe, job), job)
+}
+
+export async function explanationPlan(file: PhotoFile, recipe: ConvertRecipe, job: PhotoJob) {
   if (job.budget && job.prepareUpload) {
     const { prepareUpload, ...bare } = job
     const base = await planPhoto(file, recipe, bare)
-    plan =
-      recipe.color === 'keep'
-        ? base
-        : await (await import('./managed-upload.ts')).prepareChecks(base, job)
-  } else plan = await planPhoto(file, recipe, job)
-  const details = await explainPlan(plan, job)
+    return (await import('./managed-upload.ts')).prepareChecks(base, job)
+  }
+  return planPhoto(file, recipe, job)
+}
+
+type ManagedPlan = Awaited<ReturnType<typeof import('./managed.ts').managedPhoto>>
+
+export async function explainPrepared(
+  plan: Plan,
+  job: PhotoJob,
+  inspectOriginal = true,
+  managed?: ManagedPlan,
+) {
+  const details = await explainPlan(plan, job, inspectOriginal, managed)
   const result = details.strategy
     ? details
     : { ...details, strategy: photoStrategy(plan, details.reads.scaleDenominator) }
   return plan.upload ? plan.upload.finish(result) : result
 }
 
-async function explainPlan(plan: Plan, job: PhotoJob): Promise<ConvertPlan> {
+async function explainPlan(
+  plan: Plan,
+  job: PhotoJob,
+  inspectOriginal: boolean,
+  prepared?: ManagedPlan,
+): Promise<ConvertPlan> {
   const { file, recipe, size, area, animated } = plan
+  const managed =
+    job.budget &&
+    (prepared ?? (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false)))
   // Headers alone cannot establish that every alpha sample is solid.
   const same =
-    job.budget || (recipe.background && plan.hasAlpha) ? undefined : await fittingFile(plan)
+    !inspectOriginal || managed?.memory.status === 'unknown' || (recipe.background && plan.hasAlpha)
+      ? undefined
+      : await fittingFile(plan)
   const [first] = encodings(plan)
   if (!first) throw invalidInput('Set "format" or "accept".')
   const reads = {
@@ -559,12 +577,15 @@ async function explainPlan(plan: Plan, job: PhotoJob): Promise<ConvertPlan> {
   const memory = { decoderBytes: null, outputPixelBytes, wholePicture: false }
   if (same) {
     const { size: _size, ...result } = unchangedFacts(plan, same)
-    return { ...result, reads, memory }
+    return {
+      ...result,
+      reads,
+      memory,
+      ...(managed ? { managedMemory: managed.memory, strategy: managed.strategy } : {}),
+    }
   }
   const fixed = recipe.format !== undefined || recipe.accept?.length === 1
   const changes = plannedChanges(plan, await held(plan))
-  const managed =
-    job.budget && (await (await import('./managed.ts')).managedPhoto(plan, job, job.budget, false))
   let explained = managed?.explained
   if (!managed && !animated) {
     const { explainImage } = await import('../explain.ts')

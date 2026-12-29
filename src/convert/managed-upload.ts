@@ -4,7 +4,7 @@ import { imageLimits } from '../inspect/limits.ts'
 import { passBytes } from '../pass-memory.ts'
 import type { ImageSource } from '../source.ts'
 import type { WorkingMemoryBuffer } from '../working-memory.ts'
-import { resources } from './budget.ts'
+import { type Budget, reserveHeaders, resources } from './budget.ts'
 import { openPicture, type PhotoJob, type Plan } from './photo.ts'
 import { isPictureFormat } from './recipe.ts'
 
@@ -37,19 +37,59 @@ function preparation({ file, recipe }: Plan, job: PhotoJob) {
   return { tags, describe }
 }
 
+// Use the same policy for the decision and for the report. Run it on
+// a private recipe because a fallback changes the effective color.
+export async function keptProfile(
+  plan: Plan,
+  job: PhotoJob,
+  pass: readonly WorkingMemoryBuffer[],
+  budget?: Budget,
+) {
+  const { file, recipe } = plan
+  if (budget) {
+    const headers = passBytes(pass.filter((b) => ['headers', 'decoder', 'icc'].includes(b.kind)))
+    reserveHeaders(budget, headers)
+    await budget[resources]?.grow(headers)
+  }
+  const { preparePolicy } = await import('./policy.ts')
+  const { metadata, ...choice } = recipe
+  const policy =
+    plan.upload?.policy ??
+    (await preparePolicy({
+      plan: {
+        ...plan,
+        recipe: choice,
+        size: { ...plan.size, ...(plan.size.resize && { resize: { ...plan.size.resize } }) },
+      },
+      job,
+    }))
+  if (!policy?.colorOutput) return 0
+  const tags = await file.codec.preservedMetadata?.(
+    file.source,
+    imageLimits(file.limits, file.codec),
+    { ...plan.signal, icc: true, exif: false },
+  )
+  return tags?.icc?.length ?? 0
+}
+
 export async function uploadBuffers(
   plan: Plan,
   job: PhotoJob,
   pass: readonly WorkingMemoryBuffer[],
+  profile = 0,
 ) {
   const { recipe, size, file } = plan
   const basic = recipe.metadata === 'basic'
   const copies = recipe.format === 'webp' ? 1 : 2
+  // APP2 headers, a padded ICCP chunk or a deflated PNG profile.
+  // Allow the profile, compressed pages, assembly and the final chunk.
+  const packet = profile ? Math.ceil((profile * 9) / 8) + 16384 : 0
+  const tags = (basic ? recordBytes : 0) + packet
   const buffers = pass.map((b) => {
-    if (!basic) return b
-    if (b.kind === 'collection') return { ...b, bytes: b.bytes + copies * recordBytes }
-    if (b.kind === 'trials') return { ...b, bytes: b.bytes + 2 * recordBytes }
-    if (b.kind === 'encoder') return { ...b, bytes: b.bytes + 4 * recordBytes }
+    if (!tags) return b
+    if (b.kind === 'collection') return { ...b, bytes: b.bytes + copies * tags }
+    if (b.kind === 'trials') return { ...b, bytes: b.bytes + 2 * tags }
+    if (b.kind === 'encoder') return { ...b, bytes: b.bytes + 4 * tags }
     return b
   })
   const held = buffers.filter(
@@ -57,7 +97,12 @@ export async function uploadBuffers(
   )
   // The WebP snapshot stays pinned for later passes, even after its decoder closes.
   const headers = passBytes(held) + (file.codec.format === 'webp' ? file.source.size : 0)
-  const tags = basic ? recordBytes : 0
+  if (profile && recipe.background && plan.hasAlpha && recipe.format !== 'jpeg')
+    buffers.push({
+      kind: 'decode-bands',
+      bytes: 2 * file.metadata.width * 6 * 32,
+      outputs: ['output'],
+    })
   const encoding = passBytes(buffers)
   const walks = preparation(plan, job)
   let peak = Math.max(encoding, headers + Math.max(walks.tags, walks.describe))
@@ -85,7 +130,7 @@ export async function uploadBuffers(
       format === 'png' && file.metadata.bitDepth === 16
         ? 8 * width * (1 + Math.min(32, height)) + 12 * 65536 * 4 + 262144
         : 0
-    const decode = reader + low + (basic && format === 'webp' ? saved : 0)
+    const decode = reader + low + 8 * packet + (tags && format === 'webp' ? saved : 0)
     peak = Math.max(peak, headers + saved + Math.max(decode, walks.tags + tags))
   }
   if (peak + tags > encoding)
@@ -98,7 +143,7 @@ export async function uploadBuffers(
 export async function prepareChecks(plan: Plan, job: PhotoJob): Promise<Plan> {
   const { budget, prepareUpload, ...ordinary } = job
   const { format } = plan.recipe
-  if (job.verify && format === 'webp') {
+  if (job.verify && (format === 'webp' || plan.recipe.accept?.includes('webp'))) {
     const { verificationCodec } = await import('./managed-webp.ts')
     const { platform } = ordinary
     const { formats } = platform
