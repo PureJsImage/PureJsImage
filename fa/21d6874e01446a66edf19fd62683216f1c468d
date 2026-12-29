@@ -1,0 +1,26 @@
+tests/jpeg-damage.test.ts
+  s_93c9e64fb07159::t_151d829c2d7e6c 69-71,160-166,180-182
+src/codecs/jpeg-damage.ts
+  s_93c9e64fb07159::t_7ae4f29827feae 31,37-43
+  s_93c9e64fb07159::t_0a873ca836c0c5 24,44-47,58-60
+src/errors.ts
+  s_93c9e64fb07159::t_644a7ab011ff65 33-37
+src/codecs/jpeg-decode.ts
+  s_93c9e64fb07159::t_bb6eea93323e8c 310-316,346-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa21d6874e01446a66edf19fd62683216f1c468d",
+  "prompts": {},
+  "sessions": {
+    "s_93c9e64fb07159": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c214-eb09-7da2-b38c-3babfc67221b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
