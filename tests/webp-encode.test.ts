@@ -448,6 +448,24 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('prices the complete token stream of a small icon without changing its pixels', async () => {
+    const width = 64
+    const data = new Uint8Array(width * width * 4)
+    for (let y = 0; y < width; y++)
+      for (let x = 0; x < width; x++) data.set([x * 8, y * 8, x * y, 128], (y * width + x) * 4)
+    const image = Image.fromRaw(data, { width, height: width, format: 'rgba8' })
+    const file = await image.webp({ quality: 80 }).toBuffer()
+    // The unmodified opaque color plane has the same quantizers and modes.
+    const rgb = data.filter((_, index) => index % 4 !== 3)
+    const opaque = await Image.fromRaw(rgb, { width, height: width, format: 'rgb8' })
+      .webp({ quality: 80 })
+      .toBuffer()
+    expect(webpChunk(file, 'VP8 ').length).toBeLessThan(webpChunk(opaque, 'VP8 ').length)
+    const expected = await sharpRgba(opaque)
+    for (let i = 3; i < expected.length; i += 4) expected[i] = 128
+    expect(Buffer.from(await sharpRgba(file)).equals(expected)).toBe(true)
+  })
+
   it('uses short code tables for a two-color 16 pixel icon', async () => {
     const source = writeRgbaPng(16, 16, (x, y) => [200, 200, 200, x > y ? 255 : 0])
     const image = await Image.open(source)
