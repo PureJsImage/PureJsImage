@@ -137,8 +137,8 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       ],
       [
         logoRgba(),
-        '2c4f1bae63cffc3d6a0fccf5d95df4228792505c75cac836786ce0e61059a51e',
-        '476cf18b05168caa95adf66de1dfa642ba3cba2465749e8fd7f79b6493ba674c',
+        '438f50f5fd7c16aaa7ea820ee6e31b631410a933be4beb0060291726667a748c',
+        'be28cf649bc8353aa2e9d91f7c339940cc97f8d77bd406f8c90c46db0b879bf9',
       ],
     ] as const) {
       const image = await Image.open(source)
@@ -171,6 +171,23 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       )
     }
     expect(() => photo.webp({ effort: 7 })).toThrow(/effort/)
+  })
+
+  it('uses ordinary modes for smooth ramps and uncorrelated noise at effort 6', async () => {
+    const width = 128
+    const height = 128
+    for (const noise of [false, true]) {
+      let seed = 54
+      const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+        const pixel = Math.floor(i / 3)
+        seed = (Math.imul(22695477, seed) + 1) >>> 0
+        return noise ? seed >>> 24 : (pixel % width) + Math.floor(pixel / width)
+      })
+      const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+      const ordinary = await image.webp({ quality: 80, effort: 4 }).toBuffer()
+      const high = await image.webp({ quality: 80, effort: 6 }).toBuffer()
+      expect(Buffer.from(high).equals(ordinary)).toBe(true)
+    }
   })
 
   it('encodes deterministic lossy and lossless bitstreams for the same pixels', async () => {
@@ -237,16 +254,16 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
 
   it('keeps pinned lossless bitstreams for the official logo and odd RGBA fixtures', async () => {
     const logo = await (await Image.open(logoRgba(1200, 480))).webp({ lossless: true }).toBuffer()
-    expect(logo.byteLength).toBe(1918)
-    expect(sha256(logo)).toBe('c4f6814086bd1a3085c142accd67954e24170abb669f44e66bf75b04db3f5819')
+    expect(logo.byteLength).toBe(1906)
+    expect(sha256(logo)).toBe('bc9c860886661a95e30c89819ec968fbdeb3bd835a781b2d2d17a925aa40cfb5')
     const logoPixels = await sharpRgba(logo)
     const logoDecoded = PNG.sync.read(await (await Image.open(logo)).png().toBuffer())
     expect(logoDecoded.data).toEqual(logoPixels)
     expect(sample(logoDecoded.data, 1200, 0, 0)).toEqual([0, 0, 0, 0])
 
     const odd = await (await Image.open(oddRgba())).webp({ lossless: true }).toBuffer()
-    expect(odd.byteLength).toBe(1860)
-    expect(sha256(odd)).toBe('273620e3a0c34efd64c7fac090e1a56d75d5328d66cac5fec1a3465d176cc456')
+    expect(odd.byteLength).toBe(1856)
+    expect(sha256(odd)).toBe('05a554feec0420594d81a439ea9ff27ed7f0c2db0493c137d2c5a321ef6bbd36')
     const oddDecoded = PNG.sync.read(await (await Image.open(odd)).png().toBuffer())
     expect(await sharpRgba(odd)).toEqual(oddDecoded.data)
   })
@@ -308,12 +325,68 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       }
       const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
       const encoded = await image.webp({ quality: 80 }).toBuffer()
-      expect(webpChunk(encoded, 'ALPH')[0]).toBe(1)
+      expect(webpChunk(encoded, 'ALPH')[0]).toBe(smooth ? 5 : 1)
       const decoded = await (await Image.open(encoded)).toRaw({ format: 'rgba8' })
       const reference = await sharpRgba(encoded)
       for (let i = 3; i < data.length; i += 4) {
         if (reference[i] !== data[i] || decoded.data[i] !== data[i]) throw new Error('alpha')
       }
+    }
+  })
+
+  it('packs diagonal and radial fades without changing their alpha', async () => {
+    const width = 300
+    const height = 200
+    for (const radial of [false, true]) {
+      const data = new Uint8Array(width * height * 4).fill(200)
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const level = radial ? Math.min(1, Math.hypot(x - 150, y - 100) / 150) : (x + y) / 500
+          data[4 * (y * width + x) + 3] = Math.round(255 * level)
+        }
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ quality: 80 })
+        .toBuffer()
+      expect(webpChunk(file, 'ALPH').length).toBeLessThan(radial ? 4400 : 100)
+      const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+      const reference = await sharpRgba(file)
+      for (let i = 3; i < data.length; i += 4)
+        if (reference[i] !== data[i] || own.data[i] !== data[i]) throw Error('alpha mismatch')
+    }
+  })
+
+  it('predicts before building the lossless palette for a fade with hidden color', async () => {
+    const width = 300
+    const height = 200
+    const data = new Uint8Array(width * height * 4).fill(200)
+    for (let i = 0; i < width * height; i++)
+      data[i * 4 + 3] = Math.round((255 * ((i % width) + Math.floor(i / width))) / (width + height))
+    const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
+    for (const effort of [4, 6]) {
+      const file = await image.webp({ lossless: true, effort }).toBuffer()
+      expect(file.length).toBeLessThan(160)
+      expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+      expect(
+        Buffer.from((await (await Image.open(file)).toRaw({ format: 'rgba8' })).data).equals(data),
+      ).toBe(true)
+    }
+  })
+
+  it('keeps prediction when rare colors exceed a gray palette', async () => {
+    const width = 257
+    const height = 127
+    const data = Buffer.alloc(width * height * 4)
+    for (let i = 0; i < width * height; i++) {
+      const x = i % width
+      const level = ((x >> 3) * 7 + (Math.floor(i / width) >> 2) * 17) & 255
+      data.set([level, level, x === 0 ? 99 : level, 255], i * 4)
+    }
+    for (const effort of [4, 6]) {
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ lossless: true, effort })
+        .toBuffer()
+      expect(file.length).toBeLessThanOrEqual(230)
+      expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
     }
   })
 
@@ -328,6 +401,62 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
         .toBuffer()
       expect(sha256(await sharpRgba(encoded))).toBe(sha256(expected))
     }
+  })
+
+  it('uses short code tables for a two-color 16 pixel icon', async () => {
+    const source = writeRgbaPng(16, 16, (x, y) => [200, 200, 200, x > y ? 255 : 0])
+    const image = await Image.open(source)
+    const expected = PNG.sync.read(Buffer.from(source)).data
+    const lossless = await image.webp({ lossless: true }).toBuffer()
+    expect(lossless.length).toBeLessThanOrEqual(48)
+    expect(Buffer.from(await sharpRgba(lossless)).equals(expected)).toBe(true)
+    const lossy = await image.webp({ quality: 80 }).toBuffer()
+    expect(webpChunk(lossy, 'ALPH').length).toBeLessThanOrEqual(21)
+    const raw = await (await Image.open(lossy)).toRaw({ format: 'rgba8' })
+    if (raw.format !== 'rgba8') throw Error('Expected RGBA8 icon')
+    expect(Buffer.from(await sharpRgba(lossy)).equals(raw.data)).toBe(true)
+    for (let i = 3; i < expected.length; i += 4)
+      if (raw.data[i] !== expected[i]) throw Error('alpha mismatch')
+  })
+
+  it('keeps tiled prediction exact along a curved edge in the bounded writer', async () => {
+    const width = 151
+    const height = 137
+    const data = new Uint8Array(width * height * 4).fill(90)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const radius = Math.hypot(x - 75, y - 68)
+        data[(y * width + x) * 4 + 3] = Math.round(Math.max(0, Math.min(255, (55 - radius) * 22)))
+      }
+    const sink = new Uint8ArraySink()
+    const writer = boundedLossyWebp(width, height, 'rgba8').create(sink)
+    await writer.write({ x: 0, y: 0, width, height, format: 'rgba8', stride: 4 * width, data })
+    await writer.finish()
+    const file = sink.toUint8Array()
+    const chunk = webpChunk(file, 'ALPH')
+    expect(chunk[0]).toBe(1)
+    expect((chunk[1] ?? 0) & 7).toBe(1)
+    const expected = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+      .webp({ quality: 80 })
+      .toBuffer()
+    expect(Buffer.from(file).equals(expected)).toBe(true)
+    const decoded = await sharpRgba(file)
+    for (let i = 3; i < data.length; i += 4)
+      if (decoded[i] !== data[i]) throw Error('alpha mismatch')
+  })
+
+  it('follows a soft shadow around corners without changing opacity', async () => {
+    const source = writeRgbaPng(300, 200, (x, y) => {
+      const d = Math.max(Math.abs(x - 150) - 100, Math.abs(y - 100) - 200 / 3, 0)
+      return [200, 200, 200, Math.round(255 * Math.exp((-d * d) / 800))]
+    })
+    const file = await (await Image.open(source)).webp({ quality: 80 }).toBuffer()
+    expect(webpChunk(file, 'ALPH').length).toBeLessThanOrEqual(312)
+    const expected = PNG.sync.read(Buffer.from(source)).data
+    const decoded = await sharpRgba(file)
+    const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    for (let i = 3; i < expected.length; i += 4)
+      if (decoded[i] !== expected[i] || own.data[i] !== expected[i]) throw Error('alpha mismatch')
   })
 
   it('encodes row boundaries in compressed alpha like an effort-zero gray VP8L stream', async () => {
@@ -542,7 +671,7 @@ describe('bounded WebP writers', () => {
         expect(file.byteLength).toBeLessThanOrEqual(plan.maxFileBytes)
         const decoded = await sharp(file).ensureAlpha().raw().toBuffer()
         if (lossless) expect(decoded.equals(data)).toBe(true)
-        else expect(file[38]).toBe(raw ? 0 : 1)
+        else expect(file[38]).toBe(raw ? 0 : 5)
       }
     }
   })

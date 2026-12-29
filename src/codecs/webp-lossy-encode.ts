@@ -1833,6 +1833,7 @@ const keyframeParameters = (
   rows: number,
   streaming: boolean,
   bounded: boolean,
+  fullSearch: boolean,
 ) => {
   const q = Math.round(((100 - quality) * 127) / 99)
   // Use a lighter quantizer for macroblocks with a smooth source gradient.
@@ -1848,6 +1849,7 @@ const keyframeParameters = (
   const fullBlocks = fullColumns * Math.floor(height / 16)
   const samples = Math.min(128, fullBlocks)
   let smoothCount = 0
+  let reversals = 0
   let changingPairs = 0
   let hasSharpEdge = false
   for (let i = 0; i < samples; i++) {
@@ -1861,6 +1863,12 @@ const keyframeParameters = (
       const row = start + y * width
       for (let x = 1; x < 16; x += 4) {
         const delta = Math.abs((ySource[row + x] ?? 0) - (ySource[row + x + 1] ?? 0))
+        if (fullSearch) {
+          const middle = ySource[row + x + 1] ?? 0
+          reversals += Number(
+            ((ySource[row + x] ?? 0) - middle) * ((ySource[row + x + 2] ?? 0) - middle) > 0,
+          )
+        }
         variation += delta
         hasSharpEdge ||= delta >= 8
         changingPairs += Number(delta !== 0)
@@ -1908,6 +1916,12 @@ const keyframeParameters = (
     fineQ,
     segmented,
     segmentProbability,
+    // Directional searches spend bits on tiny changes in smooth ramps
+    // and chance alignments in noise. Retain the ordinary choice there.
+    ordinaryModes:
+      samples >= 16 &&
+      ((!hasSharpEdge && smoothCount === samples && changingPairs > 0 && reversals === 0) ||
+        (smoothCount === 0 && changingPairs > 15 * samples && reversals > 8 * samples)),
     graphic: hasSharpEdge && changingPairs < threshold,
     header,
   }
@@ -1947,16 +1961,18 @@ const createVp8Frame = (
   const columns = Math.ceil(width / 16)
   const rows = Math.ceil(height / 16)
   const chromaWidth = Math.ceil(width / 2)
-  const { q, fineQ, segmented, segmentProbability, graphic, header } = keyframeParameters(
-    width,
-    sampleHeight,
-    ySource,
-    quality,
-    columns,
-    rows,
-    streaming,
-    tokenPages > 0,
-  )
+  const { q, fineQ, segmented, segmentProbability, graphic, header, ordinaryModes } =
+    keyframeParameters(
+      width,
+      sampleHeight,
+      ySource,
+      quality,
+      columns,
+      rows,
+      streaming,
+      tokenPages > 0,
+      fullSearch,
+    )
   const entropy = new FrameEntropy(
     header,
     segmented ? segmentProbability : 0,
@@ -1974,7 +1990,7 @@ const createVp8Frame = (
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
-  scratch.prices = fullSearch ? new ModePrices() : undefined
+  scratch.prices = fullSearch && !ordinaryModes ? new ModePrices() : undefined
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
   const uPlane = createPlane(columns * 8, 8)
@@ -2396,7 +2412,11 @@ export function boundedLossyWebp(
   const partitions = maxPredictionPartitionLength + tokenPages * tokenPageBytes
   const alpha = format === 'rgba8'
   // Raw and trial alpha, ARGB residuals, six-byte tokens, shallow match
-  // table, predictor map and prefix tables. The trial stops at raw size.
+  // table, predictor map and prefix tables. The fixed 2 MiB includes up
+  // to 16384 heads, 16 Int32 slots per head and the 256 mask labels.
+  // Auxiliary mode and palette tokens finish before the main tokens.
+  // Their 65536-entry match tables fit in the same allowance. The trial
+  // stops at raw size.
   const mask = alpha
     ? 12 * pixels + 4 * Math.ceil(width / 16) * Math.ceil(height / 16) + 2097152
     : 0
@@ -2713,9 +2733,7 @@ export class LossyWebpEncoder implements ImageEncoder {
       )
     frame.encodeBand(this.#height - this.#bandTop, this.#u, this.#v, alpha)
     const vp8 = frame.finish()
-    // ALPH header 1 selects VP8L compression with no filtering or level
-    // reduction, so alpha stays exact. Raw alpha (header 0) is kept when
-    // compression does not make it smaller.
+    // Keep raw alpha on a tie. Filtering and compression are reversible.
     let alphaHeader = 0
     let alphaPayload = alpha
     if (alpha) {
@@ -2727,9 +2745,9 @@ export class LossyWebpEncoder implements ImageEncoder {
         this.#kernel,
         this.#tokenPages > 0,
       )
-      if (stream.byteLength < alpha.byteLength) {
-        alphaHeader = 1
-        alphaPayload = stream
+      if (stream.data.byteLength < alpha.byteLength) {
+        alphaHeader = stream.header
+        alphaPayload = stream.data
       }
     }
     const icc = this.#metadata?.icc
