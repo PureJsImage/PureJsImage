@@ -198,28 +198,26 @@ Users and distributors, including commercial services, must check their licensin
 
 ## In a browser
 
-Save as `chat.js`. Add `<input type="file">` and `<img>` to the page.
+Save this page and open it on a web server. Pin the version in production.
 
-```js
-const input = document.querySelector('input')
-const img = document.querySelector('img')
-input.onchange = async () => {
-  if (!input.files.length) return
-  const { convert } = await import('purejsimage/convert')
-  const { bytes, mimeType } = await convert(input.files[0],
-    { format: 'webp', width: 1600, maxBytes: 500_000 })
-  URL.revokeObjectURL(img.src)
-  img.src = URL.createObjectURL(new Blob([bytes], { type: mimeType }))
-}
+```html
+<!doctype html>
+<input type="file" accept="image/*">
+<img alt="">
+<script type="module">
+  import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'
+
+  document.querySelector('input').onchange = async ({ target }) => {
+    if (!target.files.length) return
+    const { bytes, mimeType } = await convert(target.files[0], { format: 'webp', width: 480 })
+    document.querySelector('img').src = URL.createObjectURL(new Blob([bytes], { type: mimeType }))
+  }
+</script>
 ```
 
-```sh
-npx esbuild chat.js --bundle --minify --splitting --format=esm --outdir=dist
-```
-
-Serve all of `dist`. Load `<script type="module" src="dist/chat.js"></script>`.
-Vite, webpack and Next.js split by default. Without a build step, import
-from `https://cdn.jsdelivr.net/npm/purejsimage`. Pin the version in production.
+With a bundler, put `const { convert } = await import('purejsimage/convert')` in the handler.
+Codecs then load on demand. Vite, webpack and Next.js split by default. For esbuild, add
+`--bundle --minify --splitting --format=esm --outdir=dist` and serve all of `dist`.
 
 ## SVG to PNG
 
