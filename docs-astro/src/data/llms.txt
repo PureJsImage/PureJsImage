@@ -10,6 +10,8 @@ Run `npm ls purejsimage`. From 0.29.0 read `node_modules/purejsimage/AGENTS.md` 
 
 [Give an agent one file in a V8 isolate](https://purejsimage.com/guides/isolates/).
 
+[Test an image upload](https://purejsimage.com/image-upload-test.md) Check orientation, color, GPS and memory before making three web sizes.
+
 ## Short Markdown examples
 
 - [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)
