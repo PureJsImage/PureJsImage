@@ -331,6 +331,28 @@ describe('convert for measured values', () => {
       expect(same(made?.[name].bytes, (await convert(map, recipes[name])).bytes)).toBe(true)
   })
 
+  it('keeps the size and the border of each output that shares a resize', async () => {
+    const box = { width: 60, height: 90, fit: 'contain' } as const
+    const recipes = {
+      webp: { format: 'webp', width: 90 },
+      jpeg: { format: 'jpeg', width: 90 },
+      red: { format: 'png', ...box, background: '#ff0000' },
+      blue: { format: 'png', ...box, background: '#0000ff' },
+      narrow: { format: 'jpeg', ...box, background: '#0000ff' },
+    } as const
+    const made = await convertMany(map, recipes)
+    for (const name of Object.keys(recipes) as (keyof typeof recipes)[]) {
+      const alone = await convert(map, recipes[name])
+      expect(made[name]).toEqual(alone)
+      expect(made[name].recipe).toMatchObject({ width: recipes[name].width })
+      expect(same((await convert(map, made[name].recipe)).bytes, alone.bytes)).toBe(true)
+    }
+    const { data } = await sharp(made.blue.bytes).removeAlpha().raw().toBuffer({
+      resolveWithObject: true,
+    })
+    expect([...data.subarray(0, 3)]).toEqual([0, 0, 255])
+  })
+
   it('describes the display range of measured values and the encoding of a chain', async () => {
     const values = npyFile(3, Float32Array.of(1, 2, 3, 4, 5, 6))
     const recipe = { format: 'jpeg' } as const
