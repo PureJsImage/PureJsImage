@@ -16,6 +16,7 @@ import {
   type MemoryBudget,
   Progress,
   photoStrategy,
+  readerReason,
   refuse,
   reservations,
   reserveHeaders,
@@ -119,7 +120,7 @@ export async function preparePhotoMemory(
     }
     return jpegBuffers
   }
-  const reason = 'Choose the built-in JPEG, PNG or WebP codec for a managed resize.'
+  const reason = readerReason(codec.format)
   if (budget) refuse(unknownMemory(budget, reason))
   return async () => reason
 }
@@ -135,14 +136,15 @@ async function photoBuffers(
   if (recipe.color === 'keep')
     return 'There is no bound for preserving a profile. Use color: "srgb".'
   if (recipe.accept) return 'Set one output format to avoid trial encodes.'
-  if (!file.planner) return 'There is no managed memory bound for this reader.'
+  if (!file.planner || !['jpeg', 'png', 'webp'].includes(file.codec.format))
+    return readerReason(file.codec.format)
   if (
     recipe.format !== 'webp' &&
     file.codec.format !== 'webp' &&
     recipe.format !== file.codec.format &&
     !(file.codec.format === 'png' && recipe.format === 'jpeg')
   )
-    return 'Choose the same input and output format for a managed resize.'
+    return `${file.codec.format.toUpperCase()} to ${recipe.format?.toUpperCase()} has no bound. Choose ${file.codec.format.toUpperCase()} or WebP output.`
   const base = await file.planner(
     plan.upload ? { ...plan, upload: undefined } : plan,
     job,
@@ -159,7 +161,8 @@ const jpegBuffers: PhotoPlanner = async (plan, job, budget, enforce) => {
   const { recipe, size, limit, signal } = plan
   const trials = limit < Infinity
   const inside = trials && (recipe.fit ?? 'inside') === 'inside'
-  if (plan.frames !== 1 || plan.animated) return 'The JPEG bound requires one picture.'
+  if (plan.frames !== 1 || plan.animated)
+    return 'Multiple JPEG pictures have no bound. Use a single picture.'
   const { decoderBytes, jpegConversionMemory } = await import('../working-memory.ts')
   if (enforce) {
     reserveHeaders(budget, jpegHeaders + decoderBytes)
@@ -583,7 +586,10 @@ export async function withResources<T, R>(
       )
     )
       refuse(
-        unknownMemory(budget, 'This job has no bound. Choose one JPEG, PNG or WebP output format.'),
+        unknownMemory(
+          budget,
+          'Format selection and other writers have no bound. Choose one JPEG, PNG or WebP output format.',
+        ),
       )
     if (memoryBudget && !explain) ticket = enqueue(memoryBudget, signal)
     const adapter = stream && (await import('../stream-source.ts'))
@@ -744,7 +750,7 @@ export async function managedMany(
       outputs[name] = output
       const memory = output.managedMemory
       if (!memory?.requiredBytes) {
-        unknown ??= memory?.reason ?? 'Choose a JPEG or PNG resize.'
+        unknown ??= memory?.reason ?? readerReason(file.codec.format)
         continue
       }
       if (output.strategy?.repeat === 'quality-and-size') repeat = 'quality-and-size'

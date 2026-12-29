@@ -50,7 +50,7 @@ export async function pngWorkingMemory(
   const chunks = new PngChunkBudget(rowsInFile)
   for (let offset = 33; offset + 12 <= source.size; ) {
     const { type, length, end } = await readChunkHeader(source, offset)
-    if (type === 'acTL') return { reason: 'Animated PNG needs frame storage.' }
+    if (type === 'acTL') return { reason: 'Animated PNG needs frame storage. Use a still PNG.' }
     if (type === 'iCCP') profile = Math.max(profile, length)
     if (type === 'IDAT') chunks.addData(length)
     else {
@@ -103,7 +103,10 @@ export async function pngWorkingMemory(
   if (!webp && !jpeg && recipe.background)
     return { reason: 'Filling a PNG background has no bound. Use PNG output without a background.' }
   if (recipe.maxBytes !== undefined || recipe.maxBase64Bytes !== undefined)
-    return { reason: 'A file size limit can require several PNG encodes.' }
+    return {
+      reason:
+        'A file size limit can require several PNG encodes. Leave out maxBytes and maxBase64Bytes.',
+    }
   const header = await parsePng(source, imageLimits(file.limits, pngCodec), 'decode')
   const { width, height, hasAlpha, colorType } = header
   if (
@@ -123,7 +126,9 @@ export async function pngWorkingMemory(
   const w = size.width
   const h = size.height
   if (w > area.width || h > area.height || recipe.fit === 'contain')
-    return { reason: 'Choose a smaller PNG with inside or fill sizing.' }
+    return {
+      reason: 'PNG padding or enlargement has no bound. Choose inside, cover or fill sizing.',
+    }
 
   const buffers: WorkingMemoryBuffer[] = []
   const add = (kind: WorkingMemoryBuffer['kind'], bytes: number) => {

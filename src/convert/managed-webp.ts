@@ -338,7 +338,8 @@ async function raster(
   const { recipe, size, limit } = plan
   const { width, height } = plan.area
   const { width: w, height: h } = size
-  if (recipe.fit === 'contain' || w > width || h > height) return 'Choose inside or fill sizing.'
+  if (recipe.fit === 'contain' || w > width || h > height)
+    return 'Padding or enlargement has no bound. Choose inside, cover or fill sizing.'
   const { pngResize, pngWriter, guardPng } = await import('../png-working-memory.ts')
   const shrink = limit < Infinity && (recipe.fit ?? 'inside') === 'inside' && Math.max(w, h) > 32
   if (shrink && w + h > 8192)

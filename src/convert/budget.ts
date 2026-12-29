@@ -102,16 +102,23 @@ export class Progress {
 
 export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & { [resources]?: Resources }
 
-export const readerReason =
-  'There is no managed memory bound for a reader or a chain. Pass JPEG or PNG bytes.'
+export function readerReason(format?: string) {
+  const name =
+    format === 'heif' ? 'HEIF/HEIC' : format === 'jpegxl' ? 'JPEG XL' : format?.toUpperCase()
+  return name
+    ? `The ${name} reader has no managed memory bound. Leave out the memory limit and use limits.maxPixels.`
+    : 'This reader or chain has no managed memory bound. Leave out the memory limit and use limits.maxPixels.'
+}
 export const urlReason = 'The HTTP cache has no conversion bound. Pass the file bytes instead.'
 
-export function unknownMemory(budget: Budget, reason = readerReason): ManagedMemory {
+export function unknownMemory(budget: Budget, reason = readerReason()): ManagedMemory {
   return {
     ...budget,
     status: 'unknown',
     buffers: [],
-    reason,
+    reason: /\b(Use|Choose|Pass|Set|Provide|Try|Leave)\b/u.test(reason)
+      ? reason
+      : `${reason} Leave out the memory limit and use limits.maxPixels.`,
   }
 }
 
@@ -146,11 +153,7 @@ export function refuse(
 ): never {
   const details = { ...planDetails(memory.maxBytes), ...more }
   const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  const advice =
-    memory.status === 'unknown' && !/\b(Use|Choose|Pass|Set|Provide|Try)\b/u.test(memory.reason)
-      ? ' Use a JPEG resize or remove the memory limit.'
-      : ''
-  throw new ImageError(code, memory.reason + advice, { details })
+  throw new ImageError(code, memory.reason, { details })
 }
 
 function isSource(file: unknown): file is ImageSource {
@@ -211,7 +214,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       return planner
     },
     ...(budget && {
-      refuse: () => refuse(unknownMemory(budget)),
+      refuse: (format?: string) => refuse(unknownMemory(budget, readerReason(format))),
       // Use only the header. Running the full reader search has no memory bound.
       async checkText(header: Uint8Array, limits: PhotoFile['limits']) {
         if (header.some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)) return

@@ -1476,3 +1476,37 @@ it('counts the packed even rows of an odd Adam7 PNG', async () => {
     row * 24 + 4 * (row + 1) + 2 * row * 32,
   )
 })
+
+it.each(['avif', 'heic'] as const)(
+  'names the %s reader and a usable pixel limit',
+  async (format) => {
+    const input = Buffer.concat([
+      Buffer.from(
+        '0000001866747970' +
+          Buffer.from(format).toString('hex') +
+          '00000000' +
+          Buffer.from(format).toString('hex'),
+        'hex',
+      ),
+      Buffer.alloc(64),
+    ])
+    const sink = new Uint8ArraySink()
+    await expect(
+      convert(input, { format: 'jpeg', width: 32 }, { maxManagedBytes: 1e8, sink }),
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+      message: expect.stringMatching(new RegExp(`${format}.*reader.*limits[.]maxPixels`, 'iu')),
+      details: { bytesWritten: 0 },
+    })
+  },
+)
+
+it('explains the input reader before suggesting a writer', async () => {
+  const input = await uploadImage().avif().toBuffer()
+  const { managedMemory } = await explainConvert(
+    input,
+    { format: 'jpeg' },
+    { maxManagedBytes: 1e8 },
+  )
+  expect(managedMemory?.reason).toMatch(/AVIF reader.*limits[.]maxPixels/u)
+})

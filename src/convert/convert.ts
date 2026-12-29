@@ -162,7 +162,7 @@ async function quickPhoto(
   const recognized = recognizeInputFormat(header)
   const format = recognized?.registeredFormat
   if (memory?.checkText && !recognized && !supplied) await memory.checkText(header, limits)
-  if (reject && (!format || requiresOptIn(format))) reject()
+  if (reject && (!format || requiresOptIn(format))) reject(recognized?.name)
   if (!supplied) {
     if (requiresOptIn(format))
       throw unsupportedFormat(
@@ -675,7 +675,10 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
         return job.budget && (place.session || isUrl(file))
           ? {
               ...plan,
-              managedMemory: unknownMemory(job.budget, isUrl(file) ? urlReason : readerReason),
+              managedMemory: unknownMemory(
+                job.budget,
+                isUrl(file) ? urlReason : readerReason(place.photo.codec.format),
+              ),
             }
           : plan
       }
