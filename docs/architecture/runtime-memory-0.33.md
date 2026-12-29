@@ -847,7 +847,7 @@ A reference to part of an item only covers that part. A reference to its number 
 - [x] E04b (P0, needs E04a). Test narrower existing imports. Check fallback, single-file dynamic use and
       public exports before retaining a change.
       Evidence from `98497b16c`, `54d751ab9`, `cite-pdf.test.ts`, `tools.test.ts` and `cite.pw.ts`. The new import
-      awaits approval.
+      was approved on 28 December 2026.
 - [x] E05 (P0, needs D24a). Check retained input views, listeners, readers, queues, background work, Web
       Workers and blob URLs. Fix reproduced leaks. Label forced GC diagnostics separately.
       Evidence from `651490035` and `cf71f630c`. `browser-runtime.test.ts` checks one listener after reload.
@@ -999,7 +999,8 @@ A reference to part of an item only covers that part. A reference to its number 
 - [x] H01b (P0, needs H01a, E07). Identify the measured revision in every result. Rerun affected cells after
       behavior changes.
       Local results name `582dd9bdb` and hosted ones `c46713f30`. Commits after `c46713f30` changed library
-      code only for the optional WebAssembly decoder. The full local matrix ran again after that change.
+      code only for the optional WebAssembly decoder, signs in PDF tables and details of size errors. The full
+      local matrix ran again after the decoder change. The [sign check](#reading-tables) was timed on its own.
 - [x] H02a (P0, needs H01). Independently test API compatibility, memory accounting, partial writes,
       cancellation, document answers and scientific values. Record reproducible findings and retest fixes.
       Separate reviews covered API compatibility, document answers and scientific values. The last one ran at
