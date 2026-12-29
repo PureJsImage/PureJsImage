@@ -60,3 +60,15 @@ it('reports the memory restriction for a grid stored as text', async () => {
   await expect(limited).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
   await expect(limited).rejects.not.toHaveProperty('details.input')
 })
+
+it('checks a late HEIC brand before calling an upload media', async () => {
+  const header = Buffer.alloc(2052)
+  header.writeUInt32BE(header.length)
+  header.write('ftypisom', 4)
+  header.fill('iso2', 16, 2048)
+  header.write('heic', 2048)
+  await expect(inspect(header)).resolves.toMatchObject({ code: 'EXPLICIT_OPT_IN' })
+  await expect(
+    convert(header, { format: 'png' }, { maxManagedBytes: 1 << 24 }),
+  ).rejects.not.toHaveProperty('details.input')
+})

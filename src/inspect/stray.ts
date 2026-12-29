@@ -1,8 +1,30 @@
-import { pdfStart } from '../input-format.ts'
+import { ftypProbeLength, pdfStart, recognizeInputFormat } from '../input-format.ts'
+import type { ScientificOpenContext } from '../scientific/reader.ts'
+import type { Discovery } from './discover.ts'
 
 /** SVG has no pixels until the caller draws it. */
 export const svgAdvice =
   'This is SVG. Import rasterizeSvg from purejsimage/svg and call await convert(rasterizeSvg(text), { format: "webp", width: 320 }).'
+
+// A compatible AVIF or HEIC brand can follow the first 2 KiB of a media header.
+export async function checkHeader(
+  context: ScientificOpenContext,
+  header: Uint8Array,
+  state: Discovery,
+  known: Discovery['recognized'],
+) {
+  const { source } = context.primary
+  const length = ftypProbeLength(header, source.size)
+  if (length > header.length) {
+    header = await source.read(0, length, context)
+    known = recognizeInputFormat(header)
+  }
+  if (known) {
+    state.recognized = known
+    if (known.name === 'SVG') state.signatureMessage = svgAdvice
+  } else state.stray = strayFile(header)
+  return header
+}
 
 /**
  * Names a file that is no image, although its name often says so: a download that failed, or a

@@ -1,7 +1,7 @@
 import type { ImageCodec } from '../codec.ts'
 import { ImageError, type ImageErrorDetails, invalidInput, unsupportedFormat } from '../errors.ts'
 import { decoderFor, isUrl } from '../host-globals.ts'
-import { type RecognizedInputFormat, requiresOptIn } from '../input-format.ts'
+import { ftypProbeLength, type RecognizedInputFormat, requiresOptIn } from '../input-format.ts'
 import { imageLimits } from '../inspect/limits.ts'
 import { positiveInteger, validateInputSize } from '../limits.ts'
 import { isDrawnPage } from '../picture.ts'
@@ -352,6 +352,8 @@ async function possibleDataFile(name: string) {
 }
 
 async function checkText(header: Uint8Array, limits: PhotoFile['limits'], name: string) {
+  // A managed probe cannot read beyond the reserved header to check all brands.
+  if (ftypProbeLength(header, Number.MAX_SAFE_INTEGER) > header.length) return
   const { strayFile } = await import('../inspect/stray.ts')
   const stray = strayFile(header)
   if ((stray.input === 'text' || stray.input === 'archive') && (await possibleDataFile(name)))
