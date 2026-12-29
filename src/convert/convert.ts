@@ -29,6 +29,7 @@ import {
   dataReaderReason,
   Progress,
   photoMemory,
+  planDetails,
   readerReason,
   refuse,
   toolsBudget,
@@ -261,9 +262,14 @@ function fullOptions(
     throw invalidInput('Set "describe" to true or false.')
   if (verify !== undefined && typeof verify !== 'boolean')
     throw invalidInput('Set "verify" to true or false.')
-  if (verify && (sink || destination === 'sink'))
-    throw invalidInput('To verify the file, collect its bytes without a sink.')
-  const budget = checkBudget(options, destination ?? (sink ? 'sink' : 'collect'))
+  const budget = checkBudget(options, destination ?? (sink ? 'sink' : 'collect'), input)
+  if (verify && (sink || destination === 'sink')) {
+    const message = 'To verify the file, collect its bytes without a sink.'
+    if (!budget) throw invalidInput(message)
+    throw new ImageError('INVALID_INPUT', message, {
+      details: { ...planDetails(budget), alternatives: [{ change: 'collect', sameOutput: true }] },
+    })
+  }
 
   const upload = describe || verify || recipes.some((r) => r.metadata || r.color)
   return {
@@ -469,7 +475,8 @@ export function createSingleConvert<Source>(
           ConvertRecipe
         >(input, raw)
         const recipe = validate(merged)
-        if (!full && options.maxManagedBytes !== undefined) toolsBudget(options.maxManagedBytes)
+        if (!full && options.maxManagedBytes !== undefined)
+          toolsBudget(options.maxManagedBytes, file)
         const recipes = [recipe]
         const job = await start(file, sink ? { ...options, sink } : options, allowed, recipes)
         const memory = job.budget && full?.managed(job.budget, file, progress)
@@ -536,7 +543,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
   ) {
     if (isChain(file)) {
       if (data && !job.budget) return data()
-      refuse(unknownMemory(budget))
+      refuse(budget)
     }
     const all = Object.values(recipes)
     return open(
@@ -546,7 +553,7 @@ export function createConvert<Source>(host: ConvertHost<Source | ImageSource>) {
       async (place) => {
         if (!place.photo || !all.every((r) => place.photo && takesPicture(place.photo, r))) {
           if (data && !job.budget) return data(place)
-          refuse(unknownMemory(budget, dataReaderReason(place)))
+          refuse(budget, dataReaderReason(place))
         }
         const { managedMany } = await import('./managed.ts')
         return use(await managedMany(place.photo, recipes, photoJob(job), budget, explain))

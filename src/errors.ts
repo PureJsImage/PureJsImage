@@ -24,6 +24,8 @@ export interface ImageErrorDetails {
   readonly stage?: 'open' | 'plan' | 'decode' | 'transform' | 'encode' | 'write'
   /** The name of the option that set the limit, such as `maxManagedBytes`. */
   readonly limit?: string
+  /** How the caller supplied the input of a managed conversion. */
+  readonly input?: 'bytes' | 'stream' | 'file' | 'source' | 'url' | 'chain' | 'page'
   readonly unit?: 'bytes' | 'pixels' | 'frames' | 'steps'
   readonly allowed?: number
   /** Missing when it is not known. */

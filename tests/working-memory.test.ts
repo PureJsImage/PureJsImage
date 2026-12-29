@@ -1008,6 +1008,30 @@ it('fills PNG alpha at the exact JPEG sink limit', async () => {
   expect(exact.toUint8Array()).toEqual(ordinary.bytes)
 })
 
+it('distinguishes unsupported output, verification and insufficient header space', async () => {
+  const input = await fixture()
+  const maxManagedBytes = 16 << 20
+  await expect(
+    portable.convertMany(input, { poster: { format: 'avif' } }, { maxManagedBytes }),
+  ).rejects.toMatchObject({
+    code: 'UNSUPPORTED_OPERATION',
+    details: { input: 'bytes', alternatives: [{ change: 'format', sameOutput: false }] },
+  })
+  const sink = new Uint8ArraySink()
+  await expect(
+    convert(new MemorySource(input), { format: 'jpeg' }, { sink, maxManagedBytes, verify: true }),
+  ).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+    details: { input: 'source', alternatives: [{ change: 'collect', sameOutput: true }] },
+  })
+  await expect(
+    convert(new Blob([Uint8Array.from(input)]), { format: 'jpeg' }, { maxManagedBytes: 1 }),
+  ).rejects.toMatchObject({
+    code: 'LIMIT_EXCEEDED',
+    details: { input: 'file', allowed: 1, required: 262144, bytesWritten: 0 },
+  })
+})
+
 it('refuses impossible jobs while the entire shared limit is in use', async () => {
   const input = await fixture()
   const recipe = { format: 'jpeg', width: 29 } as const

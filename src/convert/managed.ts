@@ -102,7 +102,7 @@ export async function preparePhotoMemory(
         reserveHeaders(budget, bytes)
       })
       await budget[resources]?.grow(headers)
-      if (reason) refuse(unknownMemory(budget, reason), missing ? { missing } : undefined)
+      if (reason) refuse(budget, reason, missing ? { missing } : undefined)
     }
     return async (plan, job, budget) => {
       const { destination } = budget
@@ -126,7 +126,7 @@ export async function preparePhotoMemory(
     return jpegBuffers
   }
   const reason = readerReason(codec.format)
-  if (budget) refuse(unknownMemory(budget, reason))
+  if (budget) refuse(budget, reason)
   return async () => reason
 }
 
@@ -135,6 +135,11 @@ function unsupportedWriter(recipe: ConvertRecipe) {
     (f) => f !== 'jpeg' && f !== 'png' && f !== 'webp',
   )
   if (name) return `The ${name.toUpperCase()} writer has no bound. Choose JPEG, PNG or WebP output.`
+}
+
+function checkWriter(recipe: ConvertRecipe, budget: Budget) {
+  const reason = unsupportedWriter(recipe)
+  if (reason) refuse(budget, reason, { alternatives: [{ change: 'format', sameOutput: false }] })
 }
 
 // The ordinary search owns the ordering, including a lossless WebP
@@ -409,9 +414,10 @@ async function writeManagedJpeg(
       !seen &&
       job.budget &&
       error instanceof ImageError &&
-      error.code === 'UNSUPPORTED_OPERATION'
+      error.code === 'UNSUPPORTED_OPERATION' &&
+      error.details?.limit !== 'maxManagedBytes'
     )
-      refuse(unknownMemory(job.budget, error.message))
+      refuse(job.budget, error.message)
     throw error
   })
   if (seen) seen.damage = jpeg.damage?.message
@@ -461,13 +467,14 @@ async function managedTrials(
 }
 
 // Only a complete plan can give a required byte count or suggest another destination.
-function refusePhoto(memory: ManagedMemory): never {
+function refusePhoto(budget: Budget, memory: ManagedMemory): never {
   const { requiredBytes, maxBytes, buffers } = memory
-  if (requiredBytes === undefined) refuse(memory)
+  if (requiredBytes === undefined) refuse(budget, memory)
   const collection = buffers.find((buffer) => buffer.kind === 'collection')
   const sink = requiredBytes - (collection?.bytes ?? 0)
   if (sink > maxBytes)
     refuse(
+      budget,
       {
         ...memory,
         reason: `No path fits maxManagedBytes (${maxBytes}). A sink needs ${sink} bytes. Try a smaller width or raise the limit.`,
@@ -475,6 +482,7 @@ function refusePhoto(memory: ManagedMemory): never {
       { required: sink },
     )
   refuse(
+    budget,
     { ...memory, reason: `${memory.reason} Write to a sink.` },
     {
       required: requiredBytes,
@@ -489,6 +497,7 @@ export async function convertManagedPhoto(
   job: PhotoJob,
   budget: Budget,
 ) {
+  checkWriter(recipe, budget)
   const { prepareUpload, ...ordinary } = job
   const plan = await planPhoto(file, recipe, ordinary)
   const {
@@ -505,10 +514,11 @@ export async function convertManagedPhoto(
     memory.requiredBytes !== undefined
   )
     refuse(
+      budget,
       { ...memory, reason: `${memory.reason} Raise the limit or choose a smaller width.` },
       { required: memory.requiredBytes },
     )
-  if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(memory)
+  if (memory.status !== 'fits' || !memory.requiredBytes) refusePhoto(budget, memory)
   const working = memory.requiredBytes - (budget[resources]?.streamBytes ?? 0)
   await budget[resources]?.grow(working, true)
   if (choices && codec) {
@@ -751,12 +761,9 @@ export async function withResources<T, R>(
     const budget = checkBudget(
       stream ? { ...rest, ...(memoryBudget !== undefined && { memoryBudget }) } : options,
       sink ? 'sink' : 'collect',
+      input,
     )
-    if (budget)
-      for (const recipe of recipes) {
-        const reason = unsupportedWriter(recipe)
-        if (reason) refuse(unknownMemory(budget, reason))
-      }
+    if (budget) for (const recipe of recipes) checkWriter(recipe, budget)
     if (memoryBudget && !explain) ticket = enqueue(memoryBudget, !!stream, signal)
     const adapter = stream && (await import('../stream-source.ts'))
     if (stream && inputBytes === undefined) throw invalidInput('Set "inputBytes" for a stream.')
@@ -809,12 +816,16 @@ export async function withResources<T, R>(
     }
     await lease.grow(262144)
     throwIfAborted(signal)
+    function replay(message: string): never {
+      if (!budget) throw unsupportedOperation(message)
+      refuse(budget, message, { alternatives: [{ change: 'bytes', sameOutput: true }] })
+    }
     if (stream && adapter && inputBytes !== undefined)
-      source = adapter.streamSource(stream, inputBytes, signal ? { signal } : {})
+      source = adapter.streamSource(stream, inputBytes, { ...(signal && { signal }), replay })
     // WebP needs the full compressed file, so it can also replay trials.
     // With a budget the planner owns this copy and charges it before reading.
     let file: T | ImageSource = source ?? input
-    const replay =
+    const repeat =
       recipes.length !== 1 ||
       recipes[0]?.accept ||
       recipes[0]?.maxBytes !== undefined ||
@@ -823,7 +834,7 @@ export async function withResources<T, R>(
       (!budget && options.describe) ||
       recipes[0]?.color === 'keep'
 
-    if (source && (replay || !budget)) {
+    if (source && (repeat || !budget)) {
       const header = await source.read(0, Math.min(source.size, 12))
       if (header[0] === 82) {
         if (!budget) {
@@ -831,8 +842,8 @@ export async function withResources<T, R>(
           const { MemorySource } = await import('../source.ts')
           file = new MemorySource(await snapshot(source, options.limits))
         }
-      } else if (replay)
-        throw unsupportedOperation(
+      } else if (repeat)
+        replay(
           'A stream supports one pass. Pass the bytes, a file, or a source that can be read again.',
         )
     }
@@ -950,6 +961,7 @@ export async function managedMany(
     let collected = 0
     let cached = 0
     for (const [name, recipe] of group) {
+      if (!explain) checkWriter(recipe, budget)
       // A group still quotes a bound without a limit. Only a real limit
       // changes how an individual output is planned.
       const item = await explanationPlan(file.previews?.get(recipe) ?? file, recipe, planning)
@@ -1002,8 +1014,7 @@ export async function managedMany(
       const batches = await explainVariants(image, requests, { ...shared.signal, maxWorkingBytes })
       let limit = 0
       for (const batch of batches) {
-        if (!batch.workingMemory)
-          throw unsupportedOperation('Choose the built-in JPEG codec to share a pass.')
+        if (!batch.workingMemory) refuse(budget, 'Choose the built-in JPEG codec to share a pass.')
         const names = batch.outputs.map((o) => o.name)
         const charges = jpegConversionMemory(batch.workingMemory, jpegHeaders).buffers.map((b) =>
           b.kind === 'headers' ? { ...b, outputs: names } : b,
@@ -1036,7 +1047,8 @@ export async function managedMany(
   return {
     plan: { outputs, managedMemory, strategy },
     async run() {
-      if (managedMemory.status !== 'fits') refuse(managedMemory, unknown ? {} : { required: peak })
+      if (managedMemory.status !== 'fits')
+        refuse(budget, managedMemory, unknown ? {} : { required: peak })
       await budget[resources]?.grow(peak - (budget[resources]?.streamBytes ?? 0), true)
       const results: Record<string, Output> = Object.create(null)
       for (const step of steps) Object.assign(results, await step())

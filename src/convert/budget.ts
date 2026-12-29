@@ -38,6 +38,7 @@ export interface Resources {
 export function checkBudget(
   options: ConvertOptions & { [resources]?: Resources },
   destination: Budget['destination'],
+  file: unknown,
 ): Budget | undefined {
   const { memoryBudget, maxManagedBytes, inputBytes } = options
   if (inputBytes !== undefined) throw invalidInput('Use "inputBytes" only with a stream.')
@@ -49,6 +50,8 @@ export function checkBudget(
     maxManagedBytes === undefined ? Infinity : positiveInteger('maxManagedBytes', maxManagedBytes),
   )
   const budget: Budget = { maxBytes, destination }
+  const input = options[resources]?.streamBytes ? 'stream' : inputKind(file)
+  Object.defineProperty(budget, 'input', { value: input })
   // Keep the reservation private when the plan is copied into a public result.
   if (options[resources]) Object.defineProperty(budget, resources, { value: options[resources] })
   return budget
@@ -103,7 +106,10 @@ export class Progress {
   }
 }
 
-export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & { [resources]?: Resources }
+export type Budget = Pick<ManagedMemory, 'destination' | 'maxBytes'> & {
+  [resources]?: Resources
+  readonly input?: NonNullable<ImageErrorDetails['input']>
+}
 
 export function readerReason(format?: string) {
   return format
@@ -137,35 +143,74 @@ export function unknownMemory(budget: Budget, reason = readerReason()): ManagedM
 export function reserveHeaders(budget: Budget, bytes: number) {
   bytes += budget[resources]?.streamBytes ?? 0
   if (budget.maxBytes < bytes)
-    refuse({
-      ...budget,
-      status: 'over',
-      buffers: [],
-      reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
-    })
+    refuse(
+      budget,
+      {
+        ...budget,
+        status: 'over',
+        buffers: [],
+        reason: `Reading the header needs at least ${bytes} bytes. Use explainConvert to get the full bound.`,
+      },
+      { required: bytes },
+    )
 }
 
-function planDetails(allowed: number): ImageErrorDetails {
-  return { stage: 'plan', limit: 'maxManagedBytes', unit: 'bytes', allowed, bytesWritten: 0 }
+function inputKind(file: unknown): NonNullable<ImageErrorDetails['input']> {
+  if (file instanceof Uint8Array || file instanceof ArrayBuffer) return 'bytes'
+  if (typeof ReadableStream === 'function' && file instanceof ReadableStream) return 'stream'
+  if (typeof file === 'string' || (typeof Blob === 'function' && file instanceof Blob))
+    return 'file'
+  if (isUrl(file)) return 'url'
+  if (isChain(file)) return 'chain'
+  if (isDrawnPage(file)) return 'page'
+  return 'source'
 }
 
-export function toolsBudget(bytes: number): never {
+export function planDetails(budget: Budget): ImageErrorDetails {
+  return {
+    stage: 'plan',
+    limit: 'maxManagedBytes',
+    unit: 'bytes',
+    allowed: budget.maxBytes,
+    input: budget.input ?? 'source',
+    bytesWritten: 0,
+  }
+}
+
+export function toolsBudget(bytes: number, file: unknown): never {
   throw new ImageError(
     'UNSUPPORTED_OPERATION',
     'Use purejsimage/convert to limit managed memory.',
     {
-      details: planDetails(positiveInteger('maxManagedBytes', bytes)),
+      details: {
+        ...planDetails({
+          maxBytes: positiveInteger('maxManagedBytes', bytes),
+          destination: 'collect',
+          input: inputKind(file),
+        }),
+        alternatives: [{ change: 'purejsimage/convert', sameOutput: true }],
+      },
     },
   )
 }
 
 export function refuse(
-  memory: ManagedMemory,
+  budget: Budget,
+  failure?: ManagedMemory | string,
   more?: Pick<ImageErrorDetails, 'required' | 'alternatives' | 'missing'>,
 ): never {
-  const details = { ...planDetails(memory.maxBytes), ...more }
-  const code = memory.status === 'over' ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION'
-  throw new ImageError(code, memory.reason, { details })
+  const memory = typeof failure === 'object' ? failure : unknownMemory(budget, failure)
+  const over = memory.status === 'over'
+  const details = {
+    ...planDetails(budget),
+    ...(!over && {
+      alternatives: [{ change: more?.missing ?? 'limits.maxPixels', sameOutput: false }],
+    }),
+    ...more,
+  }
+  throw new ImageError(over ? 'LIMIT_EXCEEDED' : 'UNSUPPORTED_OPERATION', memory.reason, {
+    details,
+  })
 }
 
 function isSource(file: unknown): file is ImageSource {
@@ -182,7 +227,7 @@ function isSource(file: unknown): file is ImageSource {
 // Only the full entry can explain a budget or enforce it before the first write.
 export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress) {
   if (budget) {
-    if (isChain(file)) refuse(unknownMemory(budget))
+    if (isChain(file)) refuse(budget)
     // A buffered source can read a full slot for the initial signature.
     reserveHeaders(budget, 262144)
   }
@@ -214,7 +259,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       limits: PhotoFile['limits'],
     ): Promise<NonNullable<PhotoFile['planner']>> {
       if (budget) {
-        if (codec.format !== format) refuse(unknownMemory(budget))
+        if (codec.format !== format) refuse(budget)
         // A budgeted reader can walk chunk headers before opening the picture.
         validateInputSize(source.size, imageLimits(limits, codec))
       }
@@ -230,7 +275,7 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
       return planner
     },
     ...(budget && {
-      refuse: () => refuse(unknownMemory(budget)),
+      refuse: () => refuse(budget),
       // Use only the header. Running the full reader search has no memory bound.
       async checkHeader(
         header: Uint8Array,
@@ -241,15 +286,16 @@ export function photoMemory(budget?: Budget, file?: unknown, progress?: Progress
         const format = recognized?.registeredFormat
         if (format && !requiresOptIn(format)) return
         if (!recognized && !supplied) await checkText(header, limits)
-        refuse(unknownMemory(budget, readerReason(recognized?.name ?? supplied?.format)))
+        refuse(budget, readerReason(recognized?.name ?? supplied?.format))
       },
       checkInput(input: unknown) {
-        if (isUrl(input)) refuse(unknownMemory(budget, urlReason))
-        if (isDrawnPage(input)) refuse(unknownMemory(budget))
+        if (isUrl(input))
+          refuse(budget, urlReason, { alternatives: [{ change: 'bytes', sameOutput: true }] })
+        if (isDrawnPage(input)) refuse(budget)
       },
       async convert(place: Place, recipe: ConvertRecipe, job: Job) {
         if (!place.photo || !takesPicture(place.photo, recipe))
-          refuse(unknownMemory(budget, dataReaderReason(place)))
+          refuse(budget, dataReaderReason(place))
         return (await import('./managed.ts')).convertManagedPhoto(
           place.photo,
           recipe,

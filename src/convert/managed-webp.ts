@@ -15,7 +15,7 @@ import {
   type WorkingMemoryBuffer,
   type WorkingMemoryPlan,
 } from '../working-memory.ts'
-import { type Budget, refuse, reserveHeaders, resources, unknownMemory } from './budget.ts'
+import { type Budget, refuse, reserveHeaders, resources } from './budget.ts'
 import { outputCodec, type Picture } from './encode.ts'
 import { jpegHeaders, type PhotoBuffers, type PhotoPlanner } from './managed.ts'
 import type { PhotoJob, Plan } from './photo.ts'
@@ -54,7 +54,7 @@ export async function webpInput(
   budget?: Budget,
 ): Promise<PhotoPlanner> {
   const reject = (reason: string): PhotoPlanner => {
-    if (budget) refuse(unknownMemory(budget, reason))
+    if (budget) refuse(budget, reason)
     return async () => reason
   }
   if (codec !== (await reference())) return reject('Choose the built-in WebP reader.')
