@@ -272,8 +272,7 @@ export async function citeValue(
   const { picture, warnings } = await drawCited(paper, first, platform, options, signal)
   const more = await notesOfDrawing(paper, best.page, first.regions, warnings)
   const text = await paper.text(best.page)
-  const word = text.words[best.match.words[0] ?? -1]
-  const mark = best.match.apart ? separateSign : markOf(word, best.match)
+  const mark = best.match.apart ? separateSign : markOf(text.words, best.match)
   const strike = strikeNote(first.notes)
   const doubt = mark
     ? `It ${mark}. Look at the picture.`

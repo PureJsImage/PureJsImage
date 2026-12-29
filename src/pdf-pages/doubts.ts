@@ -62,14 +62,20 @@ async function drawing(
         needed = true
       // A drawn minus can stop outside the word. Check those pixels too.
       const pad = 2 * Math.max(w, h)
-      if (
+      const wide = box.right - box.left
+      const high = box.bottom - box.top
+      const isNear =
         box.right >= x - pad &&
         box.left <= x + w + pad &&
         box.bottom >= y - pad &&
         box.top <= y + h + pad &&
-        Math.max(box.right - box.left, box.bottom - box.top) <= Math.max(w, h) &&
-        /^[$€£¥]?[.,]?\d/u.test(word.text)
-      ) {
+        Math.max(wide, high) <= Math.max(w, h)
+      // In a wide cell the minus can stand far away on the same line.
+      const isFar =
+        (wide > high ? box.bottom >= y && box.top <= y + h : box.right >= x && box.left <= x + w) &&
+        Math.min(wide, high) <= 0.3 * Math.min(w, h) &&
+        Math.max(wide, high) <= 1.3 * Math.min(w, h)
+      if ((isNear || isFar) && /^[$€£¥]?[.,]?\d/u.test(word.text)) {
         strokes.add(word)
         needed = true
       }

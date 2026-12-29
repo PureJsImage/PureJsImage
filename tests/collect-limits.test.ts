@@ -742,3 +742,90 @@ it('keeps a stamp upright on a page turned by 180 degrees', async () => {
   expect(answer.found).toBe('yes')
   expect(answer.citations[0]?.turn).toBeUndefined()
 })
+
+const cellRules = (style = '0.6 w', columns = [12, 118, 333]) =>
+  [
+    style,
+    ...columns.map((x) => `${x} 40 m ${x} 130 l S`),
+    ...[40, 70, 100, 130].map((y) => `12 ${y} m 333 ${y} l S`),
+    '0 G [] 0 d 1.1 w',
+  ].join(' ')
+const cellWords = [
+  ['Device', 32, 110, 14],
+  ['Power', 272, 110, 14],
+  ['Alpha', 32, 80, 14],
+  ['23.41', 272, 80, 14],
+  ['Beta', 32, 50, 14],
+  ['15.17', 272, 50, 14],
+] as const
+type CellWord = readonly [string, number, number, number]
+const dollar = ['$', 262, 80, 14] as const
+const atLeft = cellWords.map(([text, x, y, size]): CellWord => [text, x > 200 ? 150 : x, y, size])
+
+it.each<[name: string, words: readonly CellWord[], drawing: string]>([
+  ['drawn at the left edge', cellWords, `${cellRules()} 125 84 m 132 84 l S`],
+  ['drawn after the amount', atLeft, `${cellRules()} 315 84 m 322 84 l S`],
+  ['drawn inside pale lines', cellWords, `${cellRules('0.4 w 0.8 G')} 125 84 m 132 84 l S`],
+  ['drawn inside dashed lines', cellWords, `${cellRules('0.6 w [3 3] 0 d')} 125 84 m 132 84 l S`],
+  ['drawn before a dollar sign', [...cellWords, dollar], `${cellRules()} 248 84 m 255 84 l S`],
+  ['drawn after a unit', [...atLeft, ['W', 190, 80, 14]], `${cellRules()} 315 84 m 322 84 l S`],
+  ['typed at the left edge', [...cellWords, ['-', 125, 80, 14]], cellRules()],
+  ['typed after the amount', [...atLeft, ['-', 320, 80, 14]], cellRules()],
+  ['typed before a dollar sign', [...cellWords, dollar, ['-', 125, 80, 14]], cellRules()],
+])('finds a minus far from its number in a ruled cell: %s', async (name, words, drawing) => {
+  for (const turn of [0, 270]) {
+    const input = sheet(words, drawing, `/Rotate ${turn}`, '430 170')
+    const [line] = await linesOf(input, {
+      q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 },
+    })
+    expect(typeof line?.value).not.toBe('number')
+    expect([line?.state, line?.within]).toEqual(['look', undefined])
+    for (const query of [{ row: 'Alpha', heading: 'Power' }, { find: '23.41' }]) {
+      const [found] = (await cite(input, query)).citations
+      expect(found?.value).toBeUndefined()
+      expect(found?.notes.join(' ')).toContain('sign')
+    }
+    const cells = (await readTables(input)).tables.flatMap((t) => t.rows.flatMap((r) => r.values))
+    expect(cells.find((v) => v.text.includes('23.41'))).toMatchObject({ sure: false })
+    expect(cells.some((v) => v.number === 23.41)).toBe(false)
+    if (!name.startsWith('drawn')) continue
+    const { value: page } = await readText([{ name: 'far.pdf', input }]).next()
+    if (!page || !('lines' in page)) throw new Error('Missing page')
+    expect(page.doubts.some(({ reason }) => reason.includes('sign'))).toBe(true)
+  }
+})
+
+it.each<[name: string, words: readonly CellWord[], drawing: string]>([
+  ['a stroke in the cell beside it', cellWords, `${cellRules()} 100 84 m 107 84 l S`],
+  [
+    'a stroke in the rows around it',
+    cellWords,
+    `${cellRules()} 125 114 m 132 114 l 125 54 m 132 54 l S`,
+  ],
+  ['a long line', cellWords, `${cellRules()} 125 84 m 165 84 l S`],
+  [
+    'a row of dashes',
+    cellWords,
+    `${cellRules()} ${Array.from({ length: 12 }, (_, i) => `${125 + 11 * i} 84 m ${132 + 11 * i} 84 l`).join(' ')} S`,
+  ],
+  ['a far plus', cellWords, `${cellRules()} 125 84 m 132 84 l 128.5 80.5 m 128.5 87.5 l S`],
+  [
+    'an empty column inside the outer border',
+    [...cellWords, ['Low', 160, 110, 14], ['14.2', 160, 50, 14]],
+    `${cellRules('0.6 w', [12, 333])} 165 84 m 172 84 l S`,
+  ],
+  [
+    'a typed dash in an empty column',
+    [...cellWords, ['Low', 160, 110, 14], ['14.2', 160, 50, 14], ['-', 165, 80, 14]],
+    cellRules('0.6 w', [12, 333]),
+  ],
+])('keeps a number with %s', async (_, words, drawing) => {
+  const input = sheet(words, drawing, '', '430 170')
+  const [line] = await linesOf(input, { q: { row: 'Alpha', heading: 'Power', unit: '1', min: 0 } })
+  expect(line).toMatchObject({ value: 23.41, state: 'yes', within: 'yes' })
+  const cells = (await readTables(input)).tables[0]?.rows.find((r) =>
+    r.row.includes('Alpha'),
+  )?.values
+  expect(cells?.find((v) => v.text === '23.41')).toMatchObject({ number: 23.41 })
+  expect(cells?.flatMap((v) => v.notes).join(' ')).not.toContain('sign')
+})

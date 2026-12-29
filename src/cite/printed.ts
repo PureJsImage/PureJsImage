@@ -140,7 +140,7 @@ export function printed(
 ): Printed {
   let { text, apart } = match
   const { likeness, raised, words: indexes } = match
-  let mark = markOf(words[indexes[0] ?? -1], match)
+  let mark = markOf(words, match)
   const full = facts?.cell
   const longer = full && full.length > text.length && full.includes(text) && isNumeric(plain(text))
   const cell = longer ? full : text

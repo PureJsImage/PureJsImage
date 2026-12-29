@@ -442,14 +442,16 @@ function isNotChosen(words: readonly Placed[], index: number) {
 }
 
 // In accounts a sign can stand at the left edge of its cell. The unit is the height of a word.
+// A drawn border shows the real end of the cell and replaces these limits.
 const farthestSign = 6
+const farthestAfter = 2
 const numeric = /^[$€£¥(+−-]?[.,]?\d/u
 
 // A soft hyphen inside a word can disappear. A separate printed one is a dash.
 const signOf = ({ text }: Word) => (text === '\u00ad' ? '-' : plain(text))
 
 /** A dash beyond the aligned right edge can start the next column, even if it is empty. */
-function inNextColumn(words: readonly Word[], end: Word, sign: Word, next?: Word) {
+function inNextColumn(words: readonly Word[], end: Word, sign: Word, right: number, next?: Word) {
   if (signOf(sign) !== '-' || gapOf(end, sign) < 1 || /^\p{L}/u.test(next?.text ?? '')) return false
   // Before a distant word or sign, the dash needs its own column at the same position.
   const distant = next && gapOf(sign, next) > 2
@@ -462,14 +464,29 @@ function inNextColumn(words: readonly Word[], end: Word, sign: Word, next?: Word
       Math.abs(word.y - end.y) <= 8 * end.height &&
       Math.abs(word.x + word.width - edge) < 0.15 * end.height &&
       other.x >= sign.x - 0.15 * end.height &&
+      other.x < right &&
       /[\p{L}\p{N}]/u.test(other.text) &&
       (!distant || (numeric.test(other.text) && other.x <= sign.x + 0.15 * end.height))
     )
   })
 }
 
+/** The nearest word to the left on the page. */
+export function leftOf(words: readonly Word[], own: Word) {
+  let nearest: Word | undefined
+  for (const word of words)
+    if (
+      word.x + word.width <= own.x &&
+      word.x + word.width > (nearest ? nearest.x + nearest.width : -Infinity) &&
+      word.y < own.y + own.height &&
+      word.y + word.height > own.y
+    )
+      nearest = word
+  return nearest
+}
+
 /** The nearest word to the right on the page. A reader can put it on a line of its own. */
-function rightOf(words: readonly Word[], own: Word) {
+export function rightOf(words: readonly Word[], own: Word) {
   let nearest: Word | undefined
   for (const word of words)
     if (
@@ -504,21 +521,16 @@ export function signApart(
     last++
     after = beside(end, last + 1)
   }
-  if (
-    end &&
-    after &&
-    after.x + after.width / 2 < right &&
-    /^[-+±∓)]$/u.test(signOf(after)) &&
-    gapOf(end, after) <= 2
-  ) {
-    if (right < Infinity && signOf(after) === '-') return { sign: after.text, side: 'after' }
+  if (end && after && after.x + after.width / 2 < right && /^[-+±∓)]$/u.test(signOf(after))) {
+    const near = gapOf(end, after) <= farthestAfter
     const next = beside(after, last + 2)
-    if (
-      (!next || gapOf(end, after) <= gapOf(after, next)) &&
-      !inNextColumn(words, end, after, next) &&
-      !emptyColumn(words, after, own)
-    )
-      return { sign: after.text, side: 'after' }
+    const isEmpty = (following?: Word) =>
+      inNextColumn(words, end, after, right, following) || emptyColumn(words, after, own)
+    const isSign =
+      right < Infinity && signOf(after) === '-'
+        ? near || !isEmpty()
+        : near && (!next || gapOf(end, after) <= gapOf(after, next)) && !isEmpty(next)
+    if (isSign) return { sign: after.text, side: 'after' }
   }
   return signBefore(words, first, allLines, left)
 }
@@ -535,7 +547,7 @@ function signBefore(
   while (words[at]?.line === own.line && /^\p{Sc}+$/u.test(words[at]?.text ?? '')) at--
   // Search only needs a hint. Check the whole gap once for each selected reading.
   if (allLines) {
-    let edge = Math.max(left, own.x - farthestSign * own.height)
+    let edge = left > -Infinity ? left : own.x - farthestSign * own.height
     at = -1
     for (let i = 0; i < words.length; i++) {
       const word = words[i]
@@ -561,7 +573,9 @@ function signBefore(
   )
     return
   const gap = gapOf(sign, own)
-  if (gap > farthestSign) return
+  const near = gap <= farthestSign
+  // A far plus leaves the amount as it is.
+  if (!near && (left === -Infinity || sign.text === '+')) return
   // A label or a dash in the preceding cell cannot take this sign.
   const before = words[at - 1]
   if (before?.line === sign.line && before.x >= left && gapOf(before, sign) < gap) {
@@ -574,7 +588,8 @@ function signBefore(
         : before
     if (!numeric.test(amount.text) || emptyColumn(words, sign, amount)) return
   }
-  return left === -Infinity && emptyColumn(words, sign, own)
+  // An outer border can hold several columns, so a far dash can be an empty one of them.
+  return (left === -Infinity || !near) && emptyColumn(words, sign, own)
     ? undefined
     : { sign: sign.text, side: 'before' }
 }

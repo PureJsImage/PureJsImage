@@ -2,7 +2,7 @@ import type { Area } from '../engine/types.ts'
 import type { Placed } from './direction.ts'
 import { Grid } from './drawn.ts'
 import type { Place, Places } from './find.ts'
-import { emptyColumn, type Match, signApart } from './match.ts'
+import { emptyColumn, isUnit, leftOf, type Match, rightOf, signApart } from './match.ts'
 import { besideNumber, continuation, touching } from './number-words.ts'
 import type { Colors, Paper, Word } from './paper.ts'
 import type { Plane } from './rules.ts'
@@ -126,12 +126,59 @@ function markOn(
       return 'can be above a fraction bar'
     break
   }
+  // A border can be pale or dashed. The stem of a letter is none. Most columns are blank, so a
+  // few samples of each are enough. Uneven steps do not stay in the gaps of a dotted line.
+  const above = Math.max(-y, -Math.round(0.3 * h))
+  const below = Math.min(size.height - y, Math.round(1.3 * h))
+  const apart = Math.max(1, h >> 3)
+  const samples: number[] = []
+  for (let j = above; j < below; j += samples.length % 2 ? apart : Math.max(1, apart - 1))
+    samples.push(j * down)
+  const most = 0.6 * samples.length
+  const pale = 0.06 * strongest
+  const isBorder = (i: number) => {
+    if (x + i < 0 || x + i >= size.width) return false
+    let blank = 0
+    for (let k = 0; k < samples.length; k++)
+      if (contrast(start + (samples[k] ?? 0) + i * right) <= pale && ++blank > most) return false
+    const at = (x + i + 0.5) / scale
+    const middle = word.y + word.height / 2
+    return !words.some(
+      (other) =>
+        other.x < at &&
+        other.x + other.width > at &&
+        other.y < middle &&
+        other.y + other.height > middle,
+    )
+  }
   // Stop at the first ink. A line through a cell, a border and a row of
   // leaders all continue beyond the short stroke of a minus.
   if (!/^[$€£¥]?[.,]?\d/u.test(text)) return
-  for (const step of [-1, 1]) {
-    const edge = step < 0 ? 0 : w - 1
-    const reach = Math.min(2 * h, step < 0 ? x : size.width - x - w)
+  // A currency can stand between a sign and its number, and so can a unit. Look beyond them too.
+  const edges: [step: -1 | 1, edge: number, from: Word][] = [
+    [-1, 0, word],
+    [1, w - 1, word],
+  ]
+  const [before, after] = [leftOf(words, word), rightOf(words, word)]
+  if (before && /^\p{Sc}+$/u.test(before.text)) {
+    const to = Math.round((before.x + before.width) * scale) - x
+    let i = -1
+    while (i > to && !isBorder(i)) i--
+    if (i <= to) edges.push([-1, Math.round(before.x * scale) - x, before])
+  }
+  if (after && isUnit(after.text)) {
+    const to = Math.round(after.x * scale) - x
+    let i = w
+    while (i < to && !isBorder(i)) i++
+    if (i >= to) edges.push([1, Math.round((after.x + after.width) * scale) - x - 1, after])
+  }
+  for (const [step, edge, from] of edges) {
+    const room = step < 0 ? x + edge : size.width - x - edge - 1
+    const near = Math.min(2 * h, room)
+    // The next border shows how far the cell goes.
+    let border = near + 1
+    while (border <= room && !isBorder(edge + step * border)) border++
+    const reach = border > room ? near : border - 1
     const threshold = 0.37 * strongest
     for (let j = 0; j < h; j++) {
       // Most of the gap is blank. Check the image bounds once for the row.
@@ -144,11 +191,11 @@ function markOn(
       if (gap > reach) continue
       let i = edge + step * gap
       if (i === edge + step && ink(edge, j)) continue
-      const near = i
-      while (Math.abs(i - near) <= 1.2 * h && ink(i, j)) i += step
-      const length = Math.abs(i - near)
+      const first = i
+      while (Math.abs(i - first) <= 1.2 * h && ink(i, j)) i += step
+      const length = Math.abs(i - first)
       if (length < h * 0.2 || length > h * 1.2) continue
-      const left = Math.min(near, i - step)
+      const left = Math.min(first, i - step)
       const mid = left + (length >> 1)
       // Include the opposite edge of a hollow bullet when measuring its height.
       let top = 0,
@@ -168,22 +215,26 @@ function markOn(
       let k = 0
       while (k <= length && !ink(i + step * k, j)) k++
       // Another dash continues a leader. A vertical border ends the cell.
-      if (k <= length && !(ink(i + step * k, 0) && ink(i + step * k, h - 1))) continue
+      if (k <= length && !isBorder(i + step * k)) continue
       const x0 = (x + left) / scale
       const x1 = x0 + length / scale
       const level = (y + j + 0.5) / scale
       if (
         words.some(
           (other) =>
-            other !== word &&
-            other.x < (step < 0 ? word.x : x1) &&
-            other.x + other.width > (step < 0 ? x0 : word.x + word.width) &&
+            other !== from &&
+            other.x < (step < 0 ? from.x : x1) &&
+            other.x + other.width > (step < 0 ? x0 : from.x + from.width) &&
             other.y < level &&
             other.y + other.height > level,
         )
       )
         continue
-      if (plus) return possiblePlus
+      if (plus) {
+        // A far plus leaves the amount as it is.
+        if (gap > near) continue
+        return possiblePlus
+      }
       if (!emptyColumn(words, { ...word, x: x0, width: length / scale, text: '-' }, word))
         return possibleMinus
     }
@@ -207,7 +258,9 @@ export function numberMark(words: readonly Word[], index: number, turn: Turn, dr
 const marks = new WeakMap<Word, string>()
 
 /** The drawing check sees the whole row. A ruled cell can exclude a stored sign. */
-export function markOf(word: Word | undefined, match: Match) {
+export function markOf(words: readonly Word[], match: Match) {
+  const [first, second] = match.words.map((index) => words[index])
+  const word = /^\p{Sc}+$/u.test(first?.text ?? '') ? second : first
   const mark = match.mark ?? (word && marks.get(word))
   return match.ruled && mark === separateSign ? undefined : mark
 }
@@ -343,7 +396,7 @@ export function cellSigns(
   scale: number,
   { left, right } = cellEdges(first, look, scale),
 ) {
-  if (!/^[$€£¥]?[.,]?\d/u.test(first.text)) return match
+  if (!/^(?:[$€£¥]?[.,]?\d|\p{Sc}+$)/u.test(first.text)) return match
   const ruled = left !== -Infinity || right !== Infinity
   if (!ruled && match.apart) return match
   const apart = signApart(

@@ -104,10 +104,19 @@ export class Rules {
             y0 = boxes[i + 1] ?? 0
           const x1 = boxes[i + 2] ?? 0,
             y1 = boxes[i + 3] ?? 0
-          // A short stroke beside the digits needs the same check as ink over them.
+          const wide = x1 - x0,
+            high = y1 - y0
+          // A short stroke beside the digits needs the same check as ink over them. In a wide
+          // cell it can stand far away on the same line.
           const pad =
-            amount && Math.max(x1 - x0, y1 - y0) <= 1.5 * Math.max(w, h) ? 2 * Math.max(w, h) : 0
+            amount && Math.max(wide, high) <= 1.5 * Math.max(w, h) ? 2 * Math.max(w, h) : 0
           if (x0 <= x + w + pad && y0 <= y + h + pad && x1 >= x - pad && y1 >= y - pad) return true
+          if (
+            amount &&
+            Math.max(wide, high) <= 1.5 * Math.min(w, h) &&
+            (wide > high ? y0 <= y + h && y1 >= y : x0 <= x + w && x1 >= x)
+          )
+            return true
         }
       }
     return false
