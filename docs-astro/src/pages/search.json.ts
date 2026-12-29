@@ -215,6 +215,13 @@ export function GET(): Response {
         'openImage blocks steps threshold otsu objects outline blur median background split nuclei particles table report',
     },
     {
+      title: 'Image upload test',
+      href: '/image-upload-test/',
+      markdown: '/image-upload-test.md',
+      keywords:
+        'JavaScript browser photo orientation GPS HDR gain map MIME HEIC color memory thumbnails upload handler',
+    },
+    {
       title: 'Convert an image',
       href: '/convert/',
       keywords:

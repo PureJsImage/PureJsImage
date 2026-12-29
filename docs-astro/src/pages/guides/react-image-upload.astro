@@ -33,6 +33,7 @@ const tryIt =
         <a href="#upload">Use the resized File</a>
       </div></nav>
       <article class="content">
+        <p><a href="/image-upload-test/">Test an upload</a> to see which details a web copy keeps.</p>
         <section class="quick-answer" aria-labelledby="quick-answer-title">
           <h2 id="quick-answer-title">Quick Answer</h2>
           <p>Read <code>event.currentTarget.files?.[0]</code> in your React file input. Send the file to a <a href="#worker">Web Worker</a> that resizes it and calls <a href="#resize"><code>encodeToSize()</code></a>. The file input still holds the original, so <a href="#upload">send the returned <code>File</code></a> when the user confirms.</p>
