@@ -5,6 +5,7 @@ import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import * as portable from '../src/convert/index.ts'
 import { convert, explainConvert } from '../src/convert/node.ts'
+import { ImageError } from '../src/errors.ts'
 import { explainImage } from '../src/evidence.ts'
 import { createImageLibrary } from '../src/index.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
@@ -157,20 +158,21 @@ describe('JPEG working memory', () => {
     expect(await variants(image, requests, tight)).toEqual(await variants(image, requests))
   })
 
-  it('says how many bytes the header needs when the budget is below that', async () => {
+  it('names the limit when the budget is too small for the header', async () => {
     const image = await images.open(await fixture())
     const maxWorkingBytes = 1024 * 1024
     const request = image.resize({ width: 80 }).jpeg()
-    await expect(encodeWithBudget(request, { maxWorkingBytes })).rejects.toMatchObject({
-      code: 'LIMIT_EXCEEDED',
-      details: {
-        stage: 'plan',
-        limit: 'maxWorkingBytes',
-        unit: 'bytes',
-        allowed: maxWorkingBytes,
-        required: 2 * 1024 * 1024,
-        bytesWritten: 0,
-      },
+    const error: unknown = await encodeWithBudget(request, { maxWorkingBytes }).catch(
+      (reason: unknown) => reason,
+    )
+    if (!(error instanceof ImageError)) throw error
+    expect(error.code).toBe('LIMIT_EXCEEDED')
+    expect(error.details).toEqual({
+      stage: 'plan',
+      limit: 'maxWorkingBytes',
+      unit: 'bytes',
+      allowed: maxWorkingBytes,
+      bytesWritten: 0,
     })
   })
 

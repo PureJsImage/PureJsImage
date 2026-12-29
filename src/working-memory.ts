@@ -48,6 +48,7 @@ export const decoderBytes = 2 * MiB
 
 export const validateBudget = (context: ExecutionContext, limit: number) => {
   if (!Number.isSafeInteger(limit) || limit < 1) throw invalidInput('Invalid maxWorkingBytes')
+  // What the picture needs is only known after its header.
   if (limit < decoderBytes)
     throw new ImageError(
       'LIMIT_EXCEEDED',
@@ -58,7 +59,6 @@ export const validateBudget = (context: ExecutionContext, limit: number) => {
           limit: 'maxWorkingBytes',
           unit: 'bytes',
           allowed: limit,
-          required: decoderBytes,
           bytesWritten: 0,
         },
       },
