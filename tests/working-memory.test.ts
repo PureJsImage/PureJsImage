@@ -1249,9 +1249,13 @@ describe('managed WebP pictures', () => {
 
 describe('managed upload checks', () => {
   const make = () =>
-    sharp({ create: { width: 57, height: 45, channels: 4, background: '#99665577' } }).withExif({
-      IFD0: { Make: 'Camera', Artist: 'Owner' },
-    })
+    sharp({ create: { width: 57, height: 45, channels: 4, background: '#99665577' } })
+      .withExif({
+        IFD0: { Make: 'Camera', Artist: 'Owner' },
+      })
+      .withXmp(
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:p="http://ns.adobe.com/photoshop/1.0/" p:Credit="Studio"/></rdf:RDF></x:xmpmeta>',
+      )
   it('charges nothing for spelling out the defaults and explains profile preservation', async () => {
     const file = await fixture()
     const options = { maxManagedBytes: 1e8 }
@@ -1291,6 +1295,7 @@ describe('managed upload checks', () => {
       const output = await convert(input, recipe, { ...options, memoryBudget })
       expect(output).toEqual(expected)
       expect((await sharp(output.bytes).metadata()).exif?.includes('Camera')).toBe(true)
+      expect(Buffer.from(output.bytes).includes('Studio')).toBe(true)
       expect(memoryBudget.usedBytes).toBe(0)
       await expect(
         convert(input, recipe, { ...options, maxManagedBytes: max - 1 }),

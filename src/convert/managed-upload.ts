@@ -26,12 +26,15 @@ function preparation({ file, recipe }: Plan, job: PhotoJob) {
     const packet = Math.min(size, MiB)
     tags = format === 'jpeg' ? 4 * 65536 : 4 * packet + (format === 'png' ? 2 * MiB : 0)
   }
-  if (!job.describe) return tags
   // JPEG copies ICC segments before assembly and can retain extended XMP.
   // PNG's largest EXIF read is already in its header term. WebP reads
   // views of its pinned file. Neither reader admits an ICC chunk.
-  const describe = format === 'jpeg' ? 2 * Math.min(size, 16 * MiB) + MiB + 262144 : 65536
-  return Math.max(tags, describe)
+  const describe = !job.describe
+    ? 0
+    : format === 'jpeg'
+      ? 2 * Math.min(size, 16 * MiB) + MiB + 262144
+      : 65536
+  return { tags, describe }
 }
 
 export async function uploadBuffers(
@@ -56,7 +59,8 @@ export async function uploadBuffers(
   const headers = passBytes(held) + (file.codec.format === 'webp' ? file.source.size : 0)
   const tags = basic ? recordBytes : 0
   const encoding = passBytes(buffers)
-  let peak = Math.max(encoding, headers + preparation(plan, job))
+  const walks = preparation(plan, job)
+  let peak = Math.max(encoding, headers + Math.max(walks.tags, walks.describe))
   const { format } = recipe
   if (job.verify && format && isPictureFormat(format)) {
     const { width, height } = size
@@ -73,7 +77,10 @@ export async function uploadBuffers(
           )
         : await (await import('./verify.ts')).verificationBytes(format, width, height)
     if (reader === undefined) return 'Choose JPEG, PNG or WebP for verification.'
-    peak = Math.max(peak, headers + saved + reader + (basic && format === 'webp' ? saved : 0))
+    // After closing the decoder the verifier rebuilds the expected tags
+    // from the original file. It still holds the encoded result.
+    const decode = reader + (basic && format === 'webp' ? saved : 0)
+    peak = Math.max(peak, headers + saved + Math.max(decode, walks.tags + tags))
   }
   if (peak + tags > encoding)
     buffers.push({ kind: 'headers', bytes: peak + tags - encoding, outputs: ['output'] })
