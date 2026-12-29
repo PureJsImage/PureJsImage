@@ -1,0 +1,33 @@
+src/blocks/entry.ts
+  s_8ccd3553d86d61::t_6ca7f17163caca 4
+src/input-keys.ts
+  s_8ccd3553d86d61::t_a592698bba7159 2,37-53
+src/inspect/limits.ts
+  s_8ccd3553d86d61::t_711ec17e45e16a 4
+src/analysis/measurements/build-id.generated.ts
+  s_e0afdd05acf6bf::t_d4e7fb9ad8cfbc 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b53881b9db87ba3c19cf908f8334b518ff794cef",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
