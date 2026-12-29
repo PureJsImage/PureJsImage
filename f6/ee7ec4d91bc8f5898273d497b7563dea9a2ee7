@@ -1,0 +1,19 @@
+tests/convert-data.test.ts
+  s_3c11e01aa376bf::t_f54023a12df49a 536-537,539,560
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f6ee7ec4d91bc8f5898273d497b7563dea9a2ee7",
+  "prompts": {},
+  "sessions": {
+    "s_3c11e01aa376bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c29e-1aa1-7ca1-831d-d276b09c953b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
