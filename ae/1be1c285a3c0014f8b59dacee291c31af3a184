@@ -1,0 +1,24 @@
+tests/webp.test.ts
+  s_e0afdd05acf6bf::t_50af60f3b1937e 140-141
+  s_e0afdd05acf6bf::t_43a650e8737b40 123-134,137-139,142-145
+  s_e0afdd05acf6bf::t_dfa486cfc63e3e 135-136
+src/codecs/webp-lossless.ts
+  s_e0afdd05acf6bf::t_0712ed561f2c3e 681-684,686-692,694-696,698,701-706
+  s_e0afdd05acf6bf::t_08a72dccd6fa80 685,693,697,699-700
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae1be1c285a3c0014f8b59dacee291c31af3a184",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
