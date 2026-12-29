@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { createMatchBudget } from '../src/codecs/webp-lossless-encode.ts'
+import { boundedLosslessWebp, createMatchBudget } from '../src/codecs/webp-lossless-encode.ts'
+import { Uint8ArraySink } from '../src/sink.ts'
 import { Image } from './image-library.ts'
 
 const randomBytes = (size: number, seed: number): Uint8Array =>
@@ -57,6 +58,90 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('keeps the smaller stream for a white page with a noisy gradient', async () => {
+    const width = 385
+    const height = 321
+    const data = new Uint8Array(width * height * 4).fill(255)
+    let seed = 13
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        if (x < 280) continue
+        const v = (x + y + (seed >>> 24)) & 255
+        data.set([v, v + (seed >>> 29), v + (seed >>> 27), 255], (y * width + x) * 4)
+      }
+    }
+    // The previous search used 66,398 bytes at effort 4.
+    const normal = await roundTrip(data, width, 4)
+    expect(normal.length).toBeLessThan(60000)
+    const small = await roundTrip(data, width, 6)
+    expect(small.length).toBeLessThanOrEqual(normal.length)
+    const plan = boundedLosslessWebp(width, height, 'rgba8')
+    const sink = new Uint8ArraySink()
+    const writer = plan.create(sink)
+    await writer.write({ x: 0, y: 0, width, height, stride: width * 4, format: 'rgba8', data })
+    await writer.finish()
+    assert.ok(normal.equals(sink.toUint8Array()))
+    expect(normal.length).toBeLessThanOrEqual(plan.maxFileBytes)
+  })
+
+  it('prices literals and cache hits separately across a photo', async () => {
+    const { data, info } = await sharp(
+      'benchmark/jpegxl/production-program/visual-contrast-20260929/original-im26-1009-center.png',
+    )
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    // The hash search took 268,126 bytes at default effort on this crop.
+    const normal = await roundTrip(data, info.width, 4)
+    expect(normal.length).toBeLessThan(263000)
+    const small = await roundTrip(data, info.width, 6)
+    expect(small.length).toBeLessThanOrEqual(normal.length)
+  })
+
+  it('keeps distant matches for repeated tiles with few equal neighbors', async () => {
+    const data = new Uint8Array(385 * 321 * 4)
+    const tile = randomBytes(4096, 19)
+    for (let i = 3; i < tile.length; i += 4) tile[i] = 255
+    for (let i = 0; i < data.length; i += tile.length)
+      data.set(tile.subarray(0, data.length - i), i)
+    const file = await roundTrip(data, 385, 4)
+    expect(file.length).toBeLessThan(16000)
+  })
+
+  it('keeps the ordinary search for opaque noise', async () => {
+    const width = 513
+    const data = new Uint8Array(width * 257 * 4)
+    let seed = 994254619
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      data.set([seed >>> 8, seed >>> 16, seed >>> 24, 255], i)
+    }
+    // The photo search spent 396,010 bytes on this incompressible input.
+    const file = await roundTrip(data, width, 4)
+    expect(file.length).toBeLessThanOrEqual(395984)
+  })
+
+  it('keeps the hash search when only horizontal neighbors repeat', async () => {
+    const width = 400
+    const data = new Uint8Array(width * 320 * 4)
+    let seed = 23
+    for (let y = 0; y < 320; y++) {
+      for (let x = 0; x < width; x++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const i = (y * width + x) * 4
+        if (x & 1) data.copyWithin(i, i - 4, i)
+        else {
+          const shade = x + y + (seed >>> 31)
+          data.set([shade + ((seed >>> 8) & 31), shade, shade + ((seed >>> 16) & 31), 255], i)
+        }
+      }
+    }
+    // Checking only the mean of both directions gave 127,052 bytes.
+    const file = await roundTrip(data, width, 4)
+    expect(file.length).toBeLessThanOrEqual(123268)
+  })
+
   // Byte counts from encoding each page both ways at effort 4.
   it.each([
     { width: 512, height: 384, photo: 24, prediction: 28204, direct: 32704 },
