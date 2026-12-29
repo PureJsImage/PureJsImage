@@ -809,6 +809,20 @@ describe('convert outputs', () => {
     }
   })
 
+  it('keeps strict and partial decodes separate in either recipe order', async () => {
+    const cut = files.jpeg.subarray(0, Math.floor(files.jpeg.length * 0.8))
+    const strict = { format: 'jpeg', width: 60 } as const
+    const partial = { format: 'png', tolerantDecoding: 'partial' } as const
+    expect((await convert(cut, partial)).changes).toContainEqual(
+      expect.objectContaining({ code: 'SOURCE_SHORTENED' }),
+    )
+    for (const recipes of [
+      { partial, strict },
+      { strict, partial },
+    ])
+      await expect(convertMany(cut, recipes)).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
   it('reports partial writes on a damaged photo and leaves source errors alone', async () => {
     const recipe = { format: 'jpeg', width: 60 } as const
     const maxManagedBytes = 16 << 20

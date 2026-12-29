@@ -455,6 +455,7 @@ export async function convertPhotos(
       !plan.animated &&
       !recipe.region &&
       !file.codec[sourceFacts]?.normalizeDepth &&
+      (!shared.length || shared[0]?.plan.recipe.tolerantDecoding === recipe.tolerantDecoding) &&
       (shared[0]?.plan.frame ?? plan.frame) === plan.frame &&
       (shared[0]?.plan.recipe.dataset ?? 0) === (recipe.dataset ?? 0)
     )
