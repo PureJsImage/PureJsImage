@@ -6,8 +6,8 @@ set -eu
 unset CDPATH
 
 # The release on npm and its hash. After a release, run: node scripts/pin-sandboxes.ts VERSION
-version=0.32.0
-integrity=sha512-dzDSM3KcOe7up1YuGBSeCf3UCMjIITVo4tdum52wJF/R2dAuCzwmttUFbb9qms2TF1KFgUbjx3wnnkS3Cmi+3w==
+version=0.33.0
+integrity=sha512-ttn9hU3CrP4cqDnb94Cx9uqQ7bKDr4e/6aZnqmyMfs0r5ngsmqeURUHTXFInMw527YPuG/ks3Z4HmLzXf543wg==
 
 usage() {
   cat <<EOF
