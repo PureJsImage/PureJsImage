@@ -428,13 +428,16 @@ function saved(
   steps?: readonly OperationJsonObject[],
 ) {
   const { choose, accept, width, height, maxPixels, fit: _fit, ...rest } = request.recipe
-  const recipe: ConvertRecipe = {
-    version: 1,
+  const chosen = {
+    version: 1 as const,
     ...rest,
     ...(accept && !output.format ? { accept } : {}),
     ...size,
     ...output,
   }
+  // A quality for a list of formats does not apply when PNG or GIF wins.
+  if (chosen.format === 'png' || chosen.format === 'gif') delete chosen.quality
+  const recipe: ConvertRecipe = chosen
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs, open: selection } = toProgram(recipe)
