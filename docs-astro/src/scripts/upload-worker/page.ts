@@ -1,3 +1,4 @@
+import { highlightTypeScript } from '../../utils/highlight-typescript.ts'
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import type { Reply, Report, RequestData } from './library.ts'
 import { defaults, exampleCode, type Host, hosts, maxFile, type Settings } from './settings.ts'
@@ -12,6 +13,17 @@ function add(parent: HTMLElement, tag: string, text = '') {
   node.textContent = text
   parent.append(node)
   return node
+}
+function size(n: number) {
+  return n >= 1000000
+    ? `${Number((n / 1000000).toFixed(2))} MB`
+    : `${Number((n / 1000).toFixed(n < 10000 ? 1 : 0))} kB`
+}
+function address(id?: string) {
+  const url = new URL(location.href)
+  if (id) url.searchParams.set('example', id)
+  else url.searchParams.delete('example')
+  if (url.href !== location.href) history.pushState(null, '', url)
 }
 export function startUpload() {
   const gallery = el('gallery'),
@@ -40,7 +52,7 @@ export function startUpload() {
     host: Host = 'Browser',
     choice: Settings = { ...defaults }
   function code() {
-    el('snippet').textContent = exampleCode(choice, host)
+    el('snippet').innerHTML = highlightTypeScript(exampleCode(choice, host))
     el('copy').textContent = 'Copy code'
     for (const button of el('hosts').querySelectorAll('button'))
       button.setAttribute('aria-pressed', String(button.textContent === host))
@@ -73,7 +85,18 @@ export function startUpload() {
     loading?.abort()
     loading = undefined
     for (const address of urls.splice(0)) URL.revokeObjectURL(address)
-    for (const id of ['before', 'after', 'outputs', 'bars', 'strip', 'legend'])
+    for (const id of [
+      'before',
+      'after',
+      'outputs',
+      'bars',
+      'strip',
+      'legend',
+      'embedded',
+      'kept',
+      'lost',
+      'exact',
+    ])
       el(id).replaceChildren()
     progress.hidden = true
     report.removeAttribute('aria-busy')
@@ -94,6 +117,7 @@ export function startUpload() {
     code()
   }
   function back() {
+    address()
     reset()
     ;(selected ?? pick)?.focus()
   }
@@ -107,7 +131,7 @@ export function startUpload() {
     reset(text)
     el('failure').scrollIntoView({ block: 'center' })
   }
-  function show(target: string, blob: Blob, alt: string) {
+  function show(target: string | HTMLElement, blob: Blob, alt: string) {
     const media = blob.type === 'video/mp4' ? document.createElement('video') : new Image()
     if (media instanceof HTMLVideoElement) {
       media.controls = true
@@ -116,36 +140,175 @@ export function startUpload() {
       media.setAttribute('aria-label', alt)
     } else media.alt = alt
     media.src = url(blob)
-    el(target).append(media)
+    const container = typeof target === 'string' ? el(target) : target
+    container.append(media)
+  }
+  function reveal(file: File, button: HTMLElement) {
+    const reader = new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
+    active = reader
+    reader.onmessage = (event: MessageEvent<unknown>) => {
+      if (reader !== active || !isDedicatedWorkerMessage(event)) return
+      const v = event.data
+      reader.terminate()
+      active = undefined
+      button.textContent =
+        v && typeof v === 'object' && 'point' in v && typeof v.point === 'string'
+          ? v.point
+          : 'Position unavailable'
+      button.onclick = null
+    }
+    reader.postMessage({ reveal: file })
+  }
+  function square(target: string, value: number, scale: number) {
+    const group = add(el(target), 'div')
+    group.className = 'square'
+    const block = add(group, 'div')
+    block.style.width = `${Math.sqrt(value / scale) * 100}%`
+    add(group, 'strong', size(value))
   }
   function paint(r: Report, file: File, first: boolean) {
     if (!pages) return
+    choice.format = r.format
+    choice.tall = r.tall
+    const select = controls?.querySelector('select')
+    if (select) select.value = choice.format
+    code()
     report.hidden = settings.hidden = use.hidden = false
     gate.hidden = progress.hidden = true
     report.removeAttribute('aria-busy')
     const label = selected?.querySelector('strong')?.textContent ?? file.name
     const count = r.source.pages ?? 1
     const pageLabel = count > 1 ? ` · Page ${(choice.frame ?? 1) + 1}` : ''
-    el('heading').textContent = label
-    el('finding').textContent = r.refused && !r.comparison ? r.refused : r.message
-    el('method').textContent = r.label
-    const last = r.outputs.at(-1)
-    el('afterTitle').textContent = last
-      ? `Your ${choice.format.toUpperCase()} · ${last.width} × ${last.height}${pageLabel}`
-      : 'No output'
-    if (last) show('after', r.still ?? last.blob, `Converted ${label}`)
-    else add(el('after'), 'p', r.comparison ? r.refused : 'No copy was saved.')
-    if (r.comparison) show('before', r.comparison, r.label)
-    else
-      add(
-        el('before'),
-        'p',
-        r.simple ?? (r.refused ? 'Cannot promise a fit' : 'No visible change to compare.'),
-      )
     const { format, declared, stored, width, height, orientation, bitDepth, frames } = r.source
+    const name = { webp: 'WebP', jpeg: 'JPEG', avif: 'AVIF' }[choice.format]
+    const last = r.outputs.at(-1)
+    const turned = orientation && orientation > 1
+    const before = turned
+      ? orientation >= 5
+        ? ', on its side'
+        : ', rotated'
+      : r.mode === 'gps'
+        ? ', with GPS'
+        : ''
+    const after = turned ? ', upright' : r.mode === 'extra' ? ', main picture' : ''
+    const dropped = r.cameraTagsRemoved
+    el('heading').textContent = label
+    el('answer').textContent =
+      `${format}, ${size(file.size)}${before} → ${last ? `${name}, ${size(last.blob.size)}${after}${dropped ? ', no camera tags' : ''}` : 'No copy'}`
+    el('finding').textContent = r.refused && !r.comparison ? r.refused : r.message
+    el('step').textContent =
+      r.mode === 'extra'
+        ? 'Also inside this file'
+        : r.mode === 'browser'
+          ? 'What <img> shows'
+          : 'A simple upload handler'
+    el('method').textContent = r.label
+    el('afterTitle').textContent = last
+      ? r.precise
+        ? '16-bit PNG for editing'
+        : `Your ${name} · ${last.width} × ${last.height}${pageLabel}`
+      : 'No output'
+    const slider = document.querySelector<HTMLInputElement>('#slider')
+    const pair = el('pair')
+    pair.classList.toggle('split', !!r.divider)
+    pair.classList.toggle('clear', !!r.transparent)
+    pair.classList.toggle('zoom', r.mode === 'detail')
+    if (slider) {
+      slider.hidden = !r.divider
+      slider.value = '50'
+      pair.style.setProperty('--divide', '50%')
+      slider.oninput = () => pair.style.setProperty('--divide', `${slider.value}%`)
+    }
+    const full = width && height ? width * height * 4 : 0
+    const measure =
+      r.mode === 'memory' ? r.required : r.mode === 'file' ? last?.blob.size : undefined
+    if (measure && last) {
+      const n = r.mode === 'memory' ? full : file.size
+      square('before', n, Math.max(n, measure))
+      square('after', measure, Math.max(n, measure))
+      el('afterTitle').textContent =
+        r.mode === 'memory' ? 'This conversion, at most' : `Your ${name} file`
+    } else {
+      if (last) show('after', r.alternate ?? r.still ?? last.blob, `Converted ${label}`)
+      else add(el('after'), 'p', r.comparison ? r.refused : 'No copy was saved.')
+      if (r.comparison) show('before', r.comparison, r.label || 'Browser preview')
+      else if (r.signature) {
+        const hex = add(el('before'), 'div')
+        hex.className = 'signature'
+        add(hex, 'strong', 'JPEG starts with')
+        add(hex, 'code', 'FF D8 FF')
+        add(hex, 'strong', 'This file starts with')
+        const grid = add(hex, 'div')
+        for (const letters of [false, true])
+          for (const [i, b] of r.signature.entries()) {
+            add(
+              grid,
+              i < 4 || i >= 8 ? 'mark' : 'span',
+              letters
+                ? b >= 32 && b <= 126
+                  ? String.fromCharCode(b)
+                  : '·'
+                : b.toString(16).toUpperCase().padStart(2, '0'),
+            )
+          }
+      } else if (r.mode === 'memory') square('before', full, full)
+      else if (r.mode === 'browser') {
+        const frame = add(el('before'), 'p', `This browser cannot show a ${format} file.`)
+        frame.className = 'missing'
+      } else add(el('before'), 'p', 'No comparison available.')
+    }
+    if (r.mode === 'detail' && r.jpegBytes && last) {
+      el('method').textContent = `JPEG · ${size(r.jpegBytes)}`
+      el('afterTitle').textContent = `Your ${name} · ${size(last.blob.size)}`
+      add(el('exact'), 'li', `JPEG comparison · ${bytes(r.jpegBytes)}`)
+    }
+    if (r.tags) {
+      const flag = add(el('before'), 'div')
+      flag.className = 'badge'
+      if (selected) flag.textContent = r.tags.join(' · ')
+      else {
+        add(flag, 'span', 'This photo says where it was taken')
+        const b = add(flag, 'button', 'Show the position')
+        b.setAttribute('aria-live', 'polite')
+        b.onclick = () => reveal(file, b)
+      }
+      if (dropped) add(el('after'), 'div', 'No camera tags').className = 'badge'
+    }
+    if (r.precise) {
+      const save = document.createElement('a')
+      save.href = url(r.precise)
+      save.download = 'editing.png'
+      save.textContent = 'Download 16-bit PNG'
+      el('finding').append(' ', save)
+    }
+    for (const item of r.embedded) {
+      const figure = add(el('embedded'), 'div')
+      show(figure, item.blob, item.label)
+      add(figure, 'span', item.label)
+    }
+    el('summary').hidden = !last
+    if (last) {
+      const changes = Array.from(new Set(r.outputs.flatMap((o) => o.changes)))
+      const lost = new Set(r.losses)
+      add(
+        el('kept'),
+        'li',
+        count > 1
+          ? `Page ${(choice.frame ?? 1) + 1}`
+          : r.keepsAnimation
+            ? 'Animation'
+            : turned
+              ? 'Upright picture'
+              : 'Main picture',
+      )
+      if (r.transparent) add(el('kept'), 'li', 'Transparency')
+      if (!lost.size) lost.add('No additional loss reported')
+      for (const item of lost) add(el('lost'), 'li', item)
+      for (const change of changes) add(el('exact'), 'li', change)
+    }
+    add(el('exact'), 'li', `Original · ${bytes(file.size)}`)
     el('facts').textContent = [
       format,
-      r.parts.length && bytes(r.source.bytes),
       declared ? `Declared ${declared.mimeType}` : 'No declared type',
       stored && `${stored.width} × ${stored.height} stored`,
       orientation && orientation > 1 && `Orientation ${orientation}`,
@@ -158,7 +321,8 @@ export function startUpload() {
     ]
       .filter(Boolean)
       .join(' · ')
-    const parts = r.parts.length ? r.parts : [{ label: format, bytes: r.source.bytes }]
+    const parts = r.parts
+    el('strip').hidden = !parts.length
     for (const [i, part] of parts.entries()) {
       const segment = add(el('strip'), 'span')
       segment.className = 'segment'
@@ -183,35 +347,51 @@ export function startUpload() {
       pages.value = '1'
       code()
     }
+    const max = Math.max(...r.outputs.map((o) => Math.max(o.width, o.height)))
     for (const out of r.outputs) {
       const row = add(el('outputs'), 'section')
-      add(row, 'strong', `${out.width} × ${out.height}`)
-      add(row, 'span', bytes(out.blob.size))
+      const preview = add(row, 'div')
+      const image = new Image()
+      image.alt = `${out.name} ${name}`
+      const download = url(out.blob)
+      image.src =
+        r.still && matchMedia('(prefers-reduced-motion: reduce)').matches ? url(r.still) : download
+      image.style.width = `${(out.width / max) * 100}%`
+      preview.append(image)
+      add(row, 'strong', `${out.width} × ${out.height} · ${size(out.blob.size)}`)
+      add(el('exact'), 'li', `${out.name} · ${bytes(out.blob.size)}`)
       const link = document.createElement('a')
-      link.href = url(out.blob)
+      link.href = download
       link.download = `${out.name}.${choice.format}`
       link.textContent = `Download ${out.name}`
       row.append(link)
-      if (out.changes.length) add(row, 'p', out.changes.join(' '))
     }
     const bound = r.required
+    el('boundNote').hidden = bound === undefined
     el('plan').textContent =
-      (bound !== undefined
-        ? `Upper bound for the largest copy is ${bytes(bound)}. `
-        : 'No known upper bound for the largest copy. ') +
-      (choice.limit ? `Limit of ${choice.limit} MiB per conversion. ` : 'No memory limit set. ') +
-      r.path
-    for (const tier of [128, 256, 512]) {
-      const row = add(el('bars'), 'div')
-      add(row, 'span', `${tier} MiB`)
-      const track = add(row, 'div')
-      track.className = 'track'
-      if (bound !== undefined) {
+      bound === undefined
+        ? 'The library has no upper bound for this conversion yet.'
+        : `Upper bound for the largest copy is ${bytes(bound)}. ${choice.limit ? `Limit of ${choice.limit} MiB per copy. ` : ''}${r.path}`
+    if (bound !== undefined) {
+      const bar = (label: string, n: number) => {
+        const row = add(el('bars'), 'div')
+        add(row, 'span', label)
+        const track = add(row, 'div')
+        track.className = 'track'
         const fill = add(track, 'div')
         fill.className = 'fill'
-        fill.style.width = `${Math.min(100, (bound / (tier * 1024 ** 2)) * 100)}%`
+        fill.style.width = `${(100 * n) / Math.max(full, bound)}%`
+        add(row, 'strong', size(n))
       }
-      add(row, 'span', bound === undefined ? 'Unknown' : bound > tier * 1024 ** 2 ? 'Over' : 'Fits')
+      if (full) bar('All pixels of this picture', full)
+      bar('This conversion, at most', bound)
+      add(
+        el('bars'),
+        'p',
+        [128, 256, 512]
+          .map((t) => `${t} MiB · ${bound > t * 1024 ** 2 ? 'Over' : 'Fits'}`)
+          .join('     '),
+      )
     }
     reserveSpace(false)
     if (first) {
@@ -229,7 +409,7 @@ export function startUpload() {
     const file = source
     if (!file) return
     working('Reading the file')
-    const worker = new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
+    const worker = active ?? new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
     active = worker
     worker.onerror = () => {
       if (active === worker)
@@ -243,16 +423,18 @@ export function startUpload() {
         working(data.stage)
         return
       }
-      worker.terminate()
-      active = undefined
       progress.hidden = true
       if ('consent' in data) {
         gate.hidden = false
         gate.querySelector('h2')?.focus()
-      } else if ('error' in data) failure(`Could not make these copies. ${data.error}`)
+        return
+      }
+      worker.terminate()
+      active = undefined
+      if ('error' in data) failure(`Could not make these copies. ${data.error}`)
       else paint(data.report, file, first)
     }
-    worker.postMessage({ file, settings: choice } satisfies RequestData)
+    worker.postMessage({ file, settings: choice, first } satisfies RequestData)
   }
   el('allow').onclick = () => {
     choice.heic = true
@@ -271,6 +453,7 @@ export function startUpload() {
       limit: Number(form.get('limit')),
       metadata: form.get('metadata') === 'basic' ? 'basic' : 'none',
       heic: choice.heic,
+      tall: choice.tall ?? false,
       ...(pages.length ? { frame: Number(pages.value) } : {}),
     }
     el('quality').textContent = String(choice.quality)
@@ -279,6 +462,7 @@ export function startUpload() {
     timer = window.setTimeout(() => run(false), 300)
   }
   function choose(files: FileList | null) {
+    address()
     selected = undefined
     reset()
     const file = files?.[0]
@@ -308,11 +492,13 @@ export function startUpload() {
     button.onclick = async () => {
       reset()
       selected = button
+      address(button.dataset.id)
       const { url, name, type, bytes } = button.dataset
       if (!url || !name || !type) return
       const controller = new AbortController()
       loading = controller
       working('Opening example')
+      active = new Worker(new URL('./entry.ts', import.meta.url), { type: 'module' })
       use.hidden = true
       window.scrollTo({ top: 0, behavior: 'instant' })
       try {
@@ -342,4 +528,17 @@ export function startUpload() {
       }
     }
   }
+  function follow() {
+    const id = new URL(location.href).searchParams.get('example')
+    const button = Array.from(gallery.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.dataset.id === id,
+    )
+    if (button) button.click()
+    else {
+      selected = undefined
+      reset()
+    }
+  }
+  window.addEventListener('popstate', follow)
+  follow()
 }

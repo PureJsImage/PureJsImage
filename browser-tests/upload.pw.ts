@@ -124,6 +124,7 @@ test('only previews load at first and HEIC needs a new choice on every file', as
   expect(requests.some((url) => /\/heic-[\w-]+\.js/.test(url))).toBe(false)
   await page.locator('#allow').click()
   await expect(page.locator('#outputs a')).toHaveCount(3)
+  await expect(page.locator('#embedded img')).toHaveCount(1)
   await page.locator('#pick').setInputFiles('docs-astro/public/demo-data/upload/galaxy.heic')
   await expect(page.locator('#allow')).toBeVisible()
   expect(
@@ -148,7 +149,7 @@ test('replacement, cancellation, page selection and refused limits', async ({ pa
   await page.locator('[data-id=fax]').click()
   await expect(page.locator('#afterTitle')).toContainText('Page 2')
   await page.locator('[name=page]').selectOption({ value: '0' })
-  await expect(page.locator('#snippet')).toContainText('"frame":0')
+  await expect(page.locator('#snippet')).toContainText('frame: 0')
   await expect(page.locator('#outputs a')).toHaveCount(3)
   await expect(page.locator('#heading')).toHaveText('Two-page fax')
   await expect(page.locator('#afterTitle')).toContainText('Page 1')
@@ -159,32 +160,58 @@ test('the examples and instructions work without scripts', async ({ browser }) =
     viewport: { width: 320, height: 750 },
   })
   await page.goto(route)
-  await expect(page.locator('#gallery img')).toHaveCount(20)
+  await expect(page.locator('#gallery img')).toHaveCount(40)
+  await expect(page.locator('#more tbody a')).toHaveCount(20)
   await expect(page.locator('#snippet')).toContainText('convertMany')
   await expect(page.locator('#drop')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await page.close()
 })
 
-test('all examples show a result and the interrupted scan has no download', async ({ page }) => {
-  await page.goto(route)
-  const buttons = page.locator('#gallery button')
-  await expect(buttons).toHaveCount(20)
-  for (const button of await buttons.all()) {
-    const id = await button.getAttribute('data-id')
-    if (id === 'heic') continue
-    await button.click()
-    await expect(page.locator('#report'), id ?? '').toBeVisible({ timeout: 30000 })
-    await expect(page.locator('#progress')).toBeHidden()
-    await expect(page.locator('#outputs a')).toHaveCount(id === 'cut' ? 0 : 3)
-    if (id === 'motion') await expect(page.locator('#before video')).toHaveCount(1)
-    if (
-      ['apng', 'adobe', 'sideways', 'p3', 'logo', 'cut', 'fax', 'depth', 'hdr'].includes(id ?? '')
-    )
-      await expect(page.locator('#before img')).toHaveCount(1)
-    await page.locator('#back').click()
-  }
-})
+for (const first of [0, 5, 10, 15])
+  test(`examples ${first + 1} to ${first + 5} show the comparison and valid downloads`, async ({
+    page,
+  }) => {
+    await page.goto(route)
+    const buttons = page.locator('#gallery button')
+    await expect(buttons).toHaveCount(20)
+    for (const button of (await buttons.all()).slice(first, first + 5)) {
+      const id = await button.getAttribute('data-id')
+      if (id === 'heic') continue
+      await button.click()
+      await expect(page.locator('#report'), id ?? '').toBeVisible({ timeout: 30000 })
+      await expect(page.locator('#progress')).toBeHidden()
+      await expect(page.locator('#outputs a')).toHaveCount(id === 'cut' ? 0 : 3)
+      await expect(page.locator('#before > *').first()).toBeVisible()
+      await expect(page.locator('#after > *').first()).toBeVisible()
+      await expect(page.locator('#answer')).toContainText('→')
+      expect(new URL(page.url()).searchParams.get('example')).toBe(id)
+      if (['psd', 'fax', 'raw'].includes(id ?? '')) {
+        await expect(page.locator('#step')).toHaveText('What <img> shows')
+        await expect(page.locator('#embedded img')).toHaveCount(id === 'raw' ? 1 : 2)
+      }
+      if (['motion', 'depth', 'hdr'].includes(id ?? ''))
+        await expect(page.locator('#step')).toHaveText('Also inside this file')
+      if (id === 'sunrise')
+        await expect(page.getByRole('link', { name: 'Download 16-bit PNG' })).toBeVisible()
+      if (id === 'renamed') await expect(page.locator('#before mark')).toHaveCount(16)
+      if (id === 'screen')
+        await expect(page.locator('#before img')).toHaveJSProperty('naturalWidth', 720)
+      if (id === 'large' || id === 'bmp') await expect(page.locator('.square')).toHaveCount(2)
+      if (['p3', 'adobe', 'logo', 'sunrise'].includes(id ?? ''))
+        await expect(page.locator('#slider')).toBeVisible()
+      if (id === 'print' && page.context().browser()?.browserType().name() === 'chromium')
+        await expect(page.locator('#method')).toHaveText('Adobe marker removed')
+      if (id === 'sideways')
+        await expect(page.locator('#answer')).toHaveText(
+          'JPEG, 35 kB, on its side → WebP, 16 kB, upright, no camera tags',
+        )
+      if (id === 'motion') await expect(page.locator('#before video')).toHaveCount(1)
+      if (['apng', 'adobe', 'sideways', 'p3', 'logo', 'cut', 'depth', 'hdr'].includes(id ?? ''))
+        await expect(page.locator('#before img')).toHaveCount(1)
+      await page.locator('#back').click()
+    }
+  })
 
 test('small and large screens keep the controls, comparisons and code in view', async ({
   page,
@@ -198,11 +225,17 @@ test('small and large screens keep the controls, comparisons and code in view', 
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(() => window.scrollTo(0, 0))
-      await expect(page.locator('[data-id=hdr] img')).toBeInViewport()
+      await expect(page.locator('[data-id=sideways] img').first()).toBeInViewport()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
       await page.locator('[data-id=position]').press('Enter')
       await expect(page.locator('#heading')).toBeFocused()
-      await expect(page.locator('#before')).toContainText('position is still')
+      await expect(page.locator('#before')).toContainText('Position · Date · Camera')
+      const lines = await page
+        .locator('#answer')
+        .evaluate((node) =>
+          Math.round(node.clientHeight / parseFloat(getComputedStyle(node).lineHeight)),
+        )
+      expect(lines).toBeLessThanOrEqual(width >= 768 ? 1 : 3)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
       await page.locator('#back').click()
       await expect(page.locator('[data-id=position]')).toBeFocused()
@@ -217,7 +250,7 @@ test('format, quality and a known bound follow the latest settings', async ({ pa
   await page.locator('[name=limit]').selectOption('128')
   await expect(page.locator('#outputs a')).toHaveCount(3)
   await expect(page.locator('#plan')).toContainText('Upper bound')
-  await expect(page.locator('#bars .fill')).toHaveCount(3)
+  await expect(page.locator('#bars .fill')).toHaveCount(2)
   for (const bar of await page.locator('#bars .fill').all()) await expect(bar).toBeVisible()
   await expect(page.locator('#snippet')).toHaveText(
     exampleCode({ ...defaults, quality: 72, format: 'jpeg', limit: 128 }, 'Browser'),
@@ -247,7 +280,7 @@ test('a dropped file named position.jpg shows only what its pixels and tags supp
   await expect(page.getByRole('heading', { name: 'position.jpg' })).toBeFocused()
   await expect(page.locator('#facts')).toContainText('Orientation 6')
   await expect(page.locator('#facts')).not.toContainText('position')
-  await expect(page.getByRole('img', { name: 'Ignore orientation' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Orientation tag removed' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Download large' })).toBeVisible()
   expect(sent).toEqual([])
   await page
@@ -255,4 +288,21 @@ test('a dropped file named position.jpg shows only what its pixels and tags supp
     .setInputFiles({ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('bad') })
   await expect(page.locator('#failure')).toContainText('Could not make')
   await expect(page.locator('#outputs a')).toHaveCount(0)
+})
+
+test('share a comparison and reveal a local position only by choice', async ({ page }) => {
+  await page.goto(`${route}?example=adobe`)
+  const slider = page.getByRole('slider', { name: 'Compare pictures' })
+  await expect(slider).toHaveValue('50')
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveValue('51')
+  await expect(page.locator('#bars .fill')).toHaveCount(0)
+  await page.locator('#pick').setInputFiles('docs-astro/public/demo-data/upload/position.jpg')
+  await expect(page.locator('#before')).toContainText('This photo says where it was taken')
+  expect(new URL(page.url()).search).toBe('')
+  await expect(page.locator('body')).not.toContainText('0.00000°')
+  await page.getByRole('button', { name: 'Show the position' }).click()
+  await expect(page.locator('#before')).toContainText('0.00000° N, 0.00000° E')
+  await page.locator('#back').click()
+  await expect(page.locator('body')).not.toContainText('0.00000°')
 })
