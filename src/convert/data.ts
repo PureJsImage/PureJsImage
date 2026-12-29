@@ -645,7 +645,8 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
   const finished = format
     ? { ...output, ...(isPictureFormat(format) ? first : { format }) }
     : outputOf(recipe)
-  const changes = [...request.changes, ...place.changes]
+  // Preparing the policy can add what a data output cannot keep.
+  const changes = [...job.request.changes, ...place.changes]
   const { full = input.image, level, planes } = place
   const region = recipe.region ?? { x: 0, y: 0, width: full.width, height: full.height }
   const pictures = !format || isPictureFormat(format)

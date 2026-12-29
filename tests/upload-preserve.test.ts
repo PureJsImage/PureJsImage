@@ -40,6 +40,10 @@ describe('metadata on upload', () => {
         expect.objectContaining({ code: 'METADATA_DROPPED', because: 'metadata' }),
       )
       expect(result.bytes).toEqual((await convert(input, { format })).bytes)
+      const plan = await explainConvert(input, { format, metadata: 'basic' })
+      expect(plan.changes).toContainEqual(
+        expect.objectContaining({ code: 'METADATA_DROPPED', because: 'metadata' }),
+      )
       if (format === 'tiff') {
         const info = await sharp(result.bytes).metadata()
         expect(info.exif).toBeUndefined()
