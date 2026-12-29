@@ -197,8 +197,7 @@ describe('streaming resize', () => {
     expect(releases).toBe(1)
   })
 
-  it('preserves Lanczos rounding and contain padding on decoder-guaranteed opaque RGBA', async () => {
-    const width = 41
+  it.each([41, 54])('preserves opaque Lanczos rounding and padding at width %i', async (width) => {
     const height = 27
     const data = Uint8Array.from({ length: width * height * 4 }, (_, i) =>
       i % 4 === 3 ? 255 : (i * 97 + (i >>> 5) * 113) & 255,
@@ -212,7 +211,7 @@ describe('streaming resize', () => {
         height,
         'rgba8',
         {
-          width: 22,
+          width: width === 54 ? 30 : 22,
           height: 19,
           fit: 'contain',
           background: '#20408070',
@@ -226,6 +225,31 @@ describe('streaming resize', () => {
       return output
     }
     expect(await resized(true)).toEqual(await resized(false))
+  })
+
+  it.each([256, 512])('rounds full opaque boxes of width %i across blocks', async (width) => {
+    const row = new Uint8Array(width * 4).fill(255)
+    for (let x = 0; x < width; x++) {
+      row[x * 4 + 1] = x & 1
+      row[x * 4 + 2] = 128
+    }
+    async function* input(): AsyncGenerator<PixelBlock> {
+      for (let y = 0; y < 2; y++) {
+        yield { x: 0, y, width, height: 1, stride: width * 4, format: 'rgba8', data: row }
+      }
+    }
+    const resize = createResizeTransform(
+      width,
+      2,
+      'rgba8',
+      { width: 1, height: 1, fit: 'fill' },
+      undefined,
+      undefined,
+      true,
+    )
+    const output: number[] = []
+    for await (const block of resize.apply(input())) output.push(...block.data)
+    expect(output).toEqual([255, 1, 128, 255])
   })
 
   it('includes the wide Lanczos footprints beside an exact sample', async () => {

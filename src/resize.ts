@@ -1041,6 +1041,7 @@ const accumulateBoxRow = (
   format: PixelFormat,
   factorX: number,
   sums: Float64Array,
+  opaque: boolean,
 ): void => {
   let i = 0
   if (format === 'gray8') {
@@ -1071,6 +1072,25 @@ const accumulateBoxRow = (
     return
   }
   const pixels = pixelView(source)
+  // Each 16-bit lane can hold 256 samples without carrying into the next.
+  if (opaque) {
+    for (let j = 0; j < sums.length; j += 4) {
+      let rb = 0
+      let green = 0
+      const end = i + factorX * 4
+      while (i < end) {
+        const pixel = pixels.getUint32(i, true)
+        rb += pixel & 0xff00ff
+        green += (pixel >>> 8) & 255
+        i += 4
+      }
+      sums[j] = (sums[j] ?? 0) + (rb & 65535)
+      sums[j + 1] = (sums[j + 1] ?? 0) + green
+      sums[j + 2] = (sums[j + 2] ?? 0) + (rb >>> 16)
+      sums[j + 3] = (sums[j + 3] ?? 0) + factorX * 255
+    }
+    return
+  }
   for (let outputOffset = 0; outputOffset < sums.length; outputOffset += 4) {
     const last = i + factorX * 4
     let redAlpha = 0
@@ -1096,12 +1116,12 @@ const accumulateBoxRow = (
 // Keep byte() for weighted colors. Adding 0.5 can round a value just below 0.5 up to 1.
 const writeBoxRow = (
   sums: Float64Array | Uint32Array,
-  format: PixelFormat,
+  weighted: boolean,
   area: number,
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  if (format !== 'rgba8') {
+  if (!weighted) {
     for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
     return
   }
@@ -1123,6 +1143,7 @@ const boxShrinkBlocks = async function* (
   format: PixelFormat,
   factorX: number,
   factorY: number,
+  opaque: boolean,
   accelerator?: ImageResizeAccelerator,
 ): AsyncGenerator<PixelBlock> {
   // boxShrinkFactor selects only exact divisors, so all groups are full.
@@ -1187,7 +1208,7 @@ const boxShrinkBlocks = async function* (
                 if (factorX === 2) accumulateBoxRowRgb8x2(source, sums)
                 else accumulateBoxRowRgb8x4(source, sums)
               } else {
-                accumulateBoxRow(source, format, factorX, sums)
+                accumulateBoxRow(source, format, factorX, sums, opaque)
               }
             }
             sourceY += 1
@@ -1203,7 +1224,13 @@ const boxShrinkBlocks = async function* (
               }
             }
             if (!box) {
-              writeBoxRow(sums, format, factorX * rowsInGroup, block, blockHeight * outputStride)
+              writeBoxRow(
+                sums,
+                format === 'rgba8' && !opaque,
+                factorX * rowsInGroup,
+                block,
+                blockHeight * outputStride,
+              )
             }
             rowsInGroup = 0
           }
@@ -1471,7 +1498,7 @@ const horizontalRgbKernel =
         output[offset + 5] = blueB
       }
     }
-    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output, 3)
+    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output)
   }
 
 const horizontalIndexedRgb = (
@@ -1480,7 +1507,6 @@ const horizontalIndexedRgb = (
   stop: number,
   axis: AxisCoefficients,
   output: Float32Array,
-  stride: 3 | 4,
 ): void => {
   for (let x = start; x < stop; x += 1) {
     const first = axis.offsets[x] ?? 0
@@ -1489,48 +1515,7 @@ const horizontalIndexedRgb = (
     let green = 0
     let blue = 0
     for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * stride
-      const weight = axis.weights[sampleIndex] ?? 0
-      red += (source[sourceOffset] ?? 0) * weight
-      green += (source[sourceOffset + 1] ?? 0) * weight
-      blue += (source[sourceOffset + 2] ?? 0) * weight
-    }
-    const outputOffset = x * stride
-    output[outputOffset] = red
-    output[outputOffset + 1] = green
-    output[outputOffset + 2] = blue
-  }
-}
-
-const hasContiguousSamples = (axis: AxisCoefficients): boolean => {
-  for (let x = 1; x < axis.offsets.length; x += 1) {
-    const end = axis.offsets[x] ?? 0
-    for (let k = (axis.offsets[x - 1] ?? 0) + 1; k < end; k += 1) {
-      if (axis.indices[k] !== (axis.indices[k - 1] ?? 0) + 1) return false
-    }
-  }
-  return true
-}
-
-// The plan has verified that each filter interval addresses adjacent RGBA pixels.
-const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
-  for (let x = start; x < stop; x += 1) {
-    const first = axis.offsets[x] ?? 0
-    const last = axis.offsets[x + 1] ?? first
-    let red = 0
-    let green = 0
-    let blue = 0
-    let sourceOffset = (axis.indices[first] ?? 0) * 4
-    let sampleIndex = first
-    for (; sampleIndex + 1 < last; sampleIndex += 2) {
-      const a = axis.weights[sampleIndex] ?? 0
-      const b = axis.weights[sampleIndex + 1] ?? 0
-      red = red + (source[sourceOffset] ?? 0) * a + (source[sourceOffset + 4] ?? 0) * b
-      green = green + (source[sourceOffset + 1] ?? 0) * a + (source[sourceOffset + 5] ?? 0) * b
-      blue = blue + (source[sourceOffset + 2] ?? 0) * a + (source[sourceOffset + 6] ?? 0) * b
-      sourceOffset += 8
-    }
-    if (sampleIndex < last) {
+      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 3
       const weight = axis.weights[sampleIndex] ?? 0
       red += (source[sourceOffset] ?? 0) * weight
       green += (source[sourceOffset + 1] ?? 0) * weight
@@ -1540,6 +1525,32 @@ const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output
     output[outputOffset] = red
     output[outputOffset + 1] = green
     output[outputOffset + 2] = blue
+  }
+}
+
+// Only read alpha when deciding whether the source row is opaque. Load
+// all three colors together, even when zero weights leave gaps in a window.
+const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
+  const pixels = pixelView(source)
+  const { indices, weights, offsets } = axis
+  const step = output.length / (offsets.length - 1)
+  let target = start * step
+  let tap = offsets[start] ?? 0
+  for (let x = start; x < stop; x++, target += step) {
+    const end = offsets[x + 1] ?? 0
+    let red = 0
+    let green = 0
+    let blue = 0
+    for (; tap < end; tap++) {
+      const pixel = pixels.getUint32((indices[tap] ?? 0) * 4, true)
+      const weight = weights[tap] ?? 0
+      red += (pixel & 255) * weight
+      green += ((pixel >>> 8) & 255) * weight
+      blue += ((pixel >>> 16) & 255) * weight
+    }
+    output[target] = red
+    output[target + 1] = green
+    output[target + 2] = blue
   }
 }
 
@@ -1656,7 +1667,7 @@ const writeRgbaSingles = (
 }
 
 const horizontalOpaqueRgba: HorizontalKernel = (source, start, stop, axis, output): void => {
-  horizontalIndexedRgb(source, start, stop, axis, output, 4)
+  horizontalOpaqueRgb(source, start, stop, axis, output)
   for (let alpha = start * 4 + 3; alpha < stop * 4; alpha += 4) output[alpha] = 255
 }
 
@@ -1989,8 +2000,7 @@ const resizedBlocks = async function* (
     plan.kernel,
     cache,
   )
-  const contiguousOpaque = opaqueRgba8 && hasContiguousSamples(horizontal)
-  const sourceChannels = contiguousOpaque ? 3 : channels(sourceFormat)
+  const sourceChannels = opaqueRgba8 ? 3 : channels(sourceFormat)
   const requiredSourceRows = new Uint8Array(sourceHeight)
   for (const sourceRow of vertical.indices) requiredSourceRows[sourceRow] = 1
   const ringCapacity = verticalRingCapacity(vertical, plan.contentHeight)
@@ -2008,7 +2018,7 @@ const resizedBlocks = async function* (
         sourceWidth,
         format: sourceFormat,
         outputChannels: outputFormat === 'rgba8' ? 4 : 3,
-        opaque: contiguousOpaque,
+        opaque: opaqueRgba8,
         horizontal,
         capacity: ringCapacity,
       })
@@ -2021,7 +2031,7 @@ const resizedBlocks = async function* (
   // Nearest, bilinear and identity axes read too few rows to gain from this.
   const reuse: RowReuse | undefined =
     vertical.weights.length > 2 * plan.contentHeight &&
-    (contiguousOpaque || sourceChannels === outputChannels)
+    (opaqueRgba8 || sourceChannels === outputChannels)
       ? {
           bounds: groupSourceBounds(horizontal, plan.contentWidth),
           changed: new Uint32Array(Math.ceil(plan.contentWidth / groupWidth)).fill(sourceHeight),
@@ -2043,7 +2053,7 @@ const resizedBlocks = async function* (
             ? pairedFilters(horizontal, plan.contentWidth)
             : null,
         )
-      : contiguousOpaque
+      : opaqueRgba8
         ? horizontalOpaqueRgb
         : horizontalGray8
   let rgbaPairs: PairedFilters | null | undefined
@@ -2096,7 +2106,7 @@ const resizedBlocks = async function* (
       vertical.weights,
       first,
     )
-    if (contiguousOpaque)
+    if (opaqueRgba8)
       writeOpaqueContent(accumulated, block, offset, startX, endX, vertical, first, last)
     else writeContent(accumulated, sourceFormat, block, offset, startX, endX, outputFormat)
   }
@@ -2150,7 +2160,7 @@ const resizedBlocks = async function* (
             }
             if (session) {
               // The accelerator filtered this row.
-            } else if (sourceFormat === 'rgba8' && !contiguousOpaque) {
+            } else if (sourceFormat === 'rgba8' && !opaqueRgba8) {
               if (half) halfRgbaRow(next.value, resizedRow.data)
               else
                 filterRgbaRow(
@@ -2331,6 +2341,7 @@ export const createResizeTransform = (
     }
   }
   channels(pixelFormat)
+  const opaque = opaqueRgba8 && pixelFormat === 'rgba8'
   const factorX = boxShrinkFactor(width, plan.scaledWidth, plan.kernel)
   const factorY = boxShrinkFactor(height, plan.scaledHeight, plan.kernel)
   const resizedWidth = width / factorX
@@ -2351,7 +2362,16 @@ export const createResizeTransform = (
       const shrunk =
         factorX === 1 && factorY === 1
           ? blocks
-          : boxShrinkBlocks(blocks, width, height, pixelFormat, factorX, factorY, accelerator)
+          : boxShrinkBlocks(
+              blocks,
+              width,
+              height,
+              pixelFormat,
+              factorX,
+              factorY,
+              !accelerator && opaque && factorX <= 256,
+              accelerator,
+            )
       if (shrinkCompletesPlan) return shrunk
       return resizedBlocks(
         shrunk,
@@ -2360,7 +2380,7 @@ export const createResizeTransform = (
         pixelFormat,
         plan,
         format,
-        opaqueRgba8 && pixelFormat === 'rgba8',
+        opaque,
         accelerator,
         cache,
       )
