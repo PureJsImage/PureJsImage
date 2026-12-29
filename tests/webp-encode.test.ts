@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createWebpEncoder } from '../src/codecs/webp.ts'
-import { boundedLosslessWebp } from '../src/codecs/webp-lossless-encode.ts'
+import { boundedLosslessWebp, encodeAlphaImageStream } from '../src/codecs/webp-lossless-encode.ts'
 import { boundedLossyWebp } from '../src/codecs/webp-lossy-encode.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import { skewedWebpRgba } from './helpers/webp-skewed-rgba.ts'
@@ -443,6 +443,64 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     const decoded = await sharpRgba(file)
     for (let i = 3; i < data.length; i += 4)
       if (decoded[i] !== data[i]) throw Error('alpha mismatch')
+  })
+
+  it('skips the large match table for a tiny alpha palette', () => {
+    const alpha = Uint8Array.from({ length: 256 }, (_, i) => (i % 16 > i >> 4 ? 255 : 0))
+    const fills = vi.spyOn(Int32Array.prototype, 'fill')
+    try {
+      const stream = encodeAlphaImageStream(alpha, 16, 16)
+      expect(stream.data.length).toBeLessThanOrEqual(20)
+      expect(
+        fills.mock.contexts.some((table) => table instanceof Int32Array && table.length >= 65536),
+      ).toBe(false)
+    } finally {
+      fills.mockRestore()
+    }
+  })
+
+  it('packs repeated alpha steps that wrap past 255', async () => {
+    const width = 2048
+    const height = 8
+    const data = new Uint8Array(width * height * 4).fill(90)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        data[(y * width + x) * 4 + 3] = (y % 5) * 19 + Math.floor(x / 3) * 139
+    for (const lossless of [true, false]) {
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ lossless, effort: 4 })
+        .toBuffer()
+      expect(file.length).toBeLessThan(300)
+      const decoded = await sharpRgba(file)
+      if (lossless) expect(Buffer.from(decoded).equals(data)).toBe(true)
+      else
+        for (let i = 3; i < data.length; i += 4)
+          if (decoded[i] !== data[i]) throw Error('alpha mismatch')
+    }
+  })
+
+  it('keeps a flat color with a changing angular gradient compact', async () => {
+    const width = 151
+    const height = 155
+    const data = new Uint8Array(width * height * 4).fill(90)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const angle = Math.atan2(Math.abs(y - height * 0.55), Math.abs(x - width * 0.43))
+        data[(y * width + x) * 4 + 3] = 120 + 113 * Math.sin(8 * angle)
+      }
+    const fills = vi.spyOn(Int32Array.prototype, 'fill')
+    try {
+      const file = await Image.fromRaw(data, { width, height, format: 'rgba8' })
+        .webp({ lossless: true, effort: 4 })
+        .toBuffer()
+      expect(file.length).toBeLessThan(7800)
+      expect(
+        fills.mock.contexts.some((table) => table instanceof Int32Array && table.length > 65536),
+      ).toBe(false)
+      expect(Buffer.from(await sharpRgba(file)).equals(data)).toBe(true)
+    } finally {
+      fills.mockRestore()
+    }
   })
 
   it('follows a soft shadow around corners without changing opacity', async () => {

@@ -746,12 +746,23 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
-const createMatchTable = (pixelCount: number, deepSearch: boolean, rows = 0): MatchTable => {
+type MaskSearch = 'local' | 'single' | 'full'
+
+const createMatchTable = (
+  pixelCount: number,
+  deepSearch: boolean,
+  rows = 0,
+  search: MaskSearch = 'full',
+): MatchTable => {
+  // With at most three pixels, a copy of length two can only start
+  // at distance one. The run check already covers it.
+  if (search === 'local' || pixelCount <= 3)
+    return { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
   // Green-only triples need fewer buckets. Use the space for more
   // candidates when several mask values are packed in each byte.
   if (rows) {
     const size = pixelCount < 16384 ? 2048 : 16384
-    const candidateCount = rows > 2 ? 16 : 8
+    const candidateCount = search === 'single' ? 1 : rows > 2 ? 16 : 8
     return {
       rows,
       candidateCount,
@@ -1537,7 +1548,7 @@ const writeMainImage = (
   effort: number,
   alphaCounts?: Uint32Array,
   rows = 0,
-  localOnly = false,
+  search: MaskSearch = 'full',
 ): void => {
   const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
@@ -1545,9 +1556,7 @@ const writeMainImage = (
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
   // gives the distance alphabet a two-symbol tree and needs no hash.
-  const matches = localOnly
-    ? { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
-    : createMatchTable(pixels.length, deepSearch, rows)
+  const matches = createMatchTable(pixels.length, deepSearch, rows, search)
   const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
@@ -1790,8 +1799,10 @@ const tiledMask = 6
 const maskFilter = (
   alpha: Uint8Array | Uint32Array,
   width: number,
-  shift = 0,
+  steps?: Uint8Array,
 ): 0 | 1 | 2 | 3 | 4 | 5 | 6 => {
+  const shift = steps ? 24 : 0
+  let distinctSteps = 0
   let horizontal = 0
   let vertical = 0
   let smooth = 0
@@ -1800,6 +1811,7 @@ const maskFilter = (
   let gradient = 0
   let minStep = 255
   let maxStep = 0
+  let repeatedStep = 0
   let both = 0
   let samples = 0
   const step = Math.ceil(alpha.length / 4096)
@@ -1807,9 +1819,16 @@ const maskFilter = (
     if (i % width === 0) continue
     samples++
     const value = (alpha[i] ?? 0) >>> shift
-    const dx = Math.abs(value - ((alpha[i - 1] ?? 0) >>> shift))
+    const delta = value - ((alpha[i - 1] ?? 0) >>> shift)
+    const dx = Math.abs(delta)
     const dy = Math.abs(value - ((alpha[i - width] ?? 0) >>> shift))
     if (dx) {
+      if (steps && !steps[delta & 255]) {
+        steps[delta & 255] = 1
+        distinctSteps++
+      }
+      if (!repeatedStep) repeatedStep = delta & 255
+      else if (repeatedStep !== (delta & 255)) repeatedStep = -1
       topLeft += Number(value !== (alpha[i - width - 1] ?? 0) >>> shift)
       minStep = Math.min(minStep, dx)
       maxStep = Math.max(maxStep, dx)
@@ -1828,6 +1847,9 @@ const maskFilter = (
     diagonal += Number(value !== (alpha[i - width + 1] ?? 0) >>> shift)
   }
   if (!horizontal || !vertical) return 1
+  // A ramp can wrap at 256. Left prediction still gives just one
+  // nonzero step within each row, even when it looks like a hard edge.
+  if (alpha.length >= 16384 && repeatedStep > 0 && minStep !== maxStep) return 1
   if (!diagonal && horizontal < samples) return topRightMask
   if (!shift && horizontal < samples && !topLeft) return tiledMask
   if (!shift && horizontal * 5 < samples && both * 2 > horizontal) {
@@ -1842,7 +1864,9 @@ const maskFilter = (
     // neighbor along its contour. A uniform ramp packs better vertically.
     return !shift && maxStep - minStep > 1 ? selectMask : 2
   }
-  if (horizontal * 5 < samples && both * 2 > horizontal) return 3
+  // On a curved fade, left prediction alone can leave a large alphabet.
+  // A clamped gradient also accounts for how the step changes between rows.
+  if (steps ? distinctSteps > 64 : horizontal * 5 < samples && both * 2 > horizontal) return 3
   return 1
 }
 
@@ -1869,7 +1893,7 @@ const encodeFlatColor = (
   }
   // Small palettes already pack several pixels into one byte.
   if (levels <= 16) return
-  const filter = maskFilter(pixels, width, 24)
+  const filter = maskFilter(pixels, width, seen.fill(0))
   if (filter === 2) return
   const writer = new BitWriter(capacity)
   if (filter === 0) {
@@ -1885,10 +1909,10 @@ const encodeFlatColor = (
       counts[value] = (counts[value] ?? 0) + 1
     }
     writer.writeBits(0, 1)
-    writeMainImage(writer, pixels, width, false, 4, counts, 0, true)
+    writeMainImage(writer, pixels, width, false, 4, counts, 0, 'local')
     return writer.finish()
   }
-  const mode = filter === 4 ? 3 : 1
+  const mode = filter === 4 ? 3 : filter === 3 ? 12 : 1
   writer.writeBits(1, 1)
   writer.writeBits(0, 2)
   writer.writeBits(predictorSizeBits - 2, 3)
@@ -1896,6 +1920,15 @@ const encodeFlatColor = (
   // Work backwards to keep each neighbor available, including the
   // first pixel in the row at the right boundary of mode 3.
   for (let i = pixels.length - 1; i > 0; i--) {
+    if (mode === 12 && i >= width && i % width !== 0) {
+      const predicted = clampByte(
+        ((pixels[i - 1] ?? 0) >>> 24) +
+          ((pixels[i - width] ?? 0) >>> 24) -
+          ((pixels[i - width - 1] ?? 0) >>> 24),
+      )
+      pixels[i] = ((pixels[i] ?? 0) - (predicted << 24)) & 0xff000000
+      continue
+    }
     const distance = i % width === 0 ? width : mode === 3 && i >= width ? width - 1 : 1
     pixels[i] = ((pixels[i] ?? 0) - (pixels[i - distance] ?? 0)) & 0xff000000
   }
@@ -1907,7 +1940,10 @@ const encodeFlatColor = (
     width = palette.width
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, false, 4, undefined, palette && palette.size <= 16 ? 32 : 2)
+  // Gradient residuals repeat across adjacent rows. Keep the diagonal
+  // checks but only the most recent match in each bucket.
+  const rows = palette && palette.size <= 16 ? 32 : 2
+  writeMainImage(writer, pixels, width, false, 4, undefined, rows, mode === 12 ? 'single' : 'full')
   return writer.finish()
 }
 
@@ -2009,7 +2045,7 @@ const writeMask = (
     4,
     counts,
     rows,
-    !packedMask && (axial || filter === selectMask),
+    !packedMask && (axial || filter === selectMask) ? 'local' : 'full',
   )
   return writer.finish()
 }
