@@ -66,7 +66,7 @@ function paintNumbers({ data, width, height, stride }: Tile, output: Uint8Array,
  * Turn samples into display bytes, row by row without gaps. `range` holds black and white of each
  * component, or white and black in a file where 0 is white.
  */
-export function painter(step: Step, look: Look = {}) {
+export function painter(step: Step, look: Look = {}, contentOf?: Step['grayContent']) {
   const { image, components, window } = step
   const channels = shownChannels(step, look)
   // The marker of a file is a value, and an opacity can have the same number.
@@ -148,18 +148,11 @@ export function painter(step: Step, look: Look = {}) {
 
   /** Give each gray its color, and each missing sample the background. */
   function color(gray: Uint8Array, samples: Float64Array | undefined, output: Uint8Array) {
-    const [red, green, blue] = behind
     for (let i = 0, to = 0; i < gray.length; i++, to += channels) {
-      if (samples && Number.isNaN(samples[i])) {
-        output[to] = red
-        output[to + 1] = green
-        output[to + 2] = blue
-        continue
-      }
       const value = gray[i] ?? 0
-      output[to] = palette ? (palette[3 * value] ?? 0) : value
-      output[to + 1] = palette ? (palette[3 * value + 1] ?? 0) : value
-      output[to + 2] = palette ? (palette[3 * value + 2] ?? 0) : value
+      const empty = samples && Number.isNaN(samples[i])
+      for (let c = 0; c < 3; c++)
+        output[to + c] = empty ? (behind[c] ?? 0) : palette ? (palette[3 * value + c] ?? 0) : value
     }
   }
 
@@ -183,6 +176,12 @@ export function painter(step: Step, look: Look = {}) {
         output.set(data.subarray(y * stride, y * stride + row), y * row)
       if (counts) counts.present += width * height * channels
       return output
+    }
+    if (counts && contentOf) {
+      // Count each gray sample once. Use the output as scratch for the gray pass.
+      // The channels below overwrite it with the full tile, including the border.
+      shade(contentOf(tile), 0, range, output, 0, 1, 0, counts)
+      counts = undefined
     }
     for (let channel = 0; channel < channels; channel++)
       shade(tile, channel, range, output, channel, channels, behind[channel] ?? 255, counts)

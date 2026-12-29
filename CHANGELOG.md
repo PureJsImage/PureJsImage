@@ -90,6 +90,7 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Repairs
 
+- Clear and solid padding no longer change the automatic brightness range of 16-bit gray pictures.
 - In 0.33.0, two same-size `convertMany` outputs with `fit: 'contain'` could both use
   the first background. The second saved recipe could lose its width. Each output
   now keeps its own border and size. This affects 16-bit gray PNGs, PDF figures
