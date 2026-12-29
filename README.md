@@ -374,7 +374,7 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 | [Analysis](https://github.com/PureJsImage/PureJsImage/blob/main/docs/built-in-analysis-operations.md) | `purejsimage/analysis` | Statistics, profiles, regions and projections | 313.2&nbsp;KiB | 88.7&nbsp;KiB |
 | [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 484.6&nbsp;KiB | 152.1&nbsp;KiB |
 
-Core, Convert and Blocks count all files that load before the first call. Code for a format or a step loads on use. The whole package is 24.9 MiB unpacked and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
+Core, Convert and Blocks count all files that load before the first call. Code for a format or a step loads on use. The whole package is 25.0 MiB unpacked and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
 <!-- package-metrics:components:end -->
 
 [All package sizes](https://purejsimage.com/performance/#package-footprint) · [Sizes as JSON](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/generated/package-metrics.json) · [API reference](https://purejsimage.com/docs/api/)
