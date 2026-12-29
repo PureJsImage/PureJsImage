@@ -1,0 +1,25 @@
+src/codecs/item-metadata.ts
+  s_9f74f7604127cc::t_8ef6f67792a73a 1-38,40-62
+  s_9f74f7604127cc::t_f77db10070ec4e 39
+src/codecs/heif.ts
+  s_9f74f7604127cc::t_8ef6f67792a73a 1555-1560,1563
+  s_9f74f7604127cc::t_3d1a216d3ec578 57-58
+tests/heif.test.ts
+  s_9f74f7604127cc::t_758f9bc1de02d9 19,2080-2091
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2f22d26cc4327e6cec552aa18566addb36b854d",
+  "prompts": {},
+  "sessions": {
+    "s_9f74f7604127cc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c245-afc5-7ad2-a07c-ae358ebfa350",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
