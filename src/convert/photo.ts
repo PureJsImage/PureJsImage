@@ -536,6 +536,10 @@ export async function explainPhoto(
         ? base
         : await (await import('./managed-upload.ts')).prepareChecks(base, job)
   } else plan = await planPhoto(file, recipe, job)
+  return explainPrepared(plan, job)
+}
+
+export async function explainPrepared(plan: Plan, job: PhotoJob) {
   const details = await explainPlan(plan, job)
   const result = details.strategy
     ? details

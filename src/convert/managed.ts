@@ -38,6 +38,7 @@ import {
 import {
   convertPhotos,
   explainPhoto,
+  explainPrepared,
   facts,
   held,
   openPicture,
@@ -746,9 +747,16 @@ export async function managedMany(
     let collected = 0
     let cached = 0
     for (const [name, recipe] of group) {
-      const output = await explainPhoto(file, recipe, { ...planning, budget })
+      // A group still quotes a bound without a limit. Only a real limit
+      // changes how an individual output is planned.
+      const ordinary = !planning.budget && (await planPhoto(file, recipe, planning))
+      const output = ordinary
+        ? await explainPrepared(ordinary, planning)
+        : await explainPhoto(file, recipe, planning)
       outputs[name] = output
-      const memory = output.managedMemory
+      const memory = ordinary
+        ? (await managedPhoto(ordinary, planning, budget, false)).memory
+        : output.managedMemory
       if (!memory?.requiredBytes) {
         unknown ??= memory?.reason ?? readerReason(file.codec.format)
         continue

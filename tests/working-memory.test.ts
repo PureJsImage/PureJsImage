@@ -1335,7 +1335,7 @@ it('keeps the WebP writer pages until the final copy and reserves the whole file
   const input = await fixture()
   const first = { format: 'webp', width: 117, quality: 100 } as const
   const recipes = { a: first, b: { format: 'jpeg', width: 113 } } as const
-  const plan = await portable.explainConvertMany(input, recipes)
+  const plan = await portable.explainConvertMany(input, recipes, { maxManagedBytes: 1e8 })
   const bytes = plan.outputs.a?.managedMemory?.buffers.find((b) => b.kind === 'collection')?.bytes
   if (!bytes) throw Error('Missing collected file')
   expect(plan.strategy.passes[1]?.retained.find((b) => b.kind === 'previous-outputs')?.bytes).toBe(
@@ -1528,4 +1528,19 @@ it('names the data reader for 16-bit gray PNG in both plans', async () => {
     code: 'UNSUPPORTED_OPERATION',
     details: { bytesWritten: 0 },
   })
+})
+
+it('describes an unchanged JPEG and a kept PNG profile exactly as single outputs', async () => {
+  const options = { describe: true, verify: true }
+  for (const [input, a] of [
+    [await fixture(), { accept: ['jpeg'] }],
+    [await uploadImage().withIccProfile('p3').png().toBuffer(), { format: 'png', color: 'keep' }],
+  ] as const) {
+    const one = await portable.explainConvert(input, a, options)
+    const group = await portable.explainConvertMany(input, { a }, options)
+    const result = await portable.convertMany(input, { a }, options)
+    expect(group.outputs.a).toEqual(one)
+    expect(one.unchanged).toBe(result.a.unchanged)
+    expect(one.recipe).toEqual(result.a.recipe)
+  }
 })
