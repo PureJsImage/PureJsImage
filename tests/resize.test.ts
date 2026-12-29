@@ -756,3 +756,14 @@ describe('streaming resize', () => {
     })
   })
 })
+
+it('keeps the bilinear half-size rounding for partial coverage', async () => {
+  const source = Uint8Array.from({ length: 38 * 12 * 4 }, (_, i) => i * 13 + (i >> 2) * 31)
+  const out = await Image.fromRaw(source, { width: 38, height: 12, format: 'rgba8' })
+    .resize({ width: 19, height: 6, kernel: 'bilinear', fit: 'fill' })
+    .toRaw()
+  // The two passes in 0.33.0 round to Float32 before removing premultiplication.
+  expect(createHash('sha256').update(out.data).digest('hex')).toBe(
+    '998d359b0c7c7adf21db17c02b4d76273b2874f157e7ca7a5a8e52e37b12a1f8',
+  )
+})
