@@ -827,6 +827,29 @@ export const createMatchBudget = (
   }
 }
 
+// Only green varies in ALPH. Price short copies directly from its histogram.
+const alphaBudget = (
+  pixels: Uint32Array,
+  counts: Uint32Array,
+  codes: ReadonlyMap<number, number>,
+) => {
+  const prices = new Float32Array(counts.buffer)
+  for (let i = 0; i < 256; i++) prices[i] = Math.max(1, Math.log2(pixels.length / (counts[i] || 1)))
+  return (
+    position: number,
+    length: number,
+    distance: number,
+    newLength: number,
+    newDistance: number,
+  ) => {
+    if (newLength >= 32) return true
+    let cost = 11 + 31 - Math.clz32(codes.get(newDistance) ?? newDistance + 120)
+    if (length >= 2) cost -= 5 + 31 - Math.clz32(codes.get(distance) ?? distance + 120)
+    for (let i = length >= 2 ? length : 0; i < newLength && cost > 0; i++)
+      cost -= prices[(pixels[position + i] ?? 0) >>> 8] ?? 0
+    return cost <= 0
+  }
+}
 const bestMatch = (
   pixels: Uint32Array,
   position: number,
@@ -904,37 +927,11 @@ const TOKEN_LITERAL = 0
 const TOKEN_CACHE = 1
 const TOKEN_MATCH = 2
 
+// Length zero marks a cache hit, one a literal. Longer tokens store a copy distance.
 interface Lz77Stream {
   readonly count: number
-  readonly distances: Int32Array
-  readonly kinds: Uint8Array
   readonly lengths: Uint16Array
-  readonly positions: Int32Array
   readonly values: Uint32Array
-}
-
-const recordToken = (
-  stream: {
-    count: number
-    readonly distances: Int32Array
-    readonly kinds: Uint8Array
-    readonly lengths: Uint16Array
-    readonly positions: Int32Array
-    readonly values: Uint32Array
-  },
-  kind: number,
-  value: number,
-  length: number,
-  distance: number,
-  position: number,
-): void => {
-  const index = stream.count
-  stream.kinds[index] = kind
-  stream.values[index] = value
-  stream.lengths[index] = length
-  stream.distances[index] = distance
-  stream.positions[index] = position
-  stream.count += 1
 }
 
 const addHistogramToken = (
@@ -982,16 +979,14 @@ const collectLz77 = (
   cacheBits: number,
   matches: MatchTable,
   effort = 0,
+  alphaCounts?: Uint32Array,
 ): { readonly histograms: PrefixHistograms; readonly stream: Lz77Stream } => {
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
   const histograms = createPrefixHistograms(cacheSize)
   const capacity = maximumTokenCount(pixels)
   const stream = {
     count: 0,
-    distances: new Int32Array(capacity),
-    kinds: new Uint8Array(capacity),
     lengths: new Uint16Array(capacity),
-    positions: new Int32Array(capacity),
     values: new Uint32Array(capacity),
   }
   resetMatchTable(matches)
@@ -999,8 +994,9 @@ const collectLz77 = (
   const distanceCodes = createDistanceCodeMap(width)
   // Skip auxiliary streams, low efforts and small (possibly packed) images
   // below the color cache threshold.
-  const budget =
-    effort >= 4 && pixels.length >= 4096
+  const budget = alphaCounts
+    ? alphaBudget(pixels, alphaCounts, distanceCodes)
+    : effort >= 4 && pixels.length >= 4096
       ? createMatchBudget(pixels, cacheBits, distanceCodes)
       : undefined
   let position = 0
@@ -1017,9 +1013,14 @@ const collectLz77 = (
       pixels[position] !== pixels[position - 1] &&
       bestMatch(pixels, position + 1, width, matches, budget).length > match.length
     if (match.length >= 2 && !defer) {
-      recordToken(stream, TOKEN_MATCH, 0, match.length, match.distance, position)
+      stream.values[stream.count] = match.distance
+      stream.lengths[stream.count++] = match.length
       addHistogramToken(histograms, TOKEN_MATCH, 0, match.length, match.distance, distanceCodes)
-      updateMatches(matches, pixels, position, match.length)
+      // With a single hash slot a constant run overwrites the same triple
+      // until its last two pixels. Only the last three inserts survive.
+      if (match.distance === 1 && matches.candidateCount === 1 && match.length > 3) {
+        updateMatches(matches, pixels, position + match.length - 3, 3)
+      } else updateMatches(matches, pixels, position, match.length)
       updateColorCache(cache, cacheBits, pixels, position, match.length)
       position += match.length
       continue
@@ -1027,14 +1028,16 @@ const collectLz77 = (
     const color = pixels[position] ?? 0
     const cacheEntry = cache ? colorCacheIndex(color, cacheBits) : -1
     if (cache && (cache[cacheEntry] ?? 0) === color) {
-      recordToken(stream, TOKEN_CACHE, cacheEntry, 1, 0, position)
+      stream.values[stream.count] = cacheEntry
+      stream.lengths[stream.count++] = 0
       addHistogramToken(histograms, TOKEN_CACHE, cacheEntry, 1, 0, distanceCodes)
       updateMatches(matches, pixels, position, 1)
       updateColorCache(cache, cacheBits, pixels, position, 1)
       position += 1
       continue
     }
-    recordToken(stream, TOKEN_LITERAL, color, 1, 0, position)
+    stream.values[stream.count] = color
+    stream.lengths[stream.count++] = 1
     addHistogramToken(histograms, TOKEN_LITERAL, color, 1, 0, distanceCodes)
     updateMatches(matches, pixels, position, 1)
     updateColorCache(cache, cacheBits, pixels, position, 1)
@@ -1050,15 +1053,18 @@ const collectSpatialHistograms = (
 ): readonly PrefixHistograms[] => {
   const groups = Array.from({ length: map.count }, () => createPrefixHistograms(cacheSize))
   const distanceCodes = createDistanceCodeMap(width)
+  let position = 0
   for (let index = 0; index < stream.count; index += 1) {
-    const histograms = groups[entropyGroup(map, stream.positions[index] ?? 0, width)]
+    const length = stream.lengths[index] ?? 0
+    const histograms = groups[entropyGroup(map, position, width)]
+    position += length || 1
     if (!histograms) throw invalidInput('WebP entropy group is missing')
     addHistogramToken(
       histograms,
-      stream.kinds[index] ?? 0,
+      length > 1 ? TOKEN_MATCH : length === 1 ? TOKEN_LITERAL : TOKEN_CACHE,
       stream.values[index] ?? 0,
-      stream.lengths[index] ?? 0,
-      stream.distances[index] ?? 0,
+      length,
+      length > 1 ? (stream.values[index] ?? 0) : 0,
       distanceCodes,
     )
   }
@@ -1102,22 +1108,25 @@ const writeStreamTokens = (
   writer: BitOutput,
   stream: Lz77Stream,
   width: number,
-  tablesFor: (index: number) => PrefixTables,
+  tablesFor: (position: number) => PrefixTables,
 ): void => {
   const distanceCodes = createDistanceCodeMap(width)
+  let position = 0
   for (let index = 0; index < stream.count; index += 1) {
-    const tables = tablesFor(index)
-    const kind = stream.kinds[index] ?? 0
-    if (kind === TOKEN_MATCH) {
-      const lengthCode = prefixCode(stream.lengths[index] ?? 0, 23)
+    const length = stream.lengths[index] ?? 0
+    const tables = tablesFor(position)
+    position += length || 1
+
+    if (length > 1) {
+      const lengthCode = prefixCode(length, 23)
       writeHuffmanSymbol(writer, tables.green, 256 + lengthCode.prefix)
       writer.writeBits(lengthCode.extra, lengthCode.extraBits)
-      const distance = distanceCode(stream.distances[index] ?? 0, distanceCodes)
+      const distance = distanceCode(stream.values[index] ?? 0, distanceCodes)
       writeHuffmanSymbol(writer, tables.distance, distance.prefix)
       writer.writeBits(distance.extra, distance.extraBits)
       continue
     }
-    if (kind === TOKEN_CACHE) {
+    if (length === 0) {
       writeHuffmanSymbol(writer, tables.green, 280 + (stream.values[index] ?? 0))
       continue
     }
@@ -1470,13 +1479,14 @@ const writeMainImage = (
   width: number,
   deepSearch: boolean,
   effort: number,
+  alphaCounts?: Uint32Array,
 ): void => {
-  const spatialBits = effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
+  const spatialBits = !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
   const cacheBits = deepSearch ? chooseColorCacheBits(pixels) : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   const matches = createMatchTable(pixels.length, deepSearch)
-  const collected = collectLz77(pixels, width, cacheBits, matches, effort)
+  const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts)
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
   const map =
@@ -1509,8 +1519,8 @@ const writeMainImage = (
     writer.writeBits(map.bits - 2, 3)
     writeAuxiliaryImage(writer, map.image, map.width)
     for (const groupTables of spatialTables) writePrefixTrees(writer, groupTables)
-    writeStreamTokens(writer, collected.stream, width, (index) => {
-      const group = spatialTables[entropyGroup(map, collected.stream.positions[index] ?? 0, width)]
+    writeStreamTokens(writer, collected.stream, width, (position) => {
+      const group = spatialTables[entropyGroup(map, position, width)]
       if (!group) throw invalidInput('WebP entropy group is missing')
       return group
     })
@@ -1576,6 +1586,32 @@ const encodePaletteImageBits = (
   return writer.finish()
 }
 
+// A few runs of adjacent pixels distinguish flat artwork from noisy photos.
+// Prediction breaks up repeated colors in drawings with antialiased edges.
+const directTransform = (pixels: Uint32Array): 'green' | 'raw' | undefined => {
+  if (pixels.length < 16384) return
+  const colors = new Uint8Array(2048)
+  let distinct = 0
+  let equal = 0
+  let gray = 0
+  for (let run = 0; run < 256; run++) {
+    const start = Math.floor(((run + 0.5) * (pixels.length - 16)) / 256)
+    for (let i = start; i < start + 16; i++) {
+      const pixel = pixels[i] ?? 0
+      const index = colorCacheIndex(pixel, 11)
+      if (!colors[index]) {
+        colors[index] = 1
+        distinct++
+      }
+      if (distinct > 320) return
+      if (pixel === pixels[i - 1]) equal++
+      if ((pixel & 0xffff) === ((pixel >>> 8) & 0xffff)) gray++
+    }
+  }
+  if (equal < 2048) return
+  return gray >= 3840 && equal < 3072 ? 'raw' : 'green'
+}
+
 // Encodes packed ARGB pixels as a VP8L image stream without the 5-byte VP8L
 // header. The transforms run in place, so `pixels` is consumed.
 const encodeImageStream = (
@@ -1590,6 +1626,21 @@ const encodeImageStream = (
   const palette = effort >= 1 ? createPaletteEncoding(pixels, width, height) : undefined
   const paletteBits = palette ? encodePaletteImageBits(palette, effort >= 3, effort) : undefined
   if (palette) restorePaletteEncoding(pixels, palette)
+
+  if (!palette && effort >= 4 && nearLossless === 100) {
+    const direct = directTransform(pixels)
+    if (direct) {
+      const writer = new BitWriter()
+      if (direct === 'green') {
+        writer.writeBits(1, 1)
+        writer.writeBits(2, 2)
+        applySubtractGreen(pixels, kernel)
+      }
+      writer.writeBits(0, 1)
+      writeMainImage(writer, pixels, width, true, effort)
+      return writer.finish()
+    }
+  }
 
   const simpleEncoding =
     effort < 2 || (nearLossless === 100 && prefersSimpleEncoding(pixels, width))
@@ -1623,15 +1674,12 @@ const encodeImageStream = (
     : predictiveBits
 }
 
-// Effort 0 (left prediction, no palette search) measured within 6% of effort 4 on
-// alpha planes at about a third of the time, and smaller on small images.
+// Keep the cheaper left predictor for small masks.
 const alphaEffort = 0
 
 /**
  * Encodes an 8-bit alpha plane as the VP8L image stream of a compressed WebP
- * ALPH chunk (compression method 1). Decoders read alpha from green. Packing
- * each value as gray keeps red and blue at zero after the subtract-green
- * transform, so they cost almost nothing to code.
+ * ALPH chunk (compression method 1). Decoders read alpha from green.
  */
 export const encodeAlphaImageStream = (
   alpha: Uint8Array,
@@ -1640,6 +1688,50 @@ export const encodeAlphaImageStream = (
   kernel?: WebpKernel,
 ): Uint8Array => {
   const pixels = new Uint32Array(width * height)
+  // A smooth alpha ramp benefits from the clamped gradient predictor.
+  // Hard edges and repeated masks compress well as untransformed green.
+  if (pixels.length >= 512 * 384) {
+    let smooth = 0
+    const step = Math.ceil(alpha.length / 4096)
+    for (let i = 1; i < alpha.length; i += step) {
+      const delta = Math.abs((alpha[i] ?? 0) - (alpha[i - 1] ?? 0))
+      if (delta > 0 && delta < 32) smooth++
+    }
+    const writer = new BitWriter()
+    const counts = new Uint32Array(256)
+    if (smooth * step * 16 > alpha.length) {
+      for (let y = 0; y < height; y++) {
+        let left = 0
+        let topLeft = 0
+        for (let x = 0; x < width; x++) {
+          const i = y * width + x
+          const top = alpha[i - width] ?? 0
+          const value = alpha[i] ?? 0
+          const predicted = Math.max(0, Math.min(255, left + top - topLeft))
+          const symbol = (value - predicted) & 255
+          pixels[i] = symbol << 8
+          counts[symbol] = (counts[symbol] ?? 0) + 1
+          left = value
+          topLeft = top
+        }
+      }
+
+      writer.writeBits(1, 1)
+      writer.writeBits(0, 2)
+      writer.writeBits(predictorSizeBits - 2, 3)
+      // A single-symbol tree describes the entire constant mode map.
+      writePredictorImage(writer, Uint32Array.of(12 << 8), 1)
+    } else {
+      for (let i = 0; i < pixels.length; i++) {
+        const symbol = alpha[i] ?? 0
+        pixels[i] = symbol << 8
+        counts[symbol] = (counts[symbol] ?? 0) + 1
+      }
+    }
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, false, 4, counts)
+    return writer.finish()
+  }
   if (!kernel) {
     // Gray minus its left predictor has equal RGB residuals. Subtract-green
     // clears red and blue, and the constant opaque channel has zero residual.

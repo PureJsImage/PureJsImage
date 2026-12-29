@@ -281,6 +281,27 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('preserves smooth and hard alpha edges across odd rows in large masks', async () => {
+    const width = 513
+    const height = 385
+    for (const smooth of [true, false]) {
+      const data = new Uint8Array(width * height * 4)
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          data[(y * width + x) * 4 + 3] = smooth ? (x + y * 3) & 255 : x > y ? 255 : 0
+        }
+      }
+      const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
+      const encoded = await image.webp({ quality: 80 }).toBuffer()
+      expect(webpChunk(encoded, 'ALPH')[0]).toBe(1)
+      const decoded = await (await Image.open(encoded)).toRaw({ format: 'rgba8' })
+      const reference = await sharpRgba(encoded)
+      for (let i = 3; i < data.length; i += 4) {
+        if (reference[i] !== data[i] || decoded.data[i] !== data[i]) throw new Error('alpha')
+      }
+    }
+  })
+
   it('losslessly encodes repeated pixels across the VP8L match length limit', async () => {
     for (const width of [4096, 4097, 4098, 8195]) {
       const source = writeRgbaPng(width, 2, (x, y) =>

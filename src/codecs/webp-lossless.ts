@@ -678,6 +678,32 @@ function* decodeImageRows(
       const groupIndex = metaCodes ? ((metaCodes[metaIndex] ?? 0) >>> 8) & 0xffff : 0
       const group = groups[groupIndex]
       if (!group) throw invalidInput('WebP meta prefix code is invalid')
+      // Three root lookups fit in 24 bits. Commit only complete literals,
+      // leaving long codes, copies and cache references at the original cursor.
+      const { green, red, blue, alpha } = group
+      if (
+        !cache &&
+        alpha.singleSymbol !== undefined &&
+        green.singleSymbol === undefined &&
+        red.singleSymbol === undefined &&
+        blue.singleSymbol === undefined
+      ) {
+        const bits = reader.peekBits(24)
+        const g = green.lookup[bits & ((1 << green.lookupBits) - 1)] ?? 0
+        if (g < 4096 && g & 15) {
+          const r = red.lookup[(bits >>> (g & 15)) & ((1 << red.lookupBits) - 1)] ?? 0
+          const used = (g & 15) + (r & 15)
+          const b = blue.lookup[(bits >>> used) & ((1 << blue.lookupBits) - 1)] ?? 0
+          if (r & 15 && b & 15) {
+            reader.dropBits(used + (b & 15))
+            const pixel =
+              (alpha.singleSymbol << 24) | ((r >>> 4) << 16) | ((g >>> 4) << 8) | (b >>> 4)
+            history[(rowStart + x) & historyMask] = pixel
+            row[x++] = pixel
+            continue
+          }
+        }
+      }
       const symbol = readHuffmanSymbol(reader, group.green)
       const position = rowStart + x
       let color: number
