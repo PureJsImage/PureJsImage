@@ -366,8 +366,8 @@ export interface WebpEncodeOptions {
   lowMemory?: boolean
   /** Lossless VP8L output. Required when nearLossless is set. */
   lossless?: boolean
-  /** Search effort 0–6, 4 by default. Lossy efforts 0–2 are faster and write larger files,
-   * 5 compares two 4×4 predictors, and 6 compares all ten and takes nearly three times as long. */
+  /** Search effort 0–6, 4 by default. Lossy efforts 0–3 are faster and write larger files.
+   * 5 and 6 compare more predictors. 6 writes the smallest photos and takes twice as long. */
   effort?: number
   /** VP8L near-lossless preprocessing quality from 0 (strongest) through 100 (off). */
   nearLossless?: number

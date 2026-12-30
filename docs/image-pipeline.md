@@ -1251,16 +1251,17 @@ a regular pixel crop and re-encode the result without preserved metadata.
 
 ### Control lossy WebP size and memory
 
-`image.webp({ quality: 80, effort: 6 })` writes smaller photos and takes nearly
-three times as long. All levels can change file size and decoded colors.
-Alpha stays exact. You can combine `effort` with `lowMemory`.
+`image.webp({ quality: 80, effort: 6 })` writes smaller photos and takes twice
+as long. The level can change file size and decoded colors. Alpha stays exact.
+You can combine `effort` with `lowMemory`. Photos at equal visual quality:
 
-| Effort | Use it for |
-| --- | --- |
-| 0 to 2 | Less time, larger files |
-| 3 and 4 | The default, 4 |
-| 5 | Photos about 2% smaller for 11% more time |
-| 6 | The smallest files |
+| Effort | Time | File size |
+| --- | --- | --- |
+| 0 to 2 | 36% to 40% less | 7% to 11% larger |
+| 3 | 17% less | 4% larger |
+| 4, the default | | |
+| 5 | 28% more | 1% to 2% smaller |
+| 6 | Twice as long | 2% to 3% smaller |
 
 See [file sizes at matched visual quality](../benchmark/ordinary/README.md#webp-quality).
 

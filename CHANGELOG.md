@@ -49,19 +49,20 @@ All notable changes to PureJsImage are documented in this file.
 
 - Lossy files are smaller at the same `quality`. We compared 0.33.0 on 16 screenshots
   and on 31 photos that we kept out of the tuning. At quality 75 and 80 the default
-  wrote 5% to 10% fewer bytes with about the same SSIMULACRA2 score.
-- At equal score the default needs 7% fewer bytes than 0.33.0 and about 14% less time.
-  Files from libwebp at its default level are still about 1% smaller. By structural
-  similarity (SSIM) we gain 3% to 5%, and libwebp files are 4% to 9% smaller.
-- Decoded colors of lossy files change. At quality 50, files shrink by 11% to 13% and
+  wrote 6% to 13% fewer bytes with about the same SSIMULACRA2 score.
+- At equal score the default needs about 10% fewer bytes than 0.33.0 and 4% more time.
+  By structural similarity (SSIM) it needs 5% to 6% fewer. Next to libwebp at its
+  default level, our photos are 2% smaller by SSIMULACRA2 and 7% larger by SSIM.
+- Decoded colors of lossy files change. At quality 50, files shrink by 13% to 16% and
   the score falls by 1 to 2 points. Raise `quality` if you need the earlier result there.
-- Every lossy `effort` level now does something. Before, levels 0 to 5 wrote the same file.
-  - 0, 1 and 2 save 17% to 25% of the encoding time. At equal score the 31 photos
-    in this set need 3% to 7% more bytes than the default.
-  - 3 and 4 use the default search.
-  - 5 compares two predictors. The photos need 2% fewer bytes for about 11% more time.
-  - 6 compares all ten predictors for 4×4 luma blocks. The photos need 4% fewer bytes
-    and encoding takes nearly three times as long.
+- Lossy `effort` levels now differ. Before, levels 0 to 5 wrote the same file.
+  Sizes are for the 31 photos at equal score, next to the default, level 4.
+  - 0, 1 and 2 save 36% to 40% of the time. Files are 7% to 11% larger.
+  - 3 saves 17% of the time. Files are 4% larger.
+  - 5 compares four predictors for 4×4 luma blocks instead of two. Files are 1% to 2%
+    smaller for 28% more time.
+  - 6 compares all ten predictors and tries lower coefficients. Files are 2% to 3%
+    smaller and encoding takes twice as long.
 - Lossless encoding uses less temporary storage and can shrink drawings and screenshots.
   The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
   with identical decoded pixels. The encoder compresses a sample in two ways to choose

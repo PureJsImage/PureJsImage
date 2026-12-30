@@ -1478,7 +1478,7 @@
         },
         {
           "status": "supported",
-          "text": "Lossy `effort`: 0 to 2 save time, 3 and 4 are the default search, 5 compares two 4×4 luma predictors and 6 compares all ten. All levels use the same quantizers and work with `lowMemory`."
+          "text": "Lossy `effort`: 0 to 3 save time. 4, the default, compares two 4×4 luma predictors, 5 compares four and 6 compares all ten and tries lower coefficients. All levels work with `lowMemory`."
         },
         {
           "status": "supported",
