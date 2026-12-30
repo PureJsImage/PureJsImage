@@ -170,6 +170,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
         const stride = format === 'rgba8' ? width * 4 : width
         const data = Uint8Array.from({ length: stride * height }, (_, i) => (i * 37) ^ (i >> 3))
         const image = Image.fromRaw(data, { width, height, format })
+        const outputs = new Set<string>()
         for (let effort = 0; effort <= 6; effort++) {
           const plan = boundedLossyWebp(width, height, format, effort)
           const sink = new Uint8ArraySink()
@@ -177,6 +178,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
           await writer.write({ x: 0, y: 0, width, height, format, stride, data })
           await writer.finish()
           const file = await image.webp({ quality: 80, effort }).toBuffer()
+          outputs.add(sha256(file))
           expect(file.equals(sink.toUint8Array())).toBe(true)
           expect(file.length).toBeLessThanOrEqual(plan.maxFileBytes)
           const decoded = await sharp(file).ensureAlpha().raw().toBuffer()
@@ -189,6 +191,8 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
               ),
             ).toBe(true)
         }
+        // Only efforts 3 and 4 share the same search on this textured image.
+        if (format === 'rgba8' && width === 37) expect(outputs.size).toBe(6)
       }
     }
   })
@@ -202,12 +206,12 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       27,
     )
     // All efforts share the quantizer cache at the same quality.
-    for (const effort of [5]) {
+    for (const effort of [0, 1, 2, 5]) {
       const file = await photo.webp({ quality: 80, effort }).toBuffer()
       expect(file.equals(ordinary)).toBe(false)
       expect(psnr(photoRgb(), await sharp(file).removeAlpha().raw().toBuffer())).toBeGreaterThan(27)
     }
-    for (const effort of [0, 1, 2, 3, 4])
+    for (const effort of [3, 4])
       expect(await photo.webp({ quality: 80, effort }).toBuffer()).toEqual(ordinary)
     expect(await photo.webp({ quality: 80, effort: 6 }).toBuffer()).toEqual(optimized)
     expect(await photo.webp({ quality: 80 }).toBuffer()).toEqual(ordinary)

@@ -1300,9 +1300,9 @@ const nominateSubMode = (
   const c = src[start + 2 * width] ?? 0
   const d = src[start + width * 3 + 2] ?? 0
   const offset = context * 10
-  // This shortlist samples four pixels. Let the full transform decide
-  // whether the directional mode pays for its extra bits.
-  const lambda = (yAc * yAc) / 64
+  // Fast searches do not compare the coded residual against DC. Give
+  // the mode bits more weight when this sample decides the winner.
+  const lambda = (yAc * yAc) / (scratch.fast ? 12 : 64)
   let winner = 0
   let best =
     squared(a - dc) +
@@ -1321,6 +1321,7 @@ const nominateSubMode = (
     best = tm
     winner = 1
   }
+  if (scratch.dcOrMotion) return winner
   for (let mode = 2; mode < 10; mode++) {
     const i = (mode - 2) * 16
     const score =
@@ -1452,18 +1453,20 @@ const chooseSubMode = (
     }
   let mode = 0
   if (!flat) {
-    for (let i = 1; i < 12; i++) {
-      const a = edges[i - 1] ?? 0
-      const b = edges[i] ?? 0
-      const c = edges[i + 1] ?? 0
-      averages[i] = (a + 2 * b + c + 2) >> 2
-      averages[13 + i] = (b + c + 1) >> 1
+    if (!scratch.dcOrMotion) {
+      for (let i = 1; i < 12; i++) {
+        const a = edges[i - 1] ?? 0
+        const b = edges[i] ?? 0
+        const c = edges[i + 1] ?? 0
+        averages[i] = (a + 2 * b + c + 2) >> 2
+        averages[13 + i] = (b + c + 1) >> 1
+      }
+      averages[0] = (3 * (edges[0] ?? 0) + (edges[1] ?? 0) + 2) >> 2
+      averages[12] = ((edges[11] ?? 0) + 3 * (edges[12] ?? 0) + 2) >> 2
+      averages[13] = ((edges[0] ?? 0) + (edges[1] ?? 0) + 1) >> 1
+      averages[25] = edges[12] ?? 0
+      averages[26] = edges[0] ?? 0
     }
-    averages[0] = (3 * (edges[0] ?? 0) + (edges[1] ?? 0) + 2) >> 2
-    averages[12] = ((edges[11] ?? 0) + 3 * (edges[12] ?? 0) + 2) >> 2
-    averages[13] = ((edges[0] ?? 0) + (edges[1] ?? 0) + 1) >> 1
-    averages[25] = edges[12] ?? 0
-    averages[26] = edges[0] ?? 0
     if (scratch.prices || scratch.pair) {
       const prices = scratch.prices
       const first = prices ? 0 : nominatePair(src, start, width, dc, context, scratch)
@@ -1504,22 +1507,22 @@ const chooseSubMode = (
       }
       return mode
     }
-    mode = scratch.graphic
-      ? nominateGraphicMode(src, start, width, dc, context, scratch)
-      : nominateSubMode(src, start, width, dc, context, scratch)
+    mode =
+      scratch.graphic && !scratch.sampleGraphic
+        ? nominateGraphicMode(src, start, width, dc, context, scratch)
+        : nominateSubMode(src, start, width, dc, context, scratch)
   }
   // The DC alternative never reads the predicted plane. Only overwrite the
   // directional predictor if the coded DC residual actually wins.
-  for (let y = 0; y < 4; y++)
-    for (let x = 0; x < 4; x++) residual[y * 4 + x] = (src[start + y * width + x] ?? 0) - dc
-  forwardDct(residual, dctTemporary, mode === 0 ? bestDct : transformed)
+  if (!scratch.fast || mode === 0) {
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) residual[y * 4 + x] = (src[start + y * width + x] ?? 0) - dc
+    forwardDct(residual, dctTemporary, mode === 0 ? bestDct : transformed)
+  }
   if (mode !== 0) {
-    const dcScore = scoreQuantized(
-      transformed,
-      scratch,
-      yAc * yAc * 0.12,
-      subCosts[context * 10] ?? 0,
-    )
+    const dcScore = scratch.fast
+      ? 0
+      : scoreQuantized(transformed, scratch, yAc * yAc * 0.12, subCosts[context * 10] ?? 0)
     for (let y = 0; y < 4; y++)
       for (let x = 0; x < 4; x++) {
         const k = y * 4 + x
@@ -1531,6 +1534,7 @@ const chooseSubMode = (
         residual[k] = (src[start + y * width + x] ?? 0) - pred
       }
     forwardDct(residual, dctTemporary, bestDct)
+    if (scratch.fast) return mode
     const directionalScore = scoreQuantized(
       bestDct,
       scratch,
@@ -1586,6 +1590,9 @@ const createMacroblockScratch = (
 ) => ({
   quantizers,
   graphic: false,
+  fast: false,
+  dcOrMotion: false,
+  sampleGraphic: false,
   pair: false,
   runner: 0,
   prices,
@@ -2266,6 +2273,11 @@ const createVp8Frame = (
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
+  scratch.fast = effort <= 2
+  scratch.dcOrMotion = effort <= 1 && !graphic
+  scratch.sampleGraphic = effort === 0 && graphic
+  const defaultChroma = effort === 0 && !graphic
+  const fastPhoto = scratch.fast && !graphic
   scratch.pair = effort === 5 && !graphic
   scratch.prices = fullSearch && !ordinaryModes ? new ModePrices() : undefined
   const { scores } = scratch
@@ -2354,19 +2366,22 @@ const createVp8Frame = (
           entropy.write(0, 0, smooth, scratch, left, aboveContext, remaining === 1)
           continue
         }
+        // On textured photos, fast searches go straight to 4x4 prediction.
         const yMode = reserveHeader
           ? 0
-          : chooseLumaMode(
-              yPadded,
-              yStart,
-              paddedYWidth,
-              yPlane,
-              yOffset,
-              yPredictDc,
-              yAc,
-              graphic,
-              scores,
-            )
+          : fastPhoto && !smooth
+            ? blockPrediction
+            : chooseLumaMode(
+                yPadded,
+                yStart,
+                paddedYWidth,
+                yPlane,
+                yOffset,
+                yPredictDc,
+                yAc,
+                graphic,
+                scores,
+              )
         if (yMode !== blockPrediction) {
           encodeLuma16(yPadded, yStart, paddedYWidth, yPlane, yOffset, yMode, yPredictDc, scratch)
           const mapped = macroToSubMode[yMode] ?? 0
@@ -2389,32 +2404,34 @@ const createVp8Frame = (
           )
         }
         const chromaStart = cBase + column * 8
-        for (let mode = 0; mode < 4; mode++)
-          scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
-        scoreChromaModes(
-          scores,
-          uPadded,
-          chromaStart,
-          paddedCWidth,
-          uPlane,
-          chromaOut,
-          uvCosts,
-          uDc,
-        )
-        scoreChromaModes(
-          scores,
-          vPadded,
-          chromaStart,
-          paddedCWidth,
-          vPlane,
-          chromaOut,
-          uvCosts,
-          vDc,
-        )
+        // Fine segments and artwork benefit most from directional chroma.
         let uvMode = 0
-        for (let mode = 1; mode < 4; mode++)
-          if ((scores[mode] ?? 0) < (scores[uvMode] ?? 0)) uvMode = mode
-        if (reserveHeader) uvMode = 0
+        if (!reserveHeader && (!defaultChroma || smooth)) {
+          for (let mode = 0; mode < 4; mode++)
+            scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
+          scoreChromaModes(
+            scores,
+            uPadded,
+            chromaStart,
+            paddedCWidth,
+            uPlane,
+            chromaOut,
+            uvCosts,
+            uDc,
+          )
+          scoreChromaModes(
+            scores,
+            vPadded,
+            chromaStart,
+            paddedCWidth,
+            vPlane,
+            chromaOut,
+            uvCosts,
+            vDc,
+          )
+          for (let mode = 1; mode < 4; mode++)
+            if ((scores[mode] ?? 0) < (scores[uvMode] ?? 0)) uvMode = mode
+        }
         encodeChroma(
           uPadded,
           chromaStart,
