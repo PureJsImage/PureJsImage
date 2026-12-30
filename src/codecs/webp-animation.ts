@@ -199,10 +199,88 @@ async function* rectBlocks(
   }
 }
 
+// A few changes over a detailed background can cost much more as whole
+// blocks. Count the edges a mask would hide in every eighth row.
+const preferPixelMask = (
+  current: Uint32Array,
+  before: Uint32Array,
+  width: number,
+  start: number,
+  w: number,
+  h: number,
+  changes: number,
+): boolean => {
+  let edges = 0
+  let color: number | undefined
+  let solid = true
+  for (let y = 0; y < h; y += 8) {
+    const row = start + y * width
+    for (let i = row; i < row + w; i++) {
+      if (current[i] !== before[i]) {
+        color ??= current[i]
+        if (current[i] !== color) solid = false
+      } else if (i > row && current[i] !== current[i - 1] && ++edges > changes) return true
+    }
+  }
+  // The pixel mask leaves just two colors for a solid update.
+  return solid
+}
+
+// VP8 codes 16 by 16 macroblocks. Keep the background of a changed
+// block so the encoder need not code a separate edge around each pixel.
+// A partly covered pixel would blend twice, so leave it clear.
+const lossyBlocks = (
+  current: Uint32Array,
+  before: Uint32Array,
+  frame: Uint8Array,
+  width: number,
+  start: number,
+  w: number,
+  h: number,
+): boolean => {
+  let alpha = false
+  for (let y = 0; y < h; y += 16) {
+    const bottom = Math.min(y + 16, h)
+    for (let x = 0; x < w; x += 16) {
+      const right = Math.min(x + 16, w)
+      let changed = false
+      for (let row = y; row < bottom && !changed; row++) {
+        const pos = start + row * width
+        for (let i = pos + x; i < pos + right; i++) {
+          if (current[i] !== before[i]) {
+            changed = true
+            break
+          }
+        }
+      }
+      for (let row = y; row < bottom; row++) {
+        const pos = start + row * width
+        if (!changed) {
+          before.fill(0, pos + x, pos + right)
+          alpha = true
+          continue
+        }
+        for (let i = pos + x; i < pos + right; i++) {
+          if (frame[i * 4 + 3] === 255) before[i] = current[i] ?? 0
+          else {
+            before[i] = 0
+            alpha = true
+          }
+        }
+      }
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const pos = start + y * width
+    before.copyWithin(y * w, pos, pos + w)
+  }
+  return alpha
+}
+
 /**
  * Writes an animated WebP. Each frame encodes the rectangle that changed since the previous
- * frame, at even offsets. When every changed pixel is opaque, the frame alpha-blends and its
- * unchanged pixels are transparent; otherwise it replaces the rectangle exactly. Encoded frames are
+ * frame, at even offsets. Blend opaque changes and replace rectangles with alpha changes.
+ * Lossy frames may repeat opaque pixels inside a changed block. Encoded frames are
  * held until the end because the RIFF header states the file size first.
  */
 export class WebpAnimationWriter {
@@ -213,7 +291,6 @@ export class WebpAnimationWriter {
   readonly #encoded: Uint8Array[] = []
   #previous: Uint8Array | undefined
   #spare: Uint8Array | undefined
-  #region = new Uint8Array(0)
   #alpha = false
   #frames = 0
 
@@ -268,6 +345,9 @@ export class WebpAnimationWriter {
     let right = width - 1
     let bottom = height - 1
     let opaque = true
+    let changes = 0
+    let runs = 0
+    let lastChange = -2
     if (before) {
       left = width
       top = height
@@ -277,6 +357,9 @@ export class WebpAnimationWriter {
         let index = y * width
         for (let x = 0; x < width; x += 1, index += 1) {
           if (current[index] === before[index]) continue
+          changes++
+          if (index !== lastChange + 1) runs++
+          lastChange = index
           if (x < left) left = x
           if (x > right) right = x
           if (y < top) top = y
@@ -304,28 +387,47 @@ export class WebpAnimationWriter {
     top &= ~1
     const rectWidth = right - left + 1
     const rectHeight = bottom - top + 1
-    const blend = before !== undefined && opaque && !this.#settings.opaque
+    const area = rectWidth * rectHeight
+    const start = top * width + left
+    // A simple mask already compresses well. A nearly full update seldom needs a mask at all.
+    const complex = runs > rectHeight && area >= 1024
+    const blocks = this.#settings.frame.lossless !== true && complex
+    const blend =
+      before !== undefined && opaque && !this.#settings.opaque && !(complex && changes > area * 0.9)
 
-    const area = rectWidth * rectHeight * 4
-    if (this.#region.byteLength < area) this.#region = new Uint8Array(area)
-    const region = this.#region.subarray(0, area)
-    let alpha = false
-    for (let y = 0; y < rectHeight; y += 1) {
-      const sourceRow = ((top + y) * width + left) * 4
-      const targetRow = y * rectWidth * 4
-      region.set(frame.subarray(sourceRow, sourceRow + rectWidth * 4), targetRow)
-      if (!blend || !before) {
-        for (let x = 3; x < rectWidth * 4; x += 4) {
-          if ((region[targetRow + x] ?? 0) !== 255) alpha = true
+    // Reuse the old canvas for the rectangle. Its destination always starts
+    // at or before the pixel being compared, so unread pixels stay intact.
+    const region = previous ?? frame
+    let alpha = !opaque
+    if (
+      before &&
+      blend &&
+      blocks &&
+      !preferPixelMask(current, before, width, start, rectWidth, rectHeight, changes)
+    ) {
+      alpha = lossyBlocks(current, before, frame, width, start, rectWidth, rectHeight)
+    } else if (before) {
+      for (let y = 0; y < rectHeight; y += 1) {
+        let index = (top + y) * width + left
+        const target = y * rectWidth
+        if (!blend) {
+          before.set(current.subarray(index, index + rectWidth), target)
+          if (!alpha) {
+            for (let x = 0; x < rectWidth; x++) {
+              if (frame[(index + x) * 4 + 3] !== 255) {
+                alpha = true
+                break
+              }
+            }
+          }
+          continue
         }
-        continue
-      }
-      // Unchanged pixels become transparent so the blend keeps the canvas there.
-      let index = (top + y) * width + left
-      for (let x = 0; x < rectWidth; x += 1, index += 1) {
-        if (current[index] === before[index]) {
-          region.fill(0, targetRow + x * 4, targetRow + x * 4 + 4)
-          alpha = true
+        for (let x = 0; x < rectWidth; x++, index++) {
+          const color = current[index] ?? 0
+          if (color === before[index]) {
+            before[target + x] = 0
+            alpha = true
+          } else before[target + x] = color
         }
       }
     }

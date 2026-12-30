@@ -200,6 +200,60 @@ describe('Animated WebP decoding', () => {
 })
 
 describe('Animated WebP encoding', () => {
+  it('keeps soft alpha and follows 100 one-level changes without accumulating error', async () => {
+    const width = 96
+    const height = 16
+    function* frames() {
+      for (let step = 0; step < 100; step++) {
+        const data = new Uint8Array(width * height * 4)
+        for (let i = 0; i < width * height; i++) {
+          const value = i % 4 < 2 ? 64 + step : 108
+          data.set([value, value, value, 255], i * 4)
+        }
+        data[15] = 124
+        yield { data, durationMs: 40 }
+      }
+    }
+    const chunks: Uint8Array[] = []
+    for await (const chunk of encodeWebpAnimation(frames(), { width, height, quality: 75 })) {
+      chunks.push(chunk)
+    }
+    const decoded = await libwebpFrames(Buffer.concat(chunks))
+    expect(decoded).toHaveLength(100)
+    let maximum = 0
+    for (const [index, frame] of decoded.entries()) {
+      expect(frame[15]).toBe(124)
+      for (let i = 0; i < frame.length; i += 16) {
+        maximum = Math.max(maximum, Math.abs((frame[i] ?? 0) - (64 + index)))
+      }
+    }
+    expect(maximum).toBeLessThanOrEqual(6)
+  })
+
+  it('leaves fully unchanged blocks alone between two lossy updates', async () => {
+    const width = 64
+    const height = 32
+    const data = Uint8Array.from({ length: width * height * 4 }, (_, i) => (i % 4 === 3 ? 255 : 64))
+    for (let y = 0; y < height; y++) {
+      data.set([16, 32, 64, 112], (y * width + 9) * 4)
+    }
+    const changed = data.slice()
+    for (let y = 0; y < height; y++) {
+      for (const x of [0, 2, 4, 60, 62, 63]) changed[(y * width + x) * 4] = 255 - x
+    }
+    const frames = [data, changed].map((data) => ({ data, durationMs: 50 }))
+    const chunks: Uint8Array[] = []
+    for await (const chunk of encodeWebpAnimation(frames, { width, height, quality: 75 }))
+      chunks.push(chunk)
+    const [first, second] = await libwebpFrames(Buffer.concat(chunks))
+    if (!first || !second) throw new Error('Missing frames')
+    for (let y = 0; y < height; y++) {
+      expect(second[(y * width + 9) * 4 + 3]).toBe(112)
+      const left = (y * width + 16) * 4
+      expect(second.subarray(left, left + 128)).toEqual(first.subarray(left, left + 128))
+    }
+  })
+
   it('supports lowMemory on lossy animation frames', async () => {
     const frames = syntheticFrames(64, 192, 3)
     const encode = async (lossless: boolean) => {
@@ -240,6 +294,27 @@ describe('Animated WebP encoding', () => {
     const decoded = await ourFrames(output)
     expect(decoded.animation.loop).toBe(3)
     expect(decoded.durations).toEqual(frames.map((frame) => frame.durationMs))
+  })
+
+  it('replaces dense changes without losing unchanged soft alpha or an odd edge', async () => {
+    const width = 37
+    const height = 31
+    const frames = [0, 1, 2].map((step) => {
+      const data = new Uint8Array(width * height * 4)
+      for (let i = 0; i < width * height; i++) {
+        const keep = i % 17 === 1
+        data.set([keep ? 40 : 50 * step, i & 255, 90, keep ? 125 : 255], i * 4)
+      }
+      return { data, durationMs: 40 + step }
+    })
+    const chunks: Uint8Array[] = []
+    for await (const chunk of encodeWebpAnimation(frames, { width, height, lossless: true })) {
+      chunks.push(chunk)
+    }
+    const output = Buffer.concat(chunks)
+    const expected = frames.map((frame) => Buffer.from(frame.data))
+    expect((await libwebpFrames(output)).map((frame) => Buffer.from(frame))).toEqual(expected)
+    expect((await ourFrames(output)).frames.map((frame) => Buffer.from(frame))).toEqual(expected)
   })
 
   it('converts an animated GIF to lossy WebP and back', async () => {
