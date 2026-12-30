@@ -277,6 +277,36 @@ const lossyBlocks = (
   return alpha
 }
 
+const chunkSize = (parts: Uint8Array[]) => parts.reduce((sum, part) => sum + part.length, 0)
+
+const encodeRectangle = async (
+  region: Uint8Array,
+  width: number,
+  height: number,
+  options: Readonly<Record<string, unknown>>,
+  opaque = false,
+) => {
+  const output = new Uint8ArraySink()
+  const encoder = await createWebpEncoder(output, {
+    width,
+    height,
+    pixelFormat: 'rgba8',
+    options,
+  })
+  for await (const block of rectBlocks(region, width, height)) await encoder.write(block)
+  await encoder.finish()
+  const still = output.toUint8Array()
+  const { image, alpha: mask } = await parseWebp(still)
+  if (!image) throw invalidInput('WebP frame encoder wrote no bitstream')
+  const parts: Uint8Array[] = []
+  if (mask) parts.push(chunkBytes('ALPH', still.subarray(mask.offset, mask.offset + mask.length)))
+  const payload = still.subarray(image.offset, image.offset + image.length)
+  // The still encoder saw RGBA rows. Clear its VP8L alpha hint for filled frames.
+  if (opaque && image.type === 'VP8L') payload[4] = Number(payload[4]) & 0xef
+  parts.push(chunkBytes(image.type, payload))
+  return parts
+}
+
 /**
  * Writes an animated WebP. Each frame encodes the rectangle that changed since the previous
  * frame, at even offsets. Blend opaque changes and replace rectangles with alpha changes.
@@ -392,7 +422,7 @@ export class WebpAnimationWriter {
     // A simple mask already compresses well. A nearly full update seldom needs a mask at all.
     const complex = runs > rectHeight && area >= 1024
     const blocks = this.#settings.frame.lossless !== true && complex
-    const blend =
+    let blend =
       before !== undefined && opaque && !this.#settings.opaque && !(complex && changes > area * 0.9)
 
     // Reuse the old canvas for the rectangle. Its destination always starts
@@ -431,28 +461,25 @@ export class WebpAnimationWriter {
         }
       }
     }
+    const options = this.#settings.frame
+    let parts = await encodeRectangle(region, rectWidth, rectHeight, options, this.#settings.opaque)
+    if (before && blend && alpha && changes > 0 && area <= 1024 && options.lossless !== true) {
+      // The mask and the edges around its holes can cost more than the background.
+      // Reuse the mask buffer now that we have its compressed bytes.
+      for (let y = 0; y < rectHeight; y++) {
+        const pos = start + y * width
+        before.set(current.subarray(pos, pos + rectWidth), y * rectWidth)
+      }
+      const full = await encodeRectangle(region, rectWidth, rectHeight, options)
+      if (full.length === 1 && chunkSize(full) < chunkSize(parts)) {
+        parts = full
+        blend = false
+        alpha = false
+      }
+    }
     this.#alpha ||= alpha
 
-    const output = new Uint8ArraySink()
-    const encoder = await createWebpEncoder(output, {
-      width: rectWidth,
-      height: rectHeight,
-      pixelFormat: 'rgba8',
-      options: this.#settings.frame,
-    })
-    for await (const block of rectBlocks(region, rectWidth, rectHeight)) await encoder.write(block)
-    await encoder.finish()
-    const still = output.toUint8Array()
-    const { image, alpha: mask } = await parseWebp(still)
-    if (!image) throw invalidInput('WebP frame encoder wrote no bitstream')
-    const parts: Uint8Array[] = []
-    if (mask) parts.push(chunkBytes('ALPH', still.subarray(mask.offset, mask.offset + mask.length)))
-    const payload = still.subarray(image.offset, image.offset + image.length)
-    // The still encoder saw RGBA rows. Clear its VP8L alpha hint for filled frames.
-    if (this.#settings.opaque && image.type === 'VP8L') payload[4] = Number(payload[4]) & 0xef
-    parts.push(chunkBytes(image.type, payload))
-    let payloadLength = 16
-    for (const part of parts) payloadLength += part.byteLength
+    const payloadLength = 16 + chunkSize(parts)
     const anmf = new Uint8Array(8 + payloadLength)
     anmf.set([0x41, 0x4e, 0x4d, 0x46], 0)
     writeUint32(anmf, 4, payloadLength)
