@@ -1136,7 +1136,21 @@ export const createMatchBudget = (
     distance: number,
     newLength: number,
     newDistance: number,
+    defer = false,
   ) => {
+    // A copy starting one pixel later pays for the first literal. Compare
+    // distances and price only the tail that the two copies do not share.
+    if (defer) {
+      if (length >= 32 || newLength >= 32 || newLength < 3) return newLength > length
+      if (cursor < position + 32 && cursor < pixels.length) prepare(position)
+      let cost =
+        (ring[position & 511] ?? 0) +
+        Math.clz32(codes.get(distance) ?? distance + 120) -
+        Math.clz32(codes.get(newDistance) ?? newDistance + 120)
+      for (let i = length; i <= newLength; i++) cost -= ring[(position + i) & 511] ?? 0
+      for (let i = newLength + 1; i < length; i++) cost += ring[(position + i) & 511] ?? 0
+      return cost < 0
+    }
     if (newLength >= 32) return true
     if (cursor < position + 32 && cursor < pixels.length) prepare(position)
     let cost = 11 + 31 - Math.clz32(codes.get(newDistance) ?? newDistance + 120)
@@ -1361,14 +1375,21 @@ const collectLz77 = (
     const match = bestMatch(pixels, position, width, matches, budget)
     // Never defer inside a run. maximumTokenCount relies on the
     // distance-one match covering the remainder up to the length cap.
-    const defer =
+    let defer = false
+    if (
       (effort === 6 || matches.rows > 0) &&
       (budget || matches.indexed) &&
       match.length >= minimum &&
       (matches.indexed || match.length <= 64) &&
       match.distance !== 1 &&
-      pixels[position] !== pixels[position - 1] &&
-      bestMatch(pixels, position + 1, width, matches, budget).length > match.length
+      pixels[position] !== pixels[position - 1]
+    ) {
+      const next = bestMatch(pixels, position + 1, width, matches, budget)
+      defer =
+        matches.indexed && budget
+          ? budget(position, match.length, match.distance, next.length, next.distance, true)
+          : next.length > match.length
+    }
     if (match.length >= (matches.rows && match.distance !== 1 ? 3 : minimum) && !defer) {
       stream.values[stream.count] = match.distance
       stream.lengths[stream.count++] = match.length

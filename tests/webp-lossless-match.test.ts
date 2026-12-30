@@ -318,6 +318,17 @@ describe('VP8L match selection', () => {
     await roundTrip(data, 128, 6)
   })
 
+  it('defers a short copy only when the next distance and tail pay for the literal', () => {
+    const pixels = Uint32Array.from(randomBytes(1024, 7), (byte) => 0xff000000 | (byte << 8))
+    const worth = createMatchBudget(pixels, 2, new Map([[32, 1]]))
+    // A cheap row copy can replace a distant one of the same length.
+    // One more pixel does not justify the reverse trade.
+    for (const position of [128, 511, 992]) {
+      expect(worth(position, 4, 65536, 4, 32, true)).toBe(true)
+      expect(worth(position, 4, 32, 5, 65536, true)).toBe(false)
+    }
+  })
+
   it('prices cache hits and extensions across collisions, wrapped batches and skipped runs', () => {
     const pixels = Uint32Array.from(randomBytes(12000, 91), (byte, i) =>
       i % 7 === 0 ? byte * 0x01010101 : byte % 5,
