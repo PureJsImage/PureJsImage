@@ -296,6 +296,27 @@ describe('Animated WebP encoding', () => {
     expect(decoded.durations).toEqual(frames.map((frame) => frame.durationMs))
   })
 
+  it('replaces dense changes without losing unchanged soft alpha or an odd edge', async () => {
+    const width = 37
+    const height = 31
+    const frames = [0, 1, 2].map((step) => {
+      const data = new Uint8Array(width * height * 4)
+      for (let i = 0; i < width * height; i++) {
+        const keep = i % 17 === 1
+        data.set([keep ? 40 : 50 * step, i & 255, 90, keep ? 125 : 255], i * 4)
+      }
+      return { data, durationMs: 40 + step }
+    })
+    const chunks: Uint8Array[] = []
+    for await (const chunk of encodeWebpAnimation(frames, { width, height, lossless: true })) {
+      chunks.push(chunk)
+    }
+    const output = Buffer.concat(chunks)
+    const expected = frames.map((frame) => Buffer.from(frame.data))
+    expect((await libwebpFrames(output)).map((frame) => Buffer.from(frame))).toEqual(expected)
+    expect((await ourFrames(output)).frames.map((frame) => Buffer.from(frame))).toEqual(expected)
+  })
+
   it('converts an animated GIF to lossy WebP and back', async () => {
     const input = syntheticAnimatedGif()
     const webp = await (await Image.open(input, { animated: true }))

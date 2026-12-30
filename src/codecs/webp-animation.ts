@@ -386,9 +386,10 @@ export class WebpAnimationWriter {
     const area = rectWidth * rectHeight
     const start = top * width + left
     // A simple mask already compresses well. A nearly full update seldom needs a mask at all.
-    const blocks = this.#settings.frame.lossless !== true && runs > rectHeight && area >= 1024
+    const complex = runs > rectHeight && area >= 1024
+    const blocks = this.#settings.frame.lossless !== true && complex
     const blend =
-      before !== undefined && opaque && !this.#settings.opaque && !(blocks && changes > area * 0.9)
+      before !== undefined && opaque && !this.#settings.opaque && !(complex && changes > area * 0.9)
 
     // Reuse the old canvas for the rectangle. Its destination always starts
     // at or before the pixel being compared, so unread pixels stay intact.
