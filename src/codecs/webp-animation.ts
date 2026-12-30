@@ -199,6 +199,15 @@ async function* rectBlocks(
   }
 }
 
+// Compare only opaque colors. A skipped change must stay within the
+// tolerance of the last color sent, even over a long sequence.
+const closeColor = (a: Uint8Array, b: Uint8Array, j: number, tolerance: number) =>
+  a[j + 3] === 255 &&
+  b[j + 3] === 255 &&
+  Math.abs((a[j] ?? 0) - (b[j] ?? 0)) <= tolerance &&
+  Math.abs((a[j + 1] ?? 0) - (b[j + 1] ?? 0)) <= tolerance &&
+  Math.abs((a[j + 2] ?? 0) - (b[j + 2] ?? 0)) <= tolerance
+
 // A few changes over a detailed background can cost much more as whole
 // blocks. Count the edges a mask would hide in every eighth row.
 const preferPixelMask = (
@@ -375,27 +384,69 @@ export class WebpAnimationWriter {
     let right = width - 1
     let bottom = height - 1
     let opaque = true
+    const options = this.#settings.frame
+    const quality = typeof options.quality === 'number' ? options.quality : 80
+    const tolerance = options.lossless === true ? 0 : Math.min(4, Math.floor((100 - quality) / 5))
     let changes = 0
     let runs = 0
-    let lastChange = -2
-    if (before) {
-      left = width
-      top = height
-      right = -1
-      bottom = -1
-      for (let y = 0; y < height; y += 1) {
-        let index = y * width
-        for (let x = 0; x < width; x += 1, index += 1) {
-          if (current[index] === before[index]) continue
-          changes++
-          if (index !== lastChange + 1) runs++
-          lastChange = index
-          if (x < left) left = x
-          if (x > right) right = x
-          if (y < top) top = y
-          bottom = y
-          if ((frame[index * 4 + 3] ?? 0) !== 255) opaque = false
+    if (before && previous) {
+      // Sparse motion over a gray background can have many small changes
+      // from palette rounding. Measure first so fades and dense updates
+      // keep their original colors. Only then rescan the changed rectangle.
+      let trim = false
+      for (;;) {
+        const x0 = left
+        const x1 = right
+        const y0 = top
+        const y1 = bottom
+        left = width
+        top = height
+        right = -1
+        bottom = -1
+        changes = 0
+        runs = 0
+        let lastChange = -2
+        let noise = 0
+        for (let y = y0; y <= y1; y++) {
+          let index = y * width + x0
+          for (let x = x0; x <= x1; x++, index++) {
+            if (current[index] === before[index]) continue
+            const j = index * 4
+            if (trim) {
+              if (closeColor(frame, previous, j, tolerance)) {
+                // Keep the reference at the last color sent.
+                current[index] = before[index] ?? 0
+                continue
+              }
+            } else if (
+              tolerance &&
+              frame[j] === frame[j + 1] &&
+              frame[j] === frame[j + 2] &&
+              closeColor(frame, previous, j, tolerance)
+            )
+              noise++
+            changes++
+            if (index !== lastChange + 1) runs++
+            lastChange = index
+            if (x < left) left = x
+            if (x > right) right = x
+            if (y < top) top = y
+            bottom = y
+            if (frame[j + 3] !== 255) opaque = false
+          }
         }
+        const pixels = (right - left + 1) * (bottom - top + 1)
+        if (
+          trim ||
+          !opaque ||
+          changes === 0 ||
+          pixels < 4096 ||
+          3 * changes >= pixels ||
+          4 * noise < changes ||
+          8 * noise > 7 * changes
+        )
+          break
+        trim = true
       }
       if (right < 0) {
         // Nothing changed: a blended, fully transparent 2x2 frame keeps the canvas.
@@ -461,7 +512,6 @@ export class WebpAnimationWriter {
         }
       }
     }
-    const options = this.#settings.frame
     let parts = await encodeRectangle(region, rectWidth, rectHeight, options, this.#settings.opaque)
     const small = before && changes > 0 && area <= 1024 && options.lossless !== true
     // A small palette can be cheaper than a VP8 frame and its alpha plane.
