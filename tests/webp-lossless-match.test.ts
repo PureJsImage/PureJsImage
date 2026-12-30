@@ -58,6 +58,34 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('keeps a clear index and nearby colors together on a sparse frame', async () => {
+    const width = 94
+    for (const colors of [17, 18, 256]) {
+      const data = new Uint8Array(width * 67 * 4)
+      for (let i = 0; i < data.length / 4; i++) {
+        const j = ((Math.imul(i, 0x9e3779b1) >>> 15) ^ i) % colors
+        if (j && i % width < 47) data.set([j, j * 31, j ^ 103, 255], 4 * i)
+      }
+      const encoded = await roundTrip(data, width, 4)
+      // Short accidental matches took 2,090 bytes with 17 colors.
+      if (colors === 17) expect(encoded.length).toBeLessThan(2000)
+      // The old 256-color stream occupied 4,150 bytes.
+      if (colors === 256) expect(encoded.length).toBeLessThan(3300)
+    }
+  })
+
+  it('prices the palette itself on a tiny gradient', async () => {
+    const data = new Uint8Array(16 * 16 * 4)
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        if ((x - 8) ** 2 + (y - 8) ** 2 >= 256 / 5) continue
+        data.set([x * y, y * 5 + x, x * x + y, (x * x + y * y) % 251], 4 * (16 * y + x))
+      }
+    }
+    // Taking the palette without a comparison used 704 bytes.
+    expect((await roundTrip(data, 16, 4)).length).toBeLessThan(400)
+  })
+
   it('groups similar colors across a large dithered gradient', async () => {
     const width = 1024
     const data = new Uint8Array(width * width * 4)
@@ -74,6 +102,19 @@ describe('VP8L match selection', () => {
     // The previous search used 205,572 bytes.
     const encoded = await roundTrip(data, width, 4)
     expect(encoded.length).toBeLessThan(195000)
+  })
+
+  it('compares diagonal matches on a small shaded icon', async () => {
+    const width = 112
+    const data = new Uint8Array(width * width * 4)
+    for (let y = 0; y < width; y++) {
+      for (let x = 0; x < width; x++) {
+        if ((x - 56) ** 2 + (y - 56) ** 2 >= (width / 3) ** 2) continue
+        data.set([x * 3, y * 5, x + y, 2 * x + y], (x + y * width) * 4)
+      }
+    }
+    // The previous default used 866 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(800)
   })
 
   it('uses changing pixels to predict a shaded icon with an empty border', async () => {
