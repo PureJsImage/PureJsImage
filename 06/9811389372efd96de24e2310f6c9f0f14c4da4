@@ -1,0 +1,22 @@
+src/codecs/webp-lossless-encode.ts
+  s_6712ca9038fc84::t_d061aff50fb0c3 1008-1010,1028-1033,1037,1039,1948-1951,1956-1957,1973-1975,1991,2017,2020-2023,2044-2051,2168-2169,2171,2174,2205-2209,2212-2214,2216,2256,2338-2341
+  s_6712ca9038fc84::t_237ef9ed0f42aa 1353,1356,2170,2215
+tests/webp-lossless-match.test.ts
+  s_6712ca9038fc84::t_3c9261b05da7a8 77-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "069811389372efd96de24e2310f6c9f0f14c4da4",
+  "prompts": {},
+  "sessions": {
+    "s_6712ca9038fc84": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fe-506d-76e3-9f84-061fb98559bf",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
