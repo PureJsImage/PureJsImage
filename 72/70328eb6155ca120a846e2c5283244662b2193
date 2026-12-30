@@ -1,0 +1,29 @@
+scripts/validate-webp-wasm-worker.ts
+  s_8ccd3553d86d61::t_2619c88492ae5d 179-183,189,298-301
+src/codecs/webp-lossy-encode.ts
+  s_8ccd3553d86d61::t_0dd1464493c7ae 1303-1305,1324,1341-1420,1456-1470,1472-1474,1476-1492,1495-1500,1505,1510-1513,1517-1521,1523-1525,1537,1593-1597,2228,2232,2276-2281,2369,2372-2384,2407,2409-2434,2786,2802,2830,2845,2868,3048
+src/codecs/webp.ts
+  s_8ccd3553d86d61::t_56c5fda3556bd8 107
+tests/wasm-webp.test.ts
+  s_8ccd3553d86d61::t_40752021e56a76 161,175
+tests/webp-animation.test.ts
+  s_8ccd3553d86d61::t_ba18be259a4d33 257-280
+tests/webp-encode.test.ts
+  s_8ccd3553d86d61::t_e3b59242ecad9b 166-199,209-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7270328eb6155ca120a846e2c5283244662b2193",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
