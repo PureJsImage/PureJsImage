@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { expect, type Page, test } from '@playwright/test'
+import { expect as check, type Page, test } from '@playwright/test'
 
 import { tabKey } from './mac-webkit.ts'
 
+// Most checks wait for a conversion. WebKit can need more than five seconds on a busy CI machine.
+const expect = check.configure({ timeout: 30000 })
 const route = '/image-upload-test/'
 async function names(page: Page) {
   const main = page.locator('#main')
@@ -80,7 +82,7 @@ test('reduced motion stops animated previews and keeps the animated downloads', 
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`${route}?example=apng`)
-  await expect(page.locator('#outputs img[data-still]')).toHaveCount(2, { timeout: 30000 })
+  await expect(page.locator('#outputs img[data-still]')).toHaveCount(2)
   const still = () =>
     page
       .locator('#outputs img')

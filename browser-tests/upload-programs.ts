@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, type Page, test } from '@playwright/test'
+import { expect as check, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
 import sharp from 'sharp'
 import { exampleCode } from '../docs-astro/src/scripts/upload-worker/program.ts'
@@ -14,6 +14,9 @@ import {
   type Settings,
 } from '../docs-astro/src/scripts/upload-worker/settings.ts'
 import { stagedPackage } from '../scripts/stage-package.ts'
+
+// Most checks wait for a conversion. WebKit can need more than five seconds on a busy CI machine.
+const expect = check.configure({ timeout: 30000 })
 
 function install(cwd: string) {
   const env = { ...process.env, npm_config_cache: join(cwd, 'cache'), npm_config_offline: 'true' }
@@ -143,7 +146,7 @@ async function run(
     await expect(page.locator('output a')).toHaveCount(0)
     return
   }
-  await expect(page.locator('output a')).toHaveCount(3, { timeout: 30000 })
+  await expect(page.locator('output a')).toHaveCount(3)
   const images = await page.locator('output a').evaluateAll(async (links) => {
     const result = []
     for (const link of links) {
@@ -201,14 +204,13 @@ export async function checkPrograms(
     await page.locator('#pick').setInputFiles(input)
     if (partial) await page.locator('#recover').click()
     if (heic) await page.locator('#allow').click()
-    // AVIF and HEIC can take more than five seconds in WebKit on a busy CI machine.
-    await expect(page.locator('#outputs a')).toHaveCount(2, { timeout: 30000 })
+    await expect(page.locator('#outputs a')).toHaveCount(2)
     await page.locator('[name=format]').selectOption(format)
     for (const metadata of ['none', 'basic'] as const) {
       await page.locator('[name=metadata]').selectOption(metadata)
       for (const limit of [0, 128]) {
         await page.locator('[name=limit]').selectOption(String(limit))
-        await expect(page.locator('#progress')).toBeHidden({ timeout: 30000 })
+        await expect(page.locator('#progress')).toBeHidden()
         await expect(page.locator('#failure')).toBeEmpty()
         const refused = await page.locator('#targetNote').isVisible()
         if (refused) {
