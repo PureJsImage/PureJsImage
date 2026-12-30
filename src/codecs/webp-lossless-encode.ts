@@ -2155,6 +2155,9 @@ const writePalette = (writer: BitOutput, deltas: Uint32Array): void => {
 // Compare index entropy with the four channel entropies after left
 // prediction. Runs are cheap on both paths. Only sample transitions.
 const preferIndices = ({ pixels, palette }: PaletteEncoding, kernel?: WebpKernel): boolean => {
+  // Once there are as many positions as possible triples, even noise
+  // produces frequent short matches. Keep the costed parse for those.
+  if (pixels.length >= palette.length ** 3) return false
   // Subtracting green commutes with a channel difference. Transform
   // each color once and keep the original palette for the bitstream.
   const colors = palette.slice()

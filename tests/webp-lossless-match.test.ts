@@ -67,6 +67,8 @@ describe('VP8L match selection', () => {
         if (j && i % width < 47) data.set([j, j * 31, j ^ 103, 255], 4 * i)
       }
       const encoded = await roundTrip(data, width, 4)
+      // Short accidental matches took 2,090 bytes with 17 colors.
+      if (colors === 17) expect(encoded.length).toBeLessThan(2000)
       // The old 256-color stream occupied 4,150 bytes.
       if (colors === 256) expect(encoded.length).toBeLessThan(3300)
     }
