@@ -1,0 +1,19 @@
+browser-tests/upload-programs.ts
+  s_8ccd3553d86d61::t_89fcc806fcdacc 203-204,210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04571bcdde9b31f5e9712a8262a9eb0b4267d32a",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
