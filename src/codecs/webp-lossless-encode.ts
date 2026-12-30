@@ -2631,7 +2631,11 @@ export const encodeAlphaImageStream = (
       if (!bounded || !(error instanceof StreamFull)) throw error
       data = alpha
     }
-    if ((filter === 0 || filter === 1) && alpha.length >= 16384 && data.length > 128) {
+    if (
+      (filter === 0 || filter === 1 || filter === tiledMask) &&
+      alpha.length >= 16384 &&
+      data.length > 128
+    ) {
       // Repeated shapes need distant copies. For soft edges try changing
       // direction by tile. Small noisy alphabets often need no filter.
       const seen = new Uint8Array(256)
@@ -2643,24 +2647,31 @@ export const encodeAlphaImageStream = (
           levels++
         }
       }
-      if (filter === 0 ? levels > 64 : levels > 16) {
-        const trialFilter = filter && levels > 32 ? tiledMask : 0
+      if (levels > 16) {
+        // Tile prediction can hide distant copies of a repeated shape.
+        // Match the original samples in that case. Conversely, when raw
+        // copies fail on a shaded outline, try predicting its contours.
+        const distant = filter !== 1 && levels > 64
+        const trialFilter = filter === 1 && levels > 32 ? tiledMask : 0
         // Reuse the residual plane. The extra output fits in the fixed
         // allowance alongside the shallow match table, even on a large mask.
-        const limit = Math.min(256 * 1024, Math.min(data.length, alpha.length) - 1)
-        try {
-          const trial = encodeMask(
-            alpha,
-            pixels,
-            width,
-            height,
-            trialFilter,
-            limit,
-            filter === 0 ? 'full' : 'runs',
-          )
-          return { header: 1, data: trial }
-        } catch (error) {
-          if (!(error instanceof StreamFull)) throw error
+        const trials = filter === 0 && distant ? 2 : 1
+        for (let pass = 0; pass < trials && data.length > 1; pass++) {
+          const limit = Math.min(256 * 1024, Math.min(data.length, alpha.length) - 1)
+          try {
+            data = encodeMask(
+              alpha,
+              pixels,
+              width,
+              height,
+              pass ? tiledMask : trialFilter,
+              limit,
+              distant && !pass ? 'full' : 'runs',
+            )
+            if (filter === 1) return { header: 1, data }
+          } catch (error) {
+            if (!(error instanceof StreamFull)) throw error
+          }
         }
       }
     }
