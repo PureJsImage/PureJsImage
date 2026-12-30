@@ -119,6 +119,6 @@ Mark a box when its check has passed. Link the test or the measurement.
 ### E. Hand over
 
 - [x] E01 Guides, changelog, capability data and README.
-- [x] E02 Fast and slow tests, browsers, size limits, integrations. 13,658 fast, 570 slow and 2,736 browser tests passed.
+- [x] E02 Fast and slow tests, browsers, size limits, integrations. 13,707 fast, 570 slow and 2,741 browser tests passed. A WebKit crash when leaving the playground repeats in about one of five runs, also with 0.33. The browser comparison with other scientific readers runs only in CI.
 - [x] E03 Final measurements against 0.33.0 on a quiet machine.
 - [x] E04 Independent reviews of code, texts and the page.

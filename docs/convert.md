@@ -87,7 +87,7 @@ for a folder, `.zarr.zip` for ZIP and `.ome.tif` for OME-TIFF.
 import { convert } from 'purejsimage'
 
 const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 8_000 })
-console.log(small.size <= 8_000, small.recipe.quality) // true 63
+console.log(small.size <= 8_000, small.recipe.quality) // true 70
 ```
 
 Quality drops to 50 before shrinking. With `cover`, `contain` or `fill` it can drop to 1.
