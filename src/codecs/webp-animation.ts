@@ -199,6 +199,15 @@ async function* rectBlocks(
   }
 }
 
+// Compare only opaque colors. A skipped change must stay within the
+// tolerance of the last color sent, even over a long sequence.
+const closeColor = (a: Uint8Array, b: Uint8Array, j: number, tolerance: number) =>
+  a[j + 3] === 255 &&
+  b[j + 3] === 255 &&
+  Math.abs((a[j] ?? 0) - (b[j] ?? 0)) <= tolerance &&
+  Math.abs((a[j + 1] ?? 0) - (b[j + 1] ?? 0)) <= tolerance &&
+  Math.abs((a[j + 2] ?? 0) - (b[j + 2] ?? 0)) <= tolerance
+
 // A few changes over a detailed background can cost much more as whole
 // blocks. Count the edges a mask would hide in every eighth row.
 const preferPixelMask = (
@@ -277,6 +286,36 @@ const lossyBlocks = (
   return alpha
 }
 
+const chunkSize = (parts: Uint8Array[]) => parts.reduce((sum, part) => sum + part.length, 0)
+
+const encodeRectangle = async (
+  region: Uint8Array,
+  width: number,
+  height: number,
+  options: Readonly<Record<string, unknown>>,
+  opaque = false,
+) => {
+  const output = new Uint8ArraySink()
+  const encoder = await createWebpEncoder(output, {
+    width,
+    height,
+    pixelFormat: 'rgba8',
+    options,
+  })
+  for await (const block of rectBlocks(region, width, height)) await encoder.write(block)
+  await encoder.finish()
+  const still = output.toUint8Array()
+  const { image, alpha: mask } = await parseWebp(still)
+  if (!image) throw invalidInput('WebP frame encoder wrote no bitstream')
+  const parts: Uint8Array[] = []
+  if (mask) parts.push(chunkBytes('ALPH', still.subarray(mask.offset, mask.offset + mask.length)))
+  const payload = still.subarray(image.offset, image.offset + image.length)
+  // The still encoder saw RGBA rows. Clear its VP8L alpha hint for filled frames.
+  if (opaque && image.type === 'VP8L') payload[4] = Number(payload[4]) & 0xef
+  parts.push(chunkBytes(image.type, payload))
+  return parts
+}
+
 /**
  * Writes an animated WebP. Each frame encodes the rectangle that changed since the previous
  * frame, at even offsets. Blend opaque changes and replace rectangles with alpha changes.
@@ -345,27 +384,69 @@ export class WebpAnimationWriter {
     let right = width - 1
     let bottom = height - 1
     let opaque = true
+    const options = this.#settings.frame
+    const quality = typeof options.quality === 'number' ? options.quality : 80
+    const tolerance = options.lossless === true ? 0 : Math.min(4, Math.floor((100 - quality) / 5))
     let changes = 0
     let runs = 0
-    let lastChange = -2
-    if (before) {
-      left = width
-      top = height
-      right = -1
-      bottom = -1
-      for (let y = 0; y < height; y += 1) {
-        let index = y * width
-        for (let x = 0; x < width; x += 1, index += 1) {
-          if (current[index] === before[index]) continue
-          changes++
-          if (index !== lastChange + 1) runs++
-          lastChange = index
-          if (x < left) left = x
-          if (x > right) right = x
-          if (y < top) top = y
-          bottom = y
-          if ((frame[index * 4 + 3] ?? 0) !== 255) opaque = false
+    if (before && previous) {
+      // Sparse motion over a gray background can have many small changes
+      // from palette rounding. Measure first so fades and dense updates
+      // keep their original colors. Only then rescan the changed rectangle.
+      let trim = false
+      for (;;) {
+        const x0 = left
+        const x1 = right
+        const y0 = top
+        const y1 = bottom
+        left = width
+        top = height
+        right = -1
+        bottom = -1
+        changes = 0
+        runs = 0
+        let lastChange = -2
+        let noise = 0
+        for (let y = y0; y <= y1; y++) {
+          let index = y * width + x0
+          for (let x = x0; x <= x1; x++, index++) {
+            if (current[index] === before[index]) continue
+            const j = index * 4
+            if (trim) {
+              if (closeColor(frame, previous, j, tolerance)) {
+                // Keep the reference at the last color sent.
+                current[index] = before[index] ?? 0
+                continue
+              }
+            } else if (
+              tolerance &&
+              frame[j] === frame[j + 1] &&
+              frame[j] === frame[j + 2] &&
+              closeColor(frame, previous, j, tolerance)
+            )
+              noise++
+            changes++
+            if (index !== lastChange + 1) runs++
+            lastChange = index
+            if (x < left) left = x
+            if (x > right) right = x
+            if (y < top) top = y
+            bottom = y
+            if (frame[j + 3] !== 255) opaque = false
+          }
         }
+        const pixels = (right - left + 1) * (bottom - top + 1)
+        if (
+          trim ||
+          !opaque ||
+          changes === 0 ||
+          pixels < 4096 ||
+          3 * changes >= pixels ||
+          4 * noise < changes ||
+          8 * noise > 7 * changes
+        )
+          break
+        trim = true
       }
       if (right < 0) {
         // Nothing changed: a blended, fully transparent 2x2 frame keeps the canvas.
@@ -392,7 +473,7 @@ export class WebpAnimationWriter {
     // A simple mask already compresses well. A nearly full update seldom needs a mask at all.
     const complex = runs > rectHeight && area >= 1024
     const blocks = this.#settings.frame.lossless !== true && complex
-    const blend =
+    let blend =
       before !== undefined && opaque && !this.#settings.opaque && !(complex && changes > area * 0.9)
 
     // Reuse the old canvas for the rectangle. Its destination always starts
@@ -431,28 +512,36 @@ export class WebpAnimationWriter {
         }
       }
     }
+    let parts = await encodeRectangle(region, rectWidth, rectHeight, options, this.#settings.opaque)
+    const small = before && changes > 0 && area <= 1024 && options.lossless !== true
+    // A small palette can be cheaper than a VP8 frame and its alpha plane.
+    if (small && area <= 512 && !options.lowMemory) {
+      const exact = await encodeRectangle(
+        region,
+        rectWidth,
+        rectHeight,
+        { lossless: true, effort: 1 },
+        this.#settings.opaque,
+      )
+      if (chunkSize(exact) < chunkSize(parts)) parts = exact
+    }
+    if (small && blend && alpha) {
+      // The mask and the edges around its holes can cost more than the background.
+      // Reuse the mask buffer now that we have its compressed bytes.
+      for (let y = 0; y < rectHeight; y++) {
+        const pos = start + y * width
+        before.set(current.subarray(pos, pos + rectWidth), y * rectWidth)
+      }
+      const full = await encodeRectangle(region, rectWidth, rectHeight, options)
+      if (full.length === 1 && chunkSize(full) < chunkSize(parts)) {
+        parts = full
+        blend = false
+        alpha = false
+      }
+    }
     this.#alpha ||= alpha
 
-    const output = new Uint8ArraySink()
-    const encoder = await createWebpEncoder(output, {
-      width: rectWidth,
-      height: rectHeight,
-      pixelFormat: 'rgba8',
-      options: this.#settings.frame,
-    })
-    for await (const block of rectBlocks(region, rectWidth, rectHeight)) await encoder.write(block)
-    await encoder.finish()
-    const still = output.toUint8Array()
-    const { image, alpha: mask } = await parseWebp(still)
-    if (!image) throw invalidInput('WebP frame encoder wrote no bitstream')
-    const parts: Uint8Array[] = []
-    if (mask) parts.push(chunkBytes('ALPH', still.subarray(mask.offset, mask.offset + mask.length)))
-    const payload = still.subarray(image.offset, image.offset + image.length)
-    // The still encoder saw RGBA rows. Clear its VP8L alpha hint for filled frames.
-    if (this.#settings.opaque && image.type === 'VP8L') payload[4] = Number(payload[4]) & 0xef
-    parts.push(chunkBytes(image.type, payload))
-    let payloadLength = 16
-    for (const part of parts) payloadLength += part.byteLength
+    const payloadLength = 16 + chunkSize(parts)
     const anmf = new Uint8Array(8 + payloadLength)
     anmf.set([0x41, 0x4e, 0x4d, 0x46], 0)
     writeUint32(anmf, 4, payloadLength)
