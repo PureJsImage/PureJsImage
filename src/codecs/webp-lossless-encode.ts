@@ -1891,7 +1891,9 @@ const gradientSearch = (pixels: Uint32Array): 'full' | 'runs' | undefined => {
   let changes = 0
   let jumps = 0
   for (let j = 0; j < samples; j++) {
-    const i = Math.floor((j * (pixels.length - 1)) / samples)
+    // Stagger the samples to avoid landing on the same tile boundary.
+    const offset = (j * 0.618033989) % 1
+    const i = Math.floor(((j + offset) * (pixels.length - 1)) / samples)
     const v = pixels[i] ?? 0
     const next = pixels[i + 1] ?? 0
     const key = colorCacheIndex(v, localCacheBits)
@@ -2215,20 +2217,19 @@ const encodeImageStream = (
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
   // Compare untransformed colors on large gradients. Keep ordinary
   // opaque photos on their existing prediction and match search.
-  if (
+  const gradient =
     effort >= 4 &&
     nearLossless === 100 &&
     !palette &&
     (!opaque || simpleEncoding) &&
     pixels.length >= 1024 * 1024
-  ) {
-    const search = gradientSearch(pixels)
-    if (search) {
-      const writer = new BitWriter(capacity)
-      writer.writeBits(0, 1)
-      writeMainImage(writer, pixels, width, true, first, undefined, 0, search, 'colors')
-      alternative = writer.finish()
-    }
+      ? gradientSearch(pixels)
+      : undefined
+  if (gradient) {
+    const writer = new BitWriter(capacity)
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, true, first, undefined, 0, gradient, 'colors')
+    alternative = writer.finish()
   }
   const edges =
     effort >= 4 &&
@@ -2238,7 +2239,7 @@ const encodeImageStream = (
     equal >= 0.75 &&
     pixels.length >= 16384 &&
     (effort === 6 || !compare) &&
-    shadedAlpha(pixels)
+    (gradient !== undefined || shadedAlpha(pixels))
   if (
     !local &&
     !palette &&
@@ -2300,9 +2301,9 @@ const encodeImageStream = (
         capacity,
       ),
     )
-    // At default effort the edge search replaces left prediction. Effort 6
-    // also tries left prediction, so restore the borrowed pixels for it.
-    if (edges && !compare) return alternative
+    // Replace left prediction on shaded icons. Compare both on large
+    // gradients and at maximum effort.
+    if (edges && !compare && !gradient) return alternative
     restorePrediction(pixels, width, predictor.modes, predictor.width)
   }
   const predictor = simpleEncoding
