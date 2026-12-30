@@ -149,12 +149,12 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       [
         photoPng(),
         '1d33c3a0d0283e0d7f3c7d06769122faa0ff6f932824e2d75badf913600a175f',
-        'de7846697946d307f101559b1bcb7706e34169fb3a1ad7319fc282356dc0ccaf',
+        'd9a8e3874dc8672c3747e7bc54761faf365ee465a53878e02e5ecb7a0d2e617f',
       ],
       [
         logoRgba(),
-        '4b6060fcebbcce673ca9d83a461c0cec3b42823876d2f69a6fbcc9306533d575',
-        '531f595975e94a17e08a76c8c6e48c9896fc111d90a8179b832c01728a2ce03e',
+        'c2f21b22480d5bb5453b48e06f6e730b8f593884de57f220ccbe1f714b589d64',
+        '437f82d09b5dc97f58e3ca83fd1cb69161dd748c2d7614d381be646e992d6e44',
       ],
     ] as const) {
       const image = await Image.open(source)
@@ -191,10 +191,27 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
               ),
             ).toBe(true)
         }
-        // Only efforts 3 and 4 share the same search on this textured image.
-        if (format === 'rgba8' && width === 37) expect(outputs.size).toBe(6)
+        if (format === 'rgba8' && width === 37) expect(outputs.size).toBe(7)
       }
     }
+  })
+
+  it('bounds the size and error of quiet and busy luma texture in one picture', async () => {
+    const width = 96
+    const height = 64
+    const data = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = i % width
+      const y = Math.floor(i / width)
+      const texture = ((x * 29 + y * 17 + ((x * y) % 97)) & 63) - 32
+      return 60 + x + texture * (x < 48 ? 0.25 : 1)
+    })
+    const image = Image.fromRaw(data, { width, height, format: 'gray8' })
+    const file = await image.webp({ quality: 80 }).toBuffer()
+    expect(file.length).toBeLessThanOrEqual(1260)
+    expect(psnr(data, await sharp(file).greyscale().raw().toBuffer())).toBeGreaterThan(34)
+    const refined = await image.webp({ quality: 80, effort: 6 }).toBuffer()
+    expect(refined.length).toBeLessThan(1200)
+    expect(psnr(data, await sharp(refined).greyscale().raw().toBuffer())).toBeGreaterThan(34.5)
   })
 
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
@@ -206,13 +223,12 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       27,
     )
     // All efforts share the quantizer cache at the same quality.
-    for (const effort of [0, 1, 2, 5]) {
+    for (const effort of [0, 1, 2, 3, 5]) {
       const file = await photo.webp({ quality: 80, effort }).toBuffer()
       expect(file.equals(ordinary)).toBe(false)
       expect(psnr(photoRgb(), await sharp(file).removeAlpha().raw().toBuffer())).toBeGreaterThan(27)
     }
-    for (const effort of [3, 4])
-      expect(await photo.webp({ quality: 80, effort }).toBuffer()).toEqual(ordinary)
+    expect(await photo.webp({ quality: 80, effort: 4 }).toBuffer()).toEqual(ordinary)
     expect(await photo.webp({ quality: 80, effort: 6 }).toBuffer()).toEqual(optimized)
     expect(await photo.webp({ quality: 80 }).toBuffer()).toEqual(ordinary)
     const source = oddRgba()
