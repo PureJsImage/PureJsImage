@@ -65,14 +65,14 @@ import { convert } from 'purejsimage'
 
 const photo = await convert('photo.jpg', { format: 'webp', width: 1024, maxBytes: 100_000 })
 await writeFile('photo.webp', photo.bytes)
-// The report gives the size, the quality and what the new file lost.
+// The report gives the size, the quality and what was lost.
 console.log(photo.report)
 ```
 
-For still JPEG, PNG and WebP resizes, use `explainConvert` to check the buffer bound and `maxManagedBytes` to enforce it.
+For still JPEG, PNG and WebP, `explainConvert` gives the buffer bound and `maxManagedBytes` enforces it.
 [Try an 8 MiB resize](https://purejsimage.com/tools/image-memory-calculator/#live) · [Memory by runtime](https://purejsimage.com/benchmarks/memory/) · [Memory guide](docs/image-memory.md)
 
-[Convert](docs/convert.md) · [Uploads](docs/uploads.md) · [Browser](docs/convert.md#in-a-browser) · [Options](docs/index.md)
+[Convert](docs/convert.md) · [Browser](docs/convert.md#in-a-browser) · [Options](docs/index.md)
 
 <a id="usage"></a>
 
@@ -81,6 +81,7 @@ For still JPEG, PNG and WebP resizes, use `explainConvert` to check the buffer b
 | You want to | Read | Try it online |
 | --- | --- | --- |
 | Resize, crop or convert | [Convert](docs/convert.md) · [Thumbnails](https://purejsimage.com/resize-image-nodejs/) | [Converter](https://purejsimage.com/convert/) |
+| Accept user uploads | [Uploads](docs/uploads.md) | [Try 20 uploads](https://purejsimage.com/image-upload-test/) |
 | Identify a file and read values | [Inspect](docs/inspect.md) | [Inspector](https://purejsimage.com/tools/image-inspector/) |
 | Draw PDF pages and read words | [`openPdfPages`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/draw-pdf-pages.md) | [PDF](https://purejsimage.com/pdf/) |
 | Check an answer against its PDF page | [`cite`](docs/cite.md) · [scans](https://purejsimage.com/guides/read-scanned-pdf/) · [many reports](docs/evidence.md) | [Check a citation](https://purejsimage.com/cite/) |
@@ -95,7 +96,7 @@ For still JPEG, PNG and WebP resizes, use `explainConvert` to check the buffer b
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
 `inspect`, `convert`, blocks and `AGENTS.md` need 0.29.0 or newer. `findCopies`, `locate`, `openView` and `openPdfPages`
-need 0.30.0. `cite` needs 0.31.0. Comparing folders or PDFs needs 0.32.0.
+need 0.30.0. `cite` needs 0.31.0. Comparing folders or PDFs needs 0.32.0. Uploads need a version after 0.33.0.
 
 ## Quickstart with agents
 
@@ -153,7 +154,7 @@ Claude Sonnet 5.6 tried 60 image tasks, twice each. A script checked every answe
 | Find, compare and read pictures | 95% | 100% |
 | Recorded cost for each right answer | $0.29 | $0.25 |
 
-We repeated an attempt once after a timeout. The cost of timeouts is not recorded. [Every task, the method and its limits](https://purejsimage.com/agent-benchmarks/)
+We repeated one attempt after a timeout. The cost of timeouts is not recorded. [Every task, method and limit](https://purejsimage.com/agent-benchmarks/)
 
 ## Supported formats
 
@@ -374,7 +375,7 @@ Import only what you use. Sizes are for one import on its own, bundled for brows
 | [Analysis](https://github.com/PureJsImage/PureJsImage/blob/main/docs/built-in-analysis-operations.md) | `purejsimage/analysis` | Statistics, profiles, regions and projections | 313.2&nbsp;KiB | 88.6&nbsp;KiB |
 | [Verified measurements](https://purejsimage.com/scientific/measurements/) | `purejsimage/analysis/measurements` | Measure a region and check the saved result later | 484.5&nbsp;KiB | 152.1&nbsp;KiB |
 
-Core, Convert and Blocks count all files that load before the first call. Code for a format or a step loads on use. The whole package is 25.1 MiB unpacked and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
+Core, Convert and Blocks count all files that load before the first call. Code for a format or a step loads on use. The whole package is 25.2 MiB unpacked and installs no other package. The 12 optional WASM files are 1.0 MiB together and load only when you import them.
 <!-- package-metrics:components:end -->
 
 [All package sizes](https://purejsimage.com/performance/#package-footprint) · [Sizes as JSON](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/generated/package-metrics.json) · [API reference](https://purejsimage.com/docs/api/)
