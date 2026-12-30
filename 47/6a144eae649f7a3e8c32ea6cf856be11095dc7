@@ -1,0 +1,21 @@
+src/codecs/webp-lossy-encode.ts
+  s_e0afdd05acf6bf::t_9e6d6e79fb9651 1204-1298,1886,1893,1911-1928
+tests/webp-encode.test.ts
+  s_e0afdd05acf6bf::t_0f3cab19a7c79f 212-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "476a144eae649f7a3e8c32ea6cf856be11095dc7",
+  "prompts": {},
+  "sessions": {
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
