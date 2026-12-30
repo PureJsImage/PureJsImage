@@ -2153,7 +2153,11 @@ const writePalette = (writer: BitOutput, deltas: Uint32Array): void => {
 
 // Compare index entropy with the four channel entropies after left
 // prediction. Runs are cheap on both paths. Only sample transitions.
-const preferIndices = ({ pixels, palette }: PaletteEncoding): boolean => {
+const preferIndices = ({ pixels, palette }: PaletteEncoding, kernel?: WebpKernel): boolean => {
+  // Subtracting green commutes with a channel difference. Transform
+  // each color once and keep the original palette for the bitstream.
+  const colors = palette.slice()
+  applySubtractGreen(colors, kernel)
   const counts = new Uint32Array(5 * 256)
   let transitions = 0
   const step = Math.ceil(pixels.length / sampleSize)
@@ -2163,7 +2167,7 @@ const preferIndices = ({ pixels, palette }: PaletteEncoding): boolean => {
     if (index === left) continue
     transitions++
     counts[index] = (counts[index] ?? 0) + 1
-    const residual = subtractGreen(pixelResidual(palette[index] ?? 0, palette[left] ?? 0))
+    const residual = pixelResidual(colors[index] ?? 0, colors[left] ?? 0)
     for (let shift = 0; shift < 32; shift += 8) {
       const key = 256 + shift * 32 + channel(residual, shift)
       counts[key] = (counts[key] ?? 0) + 1
@@ -2302,7 +2306,7 @@ const encodeImageStream = (
   const first = effort === 6 ? 4 : effort
   let alternative: Uint8Array | undefined
   if (palette) {
-    if (effort >= 4 && !palette.widthBits && nearLossless === 100 && preferIndices(palette))
+    if (effort >= 4 && !palette.widthBits && nearLossless === 100 && preferIndices(palette, kernel))
       return encodeIndexed(palette, capacity)
     for (let pass = first; pass <= effort; pass += 2)
       alternative = smaller(
