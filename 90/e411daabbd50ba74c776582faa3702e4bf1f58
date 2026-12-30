@@ -1,0 +1,44 @@
+tests/webp-encode.test.ts
+  s_e0afdd05acf6bf::t_a5e6335f793072 173,181,194-195
+  s_e0afdd05acf6bf::t_67f7da73263a26 209
+  s_e0afdd05acf6bf::t_edd0bf342d17ad 214
+src/codecs/webp-lossy-encode.ts
+  s_fb44c3e6b9dfb0::t_2cfab9121f06bb 1459,1461-1462,1518-1521,1523-1525
+  s_e0afdd05acf6bf::t_82588bd2cb1153 1510-1513
+  s_e0afdd05acf6bf::t_6b606f106a8995 1457-1458,1460,1464-1466
+  s_a173871104c730::t_6ac09d6ae6a11d 2372-2384,2407,2409-2433
+  s_e0afdd05acf6bf::t_5fdc3c2f68bc98 1303-1305
+  s_e0afdd05acf6bf::t_4c0d8f53c71375 1324,1456,1463,1467-1468,1517,1537,1593-1595,2276-2280,2369,2434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90e411daabbd50ba74c776582faa3702e4bf1f58",
+  "prompts": {},
+  "sessions": {
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
