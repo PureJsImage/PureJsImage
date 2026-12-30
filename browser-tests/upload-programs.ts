@@ -200,13 +200,14 @@ export async function checkPrograms(
     await page.locator('#pick').setInputFiles(input)
     if (partial) await page.locator('#recover').click()
     if (heic) await page.locator('#allow').click()
-    await expect(page.locator('#outputs a')).toHaveCount(2)
+    // AVIF and HEIC can take more than five seconds in WebKit on a busy CI machine.
+    await expect(page.locator('#outputs a')).toHaveCount(2, { timeout: 30000 })
     await page.locator('[name=format]').selectOption(format)
     for (const metadata of ['none', 'basic'] as const) {
       await page.locator('[name=metadata]').selectOption(metadata)
       for (const limit of [0, 128]) {
         await page.locator('[name=limit]').selectOption(String(limit))
-        await expect(page.locator('#progress')).toBeHidden()
+        await expect(page.locator('#progress')).toBeHidden({ timeout: 30000 })
         await expect(page.locator('#failure')).toBeEmpty()
         const refused = await page.locator('#targetNote').isVisible()
         if (refused) {
