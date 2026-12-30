@@ -127,6 +127,7 @@ export interface Report {
   facts: string[]
   parts: Part[]
   outputs: Output[]
+  original: Blob
   comparison?: Blob
   still?: Blob
   mode:
@@ -507,6 +508,8 @@ export async function processFile(
   const result: Report = {
     svg,
     source,
+    // The type comes from the bytes, not from the name of the file.
+    original: file.slice(0, file.size, source.mimeType),
     inputFormat: svg
       ? 'SVG'
       : format === 'webp'

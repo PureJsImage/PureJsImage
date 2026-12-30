@@ -111,7 +111,7 @@ async function inventory(input: Upload) {
     }
     if (color?.kind === 'nclx') facts.color(color.primaries, color.transferCharacteristics)
   } else {
-    facts.bits = Number(dataset?.sampleType?.match(/\d+$/u)?.[0]) || undefined
+    facts.bits = Number(dataset?.sampleType?.replace(/^\D+/u, '')) || undefined
     if (dataset?.components?.some((c) => c.kind === 'red')) facts.model = 'rgb'
     facts.pages = native?.pdf?.pageCount ?? 0
   }

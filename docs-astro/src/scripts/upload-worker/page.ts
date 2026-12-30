@@ -333,7 +333,7 @@ export function startUpload() {
               : `${label}, ${name} web copy, ${last.width} by ${last.height} pixels`,
         )
       else add(el('after'), 'p', r.comparison ? r.refused : 'No copy was saved.')
-      if (original) show('before', file, 'Original file')
+      if (original) show('before', r.original, 'Original file')
       else if (r.comparison) show('before', r.comparison, r.label || 'Browser preview')
       else if (r.signature) {
         const hex = add(el('before'), 'div')

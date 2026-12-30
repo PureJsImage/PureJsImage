@@ -355,6 +355,17 @@ describe('convert for measured values', () => {
     }
   })
 
+  it('describes how many bits each stored value has', async () => {
+    const files = [
+      ['tests/fixtures/values/packed.nc', 16],
+      ['docs-astro/public/demo-data/scientific/hela/hela-z.gsf', 32],
+    ] as const
+    for (const [file, bits] of files) {
+      const { source } = await convert(file, { format: 'png', width: 20 }, { describe: true })
+      expect(source?.bitDepth).toBe(bits)
+    }
+  })
+
   it('draws a map north up, and leaves the rows of NPY as they are', async () => {
     const south = southFirst()
     const plan = await explainConvert(south, { format: 'png', range: [0, 250] }, { describe: true })
