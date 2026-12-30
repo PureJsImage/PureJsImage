@@ -130,15 +130,6 @@ export interface WebpKernel {
     height: number,
   ): Uint8Array | undefined
 
-  vp8RgbToYuv420(
-    input: Uint8Array,
-    stride: number,
-    width: number,
-    height: number,
-    channels: 1 | 3 | 4,
-    startY: number,
-  ): WebpYuvBlock | undefined
-
   vp8lInversePredictor(
     row: Uint32Array,
     previous: Uint32Array | undefined,
@@ -194,15 +185,6 @@ export interface WebpKernel {
   ): boolean
 
   vp8lForwardSubtractGreen(row: Uint32Array): boolean
-}
-
-export interface WebpYuvBlock {
-  readonly alpha: Uint8Array | undefined
-  readonly chromaStartY: number
-  readonly chromaRows: number
-  readonly u: Uint16Array
-  readonly v: Uint16Array
-  readonly y: Uint8Array
 }
 
 export interface WebpAccelerationRequest {

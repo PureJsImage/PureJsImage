@@ -254,6 +254,30 @@ describe('Animated WebP encoding', () => {
     }
   })
 
+  it('passes lossy effort to the frame encoder', async () => {
+    const width = 47
+    const height = 33
+    const data = Uint8Array.from({ length: width * height * 4 }, (_, i) =>
+      i % 4 === 3 ? 255 : (i * 73) ^ (i >> 4),
+    )
+    const image = Image.fromRaw(data, { width, height, format: 'rgba8' })
+    for (const effort of [0, 5]) {
+      const chunks: Uint8Array[] = []
+      for await (const chunk of encodeWebpAnimation([{ data, durationMs: 40 }], {
+        width,
+        height,
+        quality: 80,
+        lossless: false,
+        effort,
+      }))
+        chunks.push(chunk)
+      const animated = Buffer.concat(chunks)
+      const still = await image.webp({ quality: 80, effort }).toBuffer()
+      expect(animated.includes(still.subarray(12))).toBe(true)
+      expect(await libwebpFrames(animated)).toHaveLength(1)
+    }
+  })
+
   it('supports lowMemory on lossy animation frames', async () => {
     const frames = syntheticFrames(64, 192, 3)
     const encode = async (lossless: boolean) => {

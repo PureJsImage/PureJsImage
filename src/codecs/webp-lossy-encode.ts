@@ -1151,7 +1151,6 @@ const scoreQuantized = (
 // At effort 6 price all ten predictions with the current coefficient
 // probabilities. The frame updates them once, after the training prefix.
 class ModePrices {
-  readonly prediction = new Uint8Array(16)
   readonly #end = new Float64Array(24)
   readonly #more = new Float64Array(24)
   readonly #levels = new Float64Array(24 * 64)
@@ -1301,9 +1300,9 @@ const nominateSubMode = (
   const c = src[start + 2 * width] ?? 0
   const d = src[start + width * 3 + 2] ?? 0
   const offset = context * 10
-  // This shortlist samples four pixels. Let the full transform decide
-  // whether the directional mode pays for its extra bits.
-  const lambda = (yAc * yAc) / 64
+  // Fast searches do not compare the coded residual against DC. Give
+  // the mode bits more weight when this sample decides the winner.
+  const lambda = (yAc * yAc) / (scratch.fast ? 12 : 64)
   let winner = 0
   let best =
     squared(a - dc) +
@@ -1322,6 +1321,7 @@ const nominateSubMode = (
     best = tm
     winner = 1
   }
+  if (scratch.dcOrMotion) return winner
   for (let mode = 2; mode < 10; mode++) {
     const i = (mode - 2) * 16
     const score =
@@ -1335,6 +1335,86 @@ const nominateSubMode = (
       winner = mode
     }
   }
+  return winner
+}
+
+const nominatePair = (
+  src: Uint8Array,
+  start: number,
+  width: number,
+  dc: number,
+  context: number,
+  scratch: MacroblockScratch,
+): number => {
+  const { edges, averages } = scratch
+  const { yAc } = scratch.quantizers
+  // Sample the eight pixels on one checkerboard color.
+  const a = src[start + 1] ?? 0
+  const b = src[start + width + 3] ?? 0
+  const c = src[start + 2 * width] ?? 0
+  const d = src[start + width * 3 + 2] ?? 0
+  const e = src[start + 3] ?? 0,
+    f = src[start + width + 1] ?? 0,
+    g = src[start + width * 2 + 2] ?? 0,
+    h = src[start + width * 3] ?? 0
+  const offset = context * 10
+  const lambda = (yAc * yAc) / 16
+  let winner = 0
+  let best =
+    squared(a - dc) +
+    squared(b - dc) +
+    squared(c - dc) +
+    squared(d - dc) +
+    squared(e - dc) +
+    squared(f - dc) +
+    squared(g - dc) +
+    squared(h - dc) +
+    lambda * (subCosts[offset] ?? 0)
+  const corner = edges[4] ?? 0
+  let second = Infinity,
+    runner = 0
+  const tm =
+    squared(e - clampByte((edges[3] ?? 0) + (edges[8] ?? 0) - corner)) +
+    squared(f - clampByte((edges[2] ?? 0) + (edges[6] ?? 0) - corner)) +
+    squared(g - clampByte((edges[1] ?? 0) + (edges[7] ?? 0) - corner)) +
+    squared(h - clampByte((edges[0] ?? 0) + (edges[5] ?? 0) - corner)) +
+    squared(a - clampByte((edges[3] ?? 0) + (edges[6] ?? 0) - corner)) +
+    squared(b - clampByte((edges[2] ?? 0) + (edges[8] ?? 0) - corner)) +
+    squared(c - clampByte((edges[1] ?? 0) + (edges[5] ?? 0) - corner)) +
+    squared(d - clampByte((edges[0] ?? 0) + (edges[7] ?? 0) - corner)) +
+    lambda * (subCosts[offset + 1] ?? 0)
+  if (tm < best) {
+    second = best
+    best = tm
+    winner = 1
+  } else {
+    second = tm
+    runner = 1
+  }
+  for (let mode = 2; mode < 10; mode++) {
+    const i = (mode - 2) * 16
+    const score =
+      squared(e - (averages[directionalSamples[i + 3] ?? 0] ?? 0)) +
+      squared(f - (averages[directionalSamples[i + 5] ?? 0] ?? 0)) +
+      squared(g - (averages[directionalSamples[i + 10] ?? 0] ?? 0)) +
+      squared(h - (averages[directionalSamples[i + 12] ?? 0] ?? 0)) +
+      squared(a - (averages[directionalSamples[i + 1] ?? 0] ?? 0)) +
+      squared(b - (averages[directionalSamples[i + 7] ?? 0] ?? 0)) +
+      squared(c - (averages[directionalSamples[i + 8] ?? 0] ?? 0)) +
+      squared(d - (averages[directionalSamples[i + 14] ?? 0] ?? 0)) +
+      lambda * (subCosts[offset + mode] ?? 0)
+    if (score < best) {
+      second = best
+      runner = winner
+      best = score
+      winner = mode
+    } else if (score < second) {
+      second = score
+      runner = mode
+    }
+  }
+  // Skip a second transform when its sampled cost is more than twice the best.
+  scratch.runner = second <= best * 2 ? runner : winner
   return winner
 }
 
@@ -1373,69 +1453,76 @@ const chooseSubMode = (
     }
   let mode = 0
   if (!flat) {
-    for (let i = 1; i < 12; i++) {
-      const a = edges[i - 1] ?? 0
-      const b = edges[i] ?? 0
-      const c = edges[i + 1] ?? 0
-      averages[i] = (a + 2 * b + c + 2) >> 2
-      averages[13 + i] = (b + c + 1) >> 1
+    if (!scratch.dcOrMotion) {
+      for (let i = 1; i < 12; i++) {
+        const a = edges[i - 1] ?? 0
+        const b = edges[i] ?? 0
+        const c = edges[i + 1] ?? 0
+        averages[i] = (a + 2 * b + c + 2) >> 2
+        averages[13 + i] = (b + c + 1) >> 1
+      }
+      averages[0] = (3 * (edges[0] ?? 0) + (edges[1] ?? 0) + 2) >> 2
+      averages[12] = ((edges[11] ?? 0) + 3 * (edges[12] ?? 0) + 2) >> 2
+      averages[13] = ((edges[0] ?? 0) + (edges[1] ?? 0) + 1) >> 1
+      averages[25] = edges[12] ?? 0
+      averages[26] = edges[0] ?? 0
     }
-    averages[0] = (3 * (edges[0] ?? 0) + (edges[1] ?? 0) + 2) >> 2
-    averages[12] = ((edges[11] ?? 0) + 3 * (edges[12] ?? 0) + 2) >> 2
-    averages[13] = ((edges[0] ?? 0) + (edges[1] ?? 0) + 1) >> 1
-    averages[25] = edges[12] ?? 0
-    averages[26] = edges[0] ?? 0
-    if (scratch.prices) {
+    if (scratch.prices || scratch.pair) {
       const prices = scratch.prices
-      let best = Infinity
-      // The full search uses measured prices for coefficients and modes.
+      const first = prices ? 0 : nominatePair(src, start, width, dc, context, scratch)
+      const count = prices ? 10 : first === scratch.runner ? 1 : 2
+      const prediction = scratch.sourceBlock
       const lambda = yAc * yAc * 0.08
-      for (let m = 0; m < 10; m++) {
-        for (let k = 0; k < 16; k++) {
-          const x = k & 3,
-            y = k >> 2
-          const p =
-            m === 0
-              ? dc
-              : m === 1
-                ? clampByte((edges[3 - y] ?? 0) + (edges[5 + x] ?? 0) - (edges[4] ?? 0))
-                : (averages[directionalSamples[(m - 2) * 16 + k] ?? 0] ?? 0)
-          prices.prediction[k] = p
-          residual[k] = (src[start + y * width + x] ?? 0) - p
+      let best = Infinity
+      for (let candidate = 0; candidate < count; candidate++) {
+        const m = prices ? candidate : candidate === 0 ? first : scratch.runner
+        for (let y = 0; y < 4; y++) {
+          const left = (edges[3 - y] ?? 0) - (edges[4] ?? 0)
+          const row = start + y * width
+          for (let x = 0; x < 4; x++) {
+            const k = y * 4 + x
+            const p =
+              m === 0
+                ? dc
+                : m === 1
+                  ? clampByte(left + (edges[x + 5] ?? 0))
+                  : (averages[directionalSamples[(m - 2) * 16 + k] ?? 0] ?? 0)
+            prediction[k] = p
+            residual[k] = (src[row + x] ?? 0) - p
+          }
         }
         forwardDct(residual, dctTemporary, transformed)
-        const cost = prices.score(
-          transformed,
-          scratch.quantizers,
-          lambda,
-          subCosts[context * 10 + m] ?? 0,
-        )
+        const bits = subCosts[context * 10 + m] ?? 0
+        const cost = prices
+          ? prices.score(transformed, scratch.quantizers, lambda, bits)
+          : count === 1
+            ? 0
+            : scoreQuantized(transformed, scratch, lambda, bits)
         if (cost < best) {
           best = cost
           mode = m
           bestDct.set(transformed)
-          for (let k = 0; k < 16; k++)
-            data[out + (k >> 2) * stride + (k & 3)] = prices.prediction[k] ?? 0
+          for (let k = 0; k < 16; k++) data[out + (k >> 2) * stride + (k & 3)] = prediction[k] ?? 0
         }
       }
       return mode
     }
-    mode = scratch.graphic
-      ? nominateGraphicMode(src, start, width, dc, context, scratch)
-      : nominateSubMode(src, start, width, dc, context, scratch)
+    mode =
+      scratch.graphic && !scratch.sampleGraphic
+        ? nominateGraphicMode(src, start, width, dc, context, scratch)
+        : nominateSubMode(src, start, width, dc, context, scratch)
   }
   // The DC alternative never reads the predicted plane. Only overwrite the
   // directional predictor if the coded DC residual actually wins.
-  for (let y = 0; y < 4; y++)
-    for (let x = 0; x < 4; x++) residual[y * 4 + x] = (src[start + y * width + x] ?? 0) - dc
-  forwardDct(residual, dctTemporary, mode === 0 ? bestDct : transformed)
+  if (!scratch.fast || mode === 0) {
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) residual[y * 4 + x] = (src[start + y * width + x] ?? 0) - dc
+    forwardDct(residual, dctTemporary, mode === 0 ? bestDct : transformed)
+  }
   if (mode !== 0) {
-    const dcScore = scoreQuantized(
-      transformed,
-      scratch,
-      yAc * yAc * 0.12,
-      subCosts[context * 10] ?? 0,
-    )
+    const dcScore = scratch.fast
+      ? 0
+      : scoreQuantized(transformed, scratch, yAc * yAc * 0.12, subCosts[context * 10] ?? 0)
     for (let y = 0; y < 4; y++)
       for (let x = 0; x < 4; x++) {
         const k = y * 4 + x
@@ -1447,6 +1534,7 @@ const chooseSubMode = (
         residual[k] = (src[start + y * width + x] ?? 0) - pred
       }
     forwardDct(residual, dctTemporary, bestDct)
+    if (scratch.fast) return mode
     const directionalScore = scoreQuantized(
       bestDct,
       scratch,
@@ -1502,6 +1590,11 @@ const createMacroblockScratch = (
 ) => ({
   quantizers,
   graphic: false,
+  fast: false,
+  dcOrMotion: false,
+  sampleGraphic: false,
+  pair: false,
+  runner: 0,
   prices,
   sourceBlock: new Uint8Array(16),
   coefficients: new Int32Array(25 * 16),
@@ -2132,10 +2225,11 @@ const createVp8Frame = (
   ySource: Uint8Array,
   quality: number,
   sampleHeight: number,
-  fullSearch: boolean,
+  effort: number,
   tokenPages = 0,
   hasAlpha = false,
 ) => {
+  const fullSearch = effort === 6
   const streaming = sampleHeight < height
   const columns = Math.ceil(width / 16)
   const rows = Math.ceil(height / 16)
@@ -2179,6 +2273,12 @@ const createVp8Frame = (
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
+  scratch.fast = effort <= 2
+  scratch.dcOrMotion = effort <= 1 && !graphic
+  scratch.sampleGraphic = effort === 0 && graphic
+  const defaultChroma = effort === 0 && !graphic
+  const fastPhoto = scratch.fast && !graphic
+  scratch.pair = effort === 5 && !graphic
   scratch.prices = fullSearch && !ordinaryModes ? new ModePrices() : undefined
   const { scores } = scratch
   const yPlane = createPlane(columns * 16, 16)
@@ -2266,19 +2366,22 @@ const createVp8Frame = (
           entropy.write(0, 0, smooth, scratch, left, aboveContext, remaining === 1)
           continue
         }
+        // On textured photos, fast searches go straight to 4x4 prediction.
         const yMode = reserveHeader
           ? 0
-          : chooseLumaMode(
-              yPadded,
-              yStart,
-              paddedYWidth,
-              yPlane,
-              yOffset,
-              yPredictDc,
-              yAc,
-              graphic,
-              scores,
-            )
+          : fastPhoto && !smooth
+            ? blockPrediction
+            : chooseLumaMode(
+                yPadded,
+                yStart,
+                paddedYWidth,
+                yPlane,
+                yOffset,
+                yPredictDc,
+                yAc,
+                graphic,
+                scores,
+              )
         if (yMode !== blockPrediction) {
           encodeLuma16(yPadded, yStart, paddedYWidth, yPlane, yOffset, yMode, yPredictDc, scratch)
           const mapped = macroToSubMode[yMode] ?? 0
@@ -2301,32 +2404,34 @@ const createVp8Frame = (
           )
         }
         const chromaStart = cBase + column * 8
-        for (let mode = 0; mode < 4; mode++)
-          scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
-        scoreChromaModes(
-          scores,
-          uPadded,
-          chromaStart,
-          paddedCWidth,
-          uPlane,
-          chromaOut,
-          uvCosts,
-          uDc,
-        )
-        scoreChromaModes(
-          scores,
-          vPadded,
-          chromaStart,
-          paddedCWidth,
-          vPlane,
-          chromaOut,
-          uvCosts,
-          vDc,
-        )
+        // Fine segments and artwork benefit most from directional chroma.
         let uvMode = 0
-        for (let mode = 1; mode < 4; mode++)
-          if ((scores[mode] ?? 0) < (scores[uvMode] ?? 0)) uvMode = mode
-        if (reserveHeader) uvMode = 0
+        if (!reserveHeader && (!defaultChroma || smooth)) {
+          for (let mode = 0; mode < 4; mode++)
+            scores[mode] = ((squareModeCost[mode] ?? 0) * uvAc * uvAc) / 64
+          scoreChromaModes(
+            scores,
+            uPadded,
+            chromaStart,
+            paddedCWidth,
+            uPlane,
+            chromaOut,
+            uvCosts,
+            uDc,
+          )
+          scoreChromaModes(
+            scores,
+            vPadded,
+            chromaStart,
+            paddedCWidth,
+            vPlane,
+            chromaOut,
+            uvCosts,
+            vDc,
+          )
+          for (let mode = 1; mode < 4; mode++)
+            if ((scores[mode] ?? 0) < (scores[uvMode] ?? 0)) uvMode = mode
+        }
         encodeChroma(
           uPadded,
           chromaStart,
@@ -2678,7 +2783,7 @@ export function boundedLossyWebp(
         undefined,
         undefined,
         false,
-        effort === 6,
+        effort,
         tokenPages,
         clearPadding,
       )
@@ -2694,7 +2799,7 @@ export class LossyWebpEncoder implements ImageEncoder {
   readonly #channels: number
   readonly #quality: number
   readonly #clearPadding: boolean
-  readonly #fullSearch: boolean
+  readonly #effort: number
   readonly #metadata: Readonly<PreservedMetadata> | undefined
   readonly #y: Uint8Array
   readonly #u: Uint8Array
@@ -2722,7 +2827,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     metadata: Readonly<PreservedMetadata> | undefined,
     kernel?: WebpKernel,
     lowMemory = false,
-    fullSearch = false,
+    effort = 4,
     tokenPages = 0,
     clearPadding = false,
   ) {
@@ -2737,7 +2842,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     this.#channels = channels(format)
     if (this.#channels === 0) throw invalidInput(`WebP encoder does not support ${format} pixels`)
     this.#quality = quality
-    this.#fullSearch = fullSearch
+    this.#effort = effort
     this.#metadata = metadata
     this.#streaming = lowMemory && height > bufferedRows
     const capacity = this.#streaming ? bufferedRows : height
@@ -2760,7 +2865,7 @@ export class LossyWebpEncoder implements ImageEncoder {
       this.#y,
       this.#quality,
       bandRows,
-      this.#fullSearch,
+      this.#effort,
     )
     this.#frame.encodeBand(bandRows, this.#u, this.#v, this.#alpha)
     this.#y.copyWithin(0, bandRows * this.#width)
@@ -2888,8 +2993,6 @@ export class LossyWebpEncoder implements ImageEncoder {
     const yBand = this.#y.subarray((top - this.#bandTop) * this.#width)
     const alphaBand = this.#alphaBand
     let transparent = false
-    // The optional kernel averages in sRGB. Share the linear conversion
-    // across encoders and keep the kernel for alpha compression.
     if (alphaBand) {
       transparent = writeRgbaYuv(data, stride, this.#width, height, first, yBand, sums, alphaBand)
     } else {
@@ -2942,7 +3045,7 @@ export class LossyWebpEncoder implements ImageEncoder {
         this.#y,
         this.#quality,
         this.#height,
-        this.#fullSearch,
+        this.#effort,
         this.#tokenPages,
         alpha !== undefined,
       )
