@@ -1613,20 +1613,35 @@ const chooseSubMode = (
       let best = Infinity
       for (let candidate = 0; candidate < count; candidate++) {
         const m = scratch.candidates === 10 ? candidate : (scratch.order[candidate] ?? 0)
+        const index = (m - 2) * 16
         for (let y = 0; y < 4; y++) {
-          const left = (edges[3 - y] ?? 0) - (edges[4] ?? 0)
-          const row = start + y * width
-          for (let x = 0; x < 4; x++) {
-            const k = y * 4 + x
-            const p =
-              m === 0
-                ? dc
-                : m === 1
-                  ? clampByte(left + (edges[x + 5] ?? 0))
-                  : (averages[directionalSamples[(m - 2) * 16 + k] ?? 0] ?? 0)
-            prediction[k] = p
-            residual[k] = (src[row + x] ?? 0) - p
+          const row = start + y * width,
+            k = y * 4
+          let a = dc,
+            b = dc,
+            c = dc,
+            d = dc
+          if (m >= 2) {
+            const i = index + k
+            a = averages[directionalSamples[i] ?? 0] ?? 0
+            b = averages[directionalSamples[i + 1] ?? 0] ?? 0
+            c = averages[directionalSamples[i + 2] ?? 0] ?? 0
+            d = averages[directionalSamples[i + 3] ?? 0] ?? 0
+          } else if (m === 1) {
+            const left = (edges[3 - y] ?? 0) - (edges[4] ?? 0)
+            a = clampByte(left + (edges[5] ?? 0))
+            b = clampByte(left + (edges[6] ?? 0))
+            c = clampByte(left + (edges[7] ?? 0))
+            d = clampByte(left + (edges[8] ?? 0))
           }
+          prediction[k] = a
+          prediction[k + 1] = b
+          prediction[k + 2] = c
+          prediction[k + 3] = d
+          residual[k] = (src[row] ?? 0) - a
+          residual[k + 1] = (src[row + 1] ?? 0) - b
+          residual[k + 2] = (src[row + 2] ?? 0) - c
+          residual[k + 3] = (src[row + 3] ?? 0) - d
         }
         forwardDct(residual, dctTemporary, transformed)
         const bits = subCosts[context * 10 + m] ?? 0
