@@ -199,10 +199,84 @@ async function* rectBlocks(
   }
 }
 
+// A few changes over a detailed background can cost much more as whole
+// blocks. Count the edges a mask would hide in every eighth row.
+const detailedBackground = (
+  current: Uint32Array,
+  before: Uint32Array,
+  width: number,
+  start: number,
+  w: number,
+  h: number,
+  changes: number,
+): boolean => {
+  let edges = 0
+  for (let y = 0; y < h; y += 8) {
+    const row = start + y * width
+    for (let i = row + 1; i < row + w; i++) {
+      if (current[i] === before[i] && current[i] !== current[i - 1]) {
+        if (++edges > changes) return true
+      }
+    }
+  }
+  return false
+}
+
+// VP8 codes 16 by 16 macroblocks. Keep the background of a changed
+// block so the encoder need not code a separate edge around each pixel.
+// A partly covered pixel would blend twice, so leave it clear.
+const lossyBlocks = (
+  current: Uint32Array,
+  before: Uint32Array,
+  frame: Uint8Array,
+  width: number,
+  start: number,
+  w: number,
+  h: number,
+): boolean => {
+  let alpha = false
+  for (let y = 0; y < h; y += 16) {
+    const bottom = Math.min(y + 16, h)
+    for (let x = 0; x < w; x += 16) {
+      const right = Math.min(x + 16, w)
+      let changed = false
+      for (let row = y; row < bottom && !changed; row++) {
+        const pos = start + row * width
+        for (let i = pos + x; i < pos + right; i++) {
+          if (current[i] !== before[i]) {
+            changed = true
+            break
+          }
+        }
+      }
+      for (let row = y; row < bottom; row++) {
+        const pos = start + row * width
+        if (!changed) {
+          before.fill(0, pos + x, pos + right)
+          alpha = true
+          continue
+        }
+        for (let i = pos + x; i < pos + right; i++) {
+          if (frame[i * 4 + 3] === 255) before[i] = current[i] ?? 0
+          else {
+            before[i] = 0
+            alpha = true
+          }
+        }
+      }
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const pos = start + y * width
+    before.copyWithin(y * w, pos, pos + w)
+  }
+  return alpha
+}
+
 /**
  * Writes an animated WebP. Each frame encodes the rectangle that changed since the previous
- * frame, at even offsets. When every changed pixel is opaque, the frame alpha-blends and its
- * unchanged pixels are transparent; otherwise it replaces the rectangle exactly. Encoded frames are
+ * frame, at even offsets. Blend opaque changes and replace rectangles with alpha changes.
+ * Lossy frames may repeat opaque pixels inside a changed block. Encoded frames are
  * held until the end because the RIFF header states the file size first.
  */
 export class WebpAnimationWriter {
@@ -267,6 +341,9 @@ export class WebpAnimationWriter {
     let right = width - 1
     let bottom = height - 1
     let opaque = true
+    let changes = 0
+    let runs = 0
+    let lastChange = -2
     if (before) {
       left = width
       top = height
@@ -276,6 +353,9 @@ export class WebpAnimationWriter {
         let index = y * width
         for (let x = 0; x < width; x += 1, index += 1) {
           if (current[index] === before[index]) continue
+          changes++
+          if (index !== lastChange + 1) runs++
+          lastChange = index
           if (x < left) left = x
           if (x > right) right = x
           if (y < top) top = y
@@ -303,13 +383,25 @@ export class WebpAnimationWriter {
     top &= ~1
     const rectWidth = right - left + 1
     const rectHeight = bottom - top + 1
-    const blend = before !== undefined && opaque && !this.#settings.opaque
+    const area = rectWidth * rectHeight
+    const start = top * width + left
+    // A simple mask already compresses well. A nearly full update seldom needs a mask at all.
+    const blocks = this.#settings.frame.lossless !== true && runs > rectHeight && area >= 1024
+    const blend =
+      before !== undefined && opaque && !this.#settings.opaque && !(blocks && changes > area * 0.9)
 
     // Reuse the old canvas for the rectangle. Its destination always starts
     // at or before the pixel being compared, so unread pixels stay intact.
     const region = previous ?? frame
     let alpha = !opaque
-    if (before) {
+    if (
+      before &&
+      blend &&
+      blocks &&
+      !detailedBackground(current, before, width, start, rectWidth, rectHeight, changes)
+    ) {
+      alpha = lossyBlocks(current, before, frame, width, start, rectWidth, rectHeight)
+    } else if (before) {
       for (let y = 0; y < rectHeight; y += 1) {
         let index = (top + y) * width + left
         const target = y * rectWidth
