@@ -539,6 +539,87 @@ const selectPredictorModes = (
   return { modes, width: modeWidth }
 }
 
+// Distinguish a soft fade from an empty border around opaque artwork.
+const shadedAlpha = (pixels: Uint32Array): boolean => {
+  const seen = new Uint8Array(256)
+  let levels = 0
+  for (let i = 0; i < pixels.length; i++) {
+    const alpha = (pixels[i] ?? 0) >>> 24
+    if (!seen[alpha]) {
+      seen[alpha] = 1
+      if (++levels === 64) return true
+    }
+  }
+  return false
+}
+
+// Empty borders should not decide how an icon is predicted. These six
+// predictors agree on flat neighborhoods, so only score the other pixels.
+// Estimate the cost of repeated RGBA residuals with a small color histogram.
+const edgeModes = (pixels: Uint32Array, width: number, height: number) => {
+  const size = predictorBlockSize
+  const stride = Math.ceil(width / size)
+  const modes = new Uint32Array(stride * Math.ceil(height / size))
+  const positions = new Uint32Array(size * size)
+  const counts = new Uint16Array(1024)
+  const used = new Uint16Array(positions.length)
+  const savings = new Float32Array(positions.length + 1)
+  for (let i = 2; i < savings.length; i++) savings[i] = i * Math.log2(i)
+  let tile = 0
+  for (let y = 0; y < height; y += size) {
+    for (let x = 0; x < width; x += size) {
+      let n = 0
+      for (let row = Math.max(1, y); row < Math.min(y + size, height); row++) {
+        for (let col = Math.max(1, x); col < Math.min(x + size, width); col++) {
+          const i = row * width + col
+          const v = pixels[i]
+          if (
+            v !== pixels[i - 1] ||
+            v !== pixels[i - width] ||
+            v !== pixels[i - width - 1] ||
+            v !== pixels[i - width + 1]
+          )
+            positions[n++] = i
+        }
+      }
+      let best = 1
+      let least = Infinity
+      for (let mode = 1; n && mode <= 12; mode++) {
+        if (mode > 4 && mode < 11) continue
+        let distinct = 0
+        for (let j = 0; j < n; j++) {
+          const i = positions[j] ?? 0
+          const predicted = predictedColor(
+            mode,
+            pixels[i - 1] ?? 0,
+            pixels[i - width] ?? 0,
+            pixels[i - width - 1] ?? 0,
+            pixels[i - width + 1] ?? 0,
+          )
+          const key = colorCacheIndex(subtractGreen(pixelResidual(pixels[i] ?? 0, predicted)), 10)
+          const count = counts[key] ?? 0
+          if (!count) used[distinct++] = key
+          counts[key] = count + 1
+        }
+        // The n log n term is common to all modes. Charge for new symbols
+        // and favor zeros that can extend a run through a flat region.
+        let cost = distinct * 2 - (counts[0] ?? 0) * 0.5
+        for (let j = 0; j < distinct; j++) {
+          const key = used[j] ?? 0
+          cost -= savings[counts[key] ?? 0] ?? 0
+          counts[key] = 0
+        }
+        if (cost < least) {
+          least = cost
+          best = mode
+        }
+      }
+      modes[tile++] = best << 8
+    }
+  }
+  return { modes, width: stride }
+}
+
 const leftPredictorModes = (
   width: number,
   height: number,
@@ -652,7 +733,7 @@ const applyPredictorTransform = (
   }
 }
 
-// Restore an opaque trial in raster order. At the right edge, the
+// Restore a prediction trial in raster order. At the right edge, the
 // top-right neighbor is the first pixel of the current row.
 const restorePrediction = (
   pixels: Uint32Array,
@@ -683,7 +764,7 @@ const restorePrediction = (
     const p = pixels[i] ?? 0
     const g = channel(p, 8)
     pixels[i] = pack(
-      255,
+      (predicted >>> 24) + (p >>> 24),
       channel(predicted, 16) + channel(p, 16) + g,
       channel(predicted, 8) + g,
       channel(predicted, 0) + channel(p, 0) + g,
@@ -922,7 +1003,7 @@ interface MatchTable {
   readonly slots: Int32Array
 }
 
-type MatchSearch = 'local' | 'single' | 'full'
+type MatchSearch = 'edges' | 'runs' | 'local' | 'single' | 'full'
 
 const createMatchTable = (
   pixelCount: number,
@@ -932,7 +1013,7 @@ const createMatchTable = (
 ): MatchTable => {
   // With at most three pixels, a copy of length two can only start
   // at distance one. The run check already covers it.
-  if (search === 'local' || pixelCount <= 3)
+  if (search === 'local' || search === 'runs' || pixelCount <= 3)
     return { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
   // Green-only triples need fewer buckets. Use the space for more
   // candidates when several mask values are packed in each byte.
@@ -1801,6 +1882,89 @@ const refineResidualMap = (
 
 const localCacheBits = 10
 
+// A large dithered gradient can have thousands of colors but only a few
+// in each region. Check for small steps and estimate color cache occupancy.
+const gradientSearch = (pixels: Uint32Array): 'full' | 'runs' | undefined => {
+  const seen = new Uint8Array(1 << localCacheBits)
+  const samples = 8192
+  let occupied = 0
+  let changes = 0
+  let jumps = 0
+  for (let j = 0; j < samples; j++) {
+    // Stagger the samples to avoid landing on the same tile boundary.
+    const offset = (j * 0.618033989) % 1
+    const i = Math.floor(((j + offset) * (pixels.length - 1)) / samples)
+    const v = pixels[i] ?? 0
+    const next = pixels[i + 1] ?? 0
+    const key = colorCacheIndex(v, localCacheBits)
+    if (!seen[key]) {
+      seen[key] = 1
+      occupied++
+    }
+    if (v === next) continue
+    changes++
+    if (Math.abs(channel(v, 8) - channel(next, 8)) > 5) jumps++
+  }
+  if (changes < samples / 8 || jumps > samples / 16) return
+  return occupied > seen.length / 2 ? 'full' : 'runs'
+}
+
+// Match tiles by the overlap of their color distributions. Square roots
+// keep the most frequent color from dominating the comparison. Use the
+// cache index so the histogram includes alpha and has a fixed size.
+const colorMap = (pixels: Uint32Array, width: number): EntropyMap | undefined => {
+  const bits = 6
+  const side = 1 << bits
+  const height = pixels.length / width
+  const stride = Math.ceil(width / side)
+  const labels = new Uint8Array(stride * Math.ceil(height / side))
+  const limit = 64
+  const counts = new Uint16Array(1 << localCacheBits)
+  const active = new Uint16Array(counts.length)
+  const centers = new Float32Array(limit * counts.length)
+  const scores = new Float32Array(limit)
+  let used = 0
+  // Visit distant tiles first so the first rows cannot fill all groups.
+  const step = Math.ceil(labels.length / limit)
+  for (let offset = 0; offset < step; offset++) {
+    for (let tile = offset; tile < labels.length; tile += step) {
+      const y = Math.floor(tile / stride) * side
+      const x = (tile % stride) * side
+      let n = 0
+      let total = 0
+      for (let row = y; row < Math.min(y + side, height); row++) {
+        const end = row * width + Math.min(x + side, width)
+        for (let i = row * width + x; i < end; i += 2) {
+          const key = colorCacheIndex(pixels[i] ?? 0, localCacheBits)
+          const count = counts[key] ?? 0
+          if (!count) active[n++] = key
+          counts[key] = count + 1
+          total++
+        }
+      }
+      scores.fill(0)
+      for (let i = 0; i < n; i++) {
+        const key = active[i] ?? 0
+        const weight = Math.sqrt((counts[key] ?? 0) / total)
+        for (let j = 0; j < used; j++)
+          scores[j] = (scores[j] ?? 0) + (centers[key * limit + j] ?? 0) * weight
+      }
+      let best = 0
+      for (let j = 1; j < used; j++) if ((scores[j] ?? 0) > (scores[best] ?? 0)) best = j
+      if (used < limit && (scores[best] ?? 0) < 0.95) {
+        best = used++
+        for (let i = 0; i < n; i++) {
+          const key = active[i] ?? 0
+          centers[key * limit + best] = Math.sqrt((counts[key] ?? 0) / total)
+        }
+      }
+      for (let i = 0; i < n; i++) counts[active[i] ?? 0] = 0
+      labels[tile] = best
+    }
+  }
+  return labelTiles(labels, limit, bits, stride)
+}
+
 const writeMainImage = (
   writer: BitOutput,
   pixels: Uint32Array,
@@ -1810,21 +1974,36 @@ const writeMainImage = (
   alphaCounts?: Uint32Array,
   rows = 0,
   search: MatchSearch = 'full',
-  direct = false,
+  direct?: 'green' | 'colors',
 ): void => {
+  const colors = direct === 'colors'
   const local = search === 'local' && !alphaCounts
   const spatialBits = local ? 4 : !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
-  const cacheBits = local ? localCacheBits : deepSearch ? chooseColorCacheBits(pixels, direct) : 0
+  const cacheBits =
+    local || colors
+      ? localCacheBits
+      : deepSearch
+        ? chooseColorCacheBits(pixels, direct === 'green')
+        : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
   // gives the distance alphabet a two-symbol tree and needs no hash.
   const matches = createMatchTable(pixels.length, deepSearch, rows, search)
-  const collected = collectLz77(pixels, width, cacheBits, matches, effort, alphaCounts, local)
+  const collected = collectLz77(
+    pixels,
+    width,
+    cacheBits,
+    matches,
+    effort,
+    alphaCounts,
+    local || search === 'runs',
+  )
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
-  let map =
-    spatialBits === undefined
+  let map = colors
+    ? colorMap(pixels, width)
+    : spatialBits === undefined
       ? undefined
       : local
         ? createResidualMap(pixels, width, pixels.length / width, spatialBits)
@@ -1909,7 +2088,16 @@ const writeImageBits = (
     writer.writeBits(2, 2)
   }
   writer.writeBits(0, 1)
-  writeMainImage(writer, pixels, width, search === 'full', effort, undefined, 0, search)
+  writeMainImage(
+    writer,
+    pixels,
+    width,
+    search === 'full' || search === 'edges',
+    effort,
+    undefined,
+    search === 'edges' ? 2 : 0,
+    search,
+  )
 }
 
 const encodeImageBits = (
@@ -2027,6 +2215,31 @@ const encodeImageStream = (
   // At these sizes pricing both samples can visit a third of the image.
   // Keep prediction for icons and compare whole streams on the next sizes.
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
+  // Compare untransformed colors on large gradients. Keep ordinary
+  // opaque photos on their existing prediction and match search.
+  const gradient =
+    effort >= 4 &&
+    nearLossless === 100 &&
+    !palette &&
+    (!opaque || simpleEncoding) &&
+    pixels.length >= 1024 * 1024
+      ? gradientSearch(pixels)
+      : undefined
+  if (gradient) {
+    const writer = new BitWriter(capacity)
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, true, first, undefined, 0, gradient, 'colors')
+    alternative = writer.finish()
+  }
+  const edges =
+    effort >= 4 &&
+    nearLossless === 100 &&
+    !opaque &&
+    !palette &&
+    equal >= 0.75 &&
+    pixels.length >= 16384 &&
+    (effort === 6 || !compare) &&
+    (gradient !== undefined || shadedAlpha(pixels))
   if (
     !local &&
     !palette &&
@@ -2041,8 +2254,8 @@ const encodeImageStream = (
       writer.writeBits(1, 1)
       writer.writeBits(2, 2)
       writer.writeBits(0, 1)
-      writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', true)
-      if (!compare) return writer.finish()
+      writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', 'green')
+      if (!compare && !edges) return smaller(alternative, writer.finish())
       alternative = smaller(alternative, writer.finish())
     }
     // Restore the original in place for the second pass.
@@ -2061,8 +2274,10 @@ const encodeImageStream = (
   const currentRow = new Uint32Array(width)
   // A page can mix smooth gradients and repeated text. Compare both
   // complete streams, restoring the trial in place for the hash search.
-  if (detailed && !local && equal >= 0.2 && equal < 0.85) {
-    const predictor = selectPredictorModes(pixels, width, height, true)
+  if (edges || (detailed && !local && equal >= 0.2 && equal < 0.85)) {
+    const predictor = edges
+      ? edgeModes(pixels, width, height)
+      : selectPredictorModes(pixels, width, height, true)
     applyPredictorTransform(
       pixels,
       width,
@@ -2081,11 +2296,14 @@ const encodeImageStream = (
         predictor.modes,
         predictor.width,
         undefined,
-        'local',
+        edges ? 'edges' : 'local',
         first,
         capacity,
       ),
     )
+    // Replace left prediction on shaded icons. Compare both on large
+    // gradients and at maximum effort.
+    if (edges && !compare && !gradient) return alternative
     restorePrediction(pixels, width, predictor.modes, predictor.width)
   }
   const predictor = simpleEncoding
@@ -2405,80 +2623,137 @@ export const encodeAlphaImageStream = (
         (filter === 0 && !repeatsAbove(alpha, width)))
     )
       return { header: 1, data: encodeSmallAlpha(alpha, width, height, kernel, capacity) }
-    const modes = filter === tiledMask ? maskModes(alpha, width, height) : undefined
-    const modeWidth = Math.ceil(width / predictorBlockSize)
     const pixels = new Uint32Array(alpha.length)
-    const counts = new Uint32Array(256)
-    if (filter === 0) {
-      for (let i = 0; i < alpha.length; i++) {
+    let data: Uint8Array
+    try {
+      data = encodeMask(alpha, pixels, width, height, filter, capacity)
+    } catch (error) {
+      if (!bounded || !(error instanceof StreamFull)) throw error
+      data = alpha
+    }
+    if ((filter === 0 || filter === 1) && alpha.length >= 16384 && data.length > 128) {
+      // Repeated shapes need distant copies. For soft edges try changing
+      // direction by tile. Small noisy alphabets often need no filter.
+      const seen = new Uint8Array(256)
+      let levels = 0
+      for (let i = 0; i < alpha.length && levels <= 64; i++) {
         const value = alpha[i] ?? 0
-        pixels[i] = value << 8
-        counts[value] = (counts[value] ?? 0) + 1
-      }
-    } else if (filter === 1) {
-      for (let start = 0; start < alpha.length; start += width) {
-        let left = alpha[start - width] ?? 0
-        for (let i = start; i < start + width; i++) {
-          const value = alpha[i] ?? 0
-          const symbol = (value - left) & 255
-          pixels[i] = symbol << 8
-          counts[symbol] = (counts[symbol] ?? 0) + 1
-          left = value
+        if (!seen[value]) {
+          seen[value] = 1
+          levels++
         }
       }
-    } else {
-      for (let y = 0; y < height; y++) {
-        let left = 0
-        let corner = 0
-        for (let x = 0; x < width; x++) {
-          const i = y * width + x
-          const top = alpha[i - width] ?? 0
-          const value = alpha[i] ?? 0
-          let predicted: number
-          if (x === 0) predicted = top
-          else if (y === 0) predicted = left
-          else if (modes) {
-            const index = (y >>> predictorSizeBits) * modeWidth + (x >>> predictorSizeBits)
-            const mode = (modes[index] ?? 0) >>> 8
-            predicted =
-              mode === 1
-                ? left
-                : mode === 2
-                  ? top
-                  : mode === 3
-                    ? (alpha[i - width + 1] ?? 0)
-                    : mode === 4
-                      ? corner
-                      : clampByte(left + top - corner)
-          } else if (filter === 2) predicted = top
-          else if (filter === 3) predicted = clampByte(left + top - corner)
-          else if (filter === topRightMask) predicted = alpha[i - width + 1] ?? 0
-          else predicted = Math.abs(top - corner) < Math.abs(left - corner) ? left : top
-          const symbol = (value - predicted) & 255
-          pixels[i] = symbol << 8
-          counts[symbol] = (counts[symbol] ?? 0) + 1
-          left = value
-          corner = top
+      if (filter === 0 ? levels > 64 : levels > 16) {
+        const trialFilter = filter && levels > 32 ? tiledMask : 0
+        // Reuse the residual plane. The extra output fits in the fixed
+        // allowance alongside the shallow match table, even on a large mask.
+        const limit = Math.min(256 * 1024, Math.min(data.length, alpha.length) - 1)
+        try {
+          const trial = encodeMask(
+            alpha,
+            pixels,
+            width,
+            height,
+            trialFilter,
+            limit,
+            filter === 0 ? 'full' : 'runs',
+          )
+          return { header: 1, data: trial }
+        } catch (error) {
+          if (!(error instanceof StreamFull)) throw error
         }
       }
     }
-    const writer = new BitWriter(capacity)
-    if (filter >= topRightMask) {
-      writer.writeBits(1, 1)
-      writer.writeBits(0, 2)
-      writer.writeBits(predictorSizeBits - 2, 3)
-      writePredictorImage(
-        writer,
-        modes ?? Uint32Array.of((filter === topRightMask ? 3 : 11) << 8),
-        modeWidth,
-      )
-    }
-    const data = writeMask(writer, pixels, width, height, counts, filter)
+    if (data === alpha) return { header: 0, data }
     return { header: filter >= topRightMask ? 1 : 1 + (filter << 2), data }
   } catch (error) {
     if (bounded && error instanceof StreamFull) return { header: 0, data: alpha }
     throw error
   }
+}
+
+const encodeMask = (
+  alpha: Uint8Array,
+  pixels: Uint32Array,
+  width: number,
+  height: number,
+  filter: number,
+  capacity: number,
+  trial?: 'full' | 'runs',
+): Uint8Array => {
+  const modes = filter === tiledMask ? maskModes(alpha, width, height) : undefined
+  const modeWidth = Math.ceil(width / predictorBlockSize)
+  const counts = new Uint32Array(256)
+  if (filter === 0) {
+    for (let i = 0; i < alpha.length; i++) {
+      const value = alpha[i] ?? 0
+      pixels[i] = value << 8
+      counts[value] = (counts[value] ?? 0) + 1
+    }
+  } else if (filter === 1) {
+    for (let start = 0; start < alpha.length; start += width) {
+      let left = alpha[start - width] ?? 0
+      for (let i = start; i < start + width; i++) {
+        const value = alpha[i] ?? 0
+        const symbol = (value - left) & 255
+        pixels[i] = symbol << 8
+        counts[symbol] = (counts[symbol] ?? 0) + 1
+        left = value
+      }
+    }
+  } else {
+    for (let y = 0; y < height; y++) {
+      let left = 0
+      let corner = 0
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x
+        const top = alpha[i - width] ?? 0
+        const value = alpha[i] ?? 0
+        let predicted: number
+        if (x === 0) predicted = top
+        else if (y === 0) predicted = left
+        else if (modes) {
+          const index = (y >>> predictorSizeBits) * modeWidth + (x >>> predictorSizeBits)
+          const mode = (modes[index] ?? 0) >>> 8
+          predicted =
+            mode === 1
+              ? left
+              : mode === 2
+                ? top
+                : mode === 3
+                  ? (alpha[i - width + 1] ?? 0)
+                  : mode === 4
+                    ? corner
+                    : clampByte(left + top - corner)
+        } else if (filter === 2) predicted = top
+        else if (filter === 3) predicted = clampByte(left + top - corner)
+        else if (filter === topRightMask) predicted = alpha[i - width + 1] ?? 0
+        else predicted = Math.abs(top - corner) < Math.abs(left - corner) ? left : top
+        const symbol = (value - predicted) & 255
+        pixels[i] = symbol << 8
+        counts[symbol] = (counts[symbol] ?? 0) + 1
+        left = value
+        corner = top
+      }
+    }
+  }
+  const writer = new BitWriter(capacity)
+  if (filter >= topRightMask) {
+    writer.writeBits(1, 1)
+    writer.writeBits(0, 2)
+    writer.writeBits(predictorSizeBits - 2, 3)
+    writePredictorImage(
+      writer,
+      modes ?? Uint32Array.of((filter === topRightMask ? 3 : 11) << 8),
+      modeWidth,
+    )
+  }
+  if (trial) {
+    writer.writeBits(0, 1)
+    writeMainImage(writer, pixels, width, false, 4, counts, trial === 'full' ? 2 : 0, trial)
+    return writer.finish()
+  }
+  return writeMask(writer, pixels, width, height, counts, filter)
 }
 
 const encodeSmallAlpha = (
