@@ -101,11 +101,11 @@ Mark a box when its check has passed. Link the test or the measurement.
 
 ### C. Speed and size
 
-- [x] C01 WebP decoding and thumbnails. Lossy photos read 6% faster and one of three lossless photos 28% faster, with the same pixels. A thumbnail from a WebP photo gains 2% to 5%. This is less than we wanted.
+- [x] C01 WebP decoding and thumbnails. Lossy photos read 7% faster and 63 lossless photos 45% faster, with the same pixels. A thumbnail from a WebP photo takes 9% less time.
 - [x] C02 Lossy WebP size at equal visual quality. Effort 6 is 5.1% smaller on 23 pictures at equal SSIM and takes three times as long as effort 4. Effort 4 writes the same files as before in 13% less time.
-- [x] C03 Lossless WebP size and speed. The total of 15 test files fell by 10.3%, drawings by up to 43%. None of 1,529 pictures is larger than in 0.33.0. Decoded pixels are equal.
+- [x] C03 Lossless WebP size and speed. Against 0.33.0, 1,173 icons and plots are 25% smaller, 242 screenshots 6%, 63 photos 3% and photos with few colors 8%. Decoded pixels are equal. None of 1,529 drawings and screenshots is larger, and four photos are, by 2.4% at most. Next to libwebp, icons are 6% larger, screenshots 3% larger and photos 1% smaller. Icons take about 55% more time than before, photos 40% less.
 - [x] C04 AVIF decoding speed and memory. 10-bit and 12-bit photos with 4:2:0 color and film grain read 25% faster with the same pixels. Ordinary 8-bit files read as fast as before. Writing takes 11% to 22% less time with the same bytes. Peak memory did not change.
-- [x] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired. Mirroring takes 73% less time, turning 60%, reading lossy JPEG XL 57%, reading PNG 37%, half size 27%. Writing PNG, writing photos as lossless WebP, reading JPEG XL, half size and mirroring are still slower than in ImageScript 4.4.1. Writing PNG is the largest gap, with 319 ms against 141 ms on one thread.
+- [x] C05 The weak points in the public ImageScript comparison are measured again and the largest ones repaired. Mirroring takes 73% less time, turning 60%, reading lossy JPEG XL 57%, reading PNG 37%, half size 27%. The benchmark photo as lossless WebP takes 636 ms against 1,078 ms in ImageScript 4.4.1 on one thread, with a smaller file. Writing PNG, reading JPEG XL, half size and mirroring are still slower than in ImageScript. Writing PNG is the largest gap, with 319 ms against 141 ms on one thread.
 - [x] C06 Optional acceleration is only recommended where a whole job gets faster. The API page and the memory guide name the jobs.
 
 ### D. The page
