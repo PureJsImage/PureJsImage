@@ -247,6 +247,27 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(await image.webp({ quality: 94, effort: 4 }).toBuffer()).toEqual(ordinary)
   })
 
+  it('preserves fine color detail on a textured ramp at high quality', async () => {
+    const width = 97
+    const height = 73
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const pixel = Math.floor(i / 3)
+      const x = pixel % width
+      const y = Math.floor(pixel / width)
+      const texture = ((x * 29 + y * 17 + ((x * y) % 97)) & 31) - 16
+      return 96 + (x >> 2) + (y >> 2) + texture + (i % 3 === 1 ? (x ^ y) & 14 : 0)
+    })
+    const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+    const file = await image.webp({ quality: 94 }).toBuffer()
+    const decoded = await sharp(file).raw().toBuffer()
+    expect(psnr(data, decoded)).toBeGreaterThan(39.7)
+    const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(
+      own.format === 'rgba8' && (await sharp(file).ensureAlpha().raw().toBuffer()).equals(own.data),
+    ).toBe(true)
+    expect(sha256(file)).toBe('3a66be0a22b122a19f72356f5d1918cf51650c9b53078a39f411df15a69aecc6')
+  })
+
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
     const photo = await Image.open(photoPng())
     const ordinary = await photo.webp({ quality: 80 }).toBuffer()

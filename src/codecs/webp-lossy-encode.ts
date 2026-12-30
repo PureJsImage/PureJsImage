@@ -1714,10 +1714,13 @@ const chooseSubMode = (
 // (the closest non-tie is at least 1 / (2 * step) from a boundary).
 const quantizerInverse = (step: number): number => Math.ceil(2 ** 32 / step) / 2 ** 32
 
-const macroblockQuantizers = (q: number) => {
+const macroblockQuantizers = (q: number, highQuality: boolean) => {
   const yDc = vp8DcQuantizers[q] ?? 4
   const yAc = vp8AcQuantizers[q] ?? 4
   const uvDc = Math.min(132, vp8DcQuantizers[Math.max(0, q - 2)] ?? 4)
+  // At fine steps, use the UV DC offset for AC too. Drop one more
+  // magnitude near zero except at the smallest step.
+  const uvAc = highQuality ? (vp8AcQuantizers[Math.max(0, q - 2)] ?? 4) : yAc
   const y2Ac = Math.max(8, Math.floor((yAc * 155) / 100))
   return {
     yDc,
@@ -1725,7 +1728,9 @@ const macroblockQuantizers = (q: number) => {
     cutoff: lumaCutoff(yAc),
     busyCutoff: Math.ceil(yAc * 0.75),
     uvDc,
-    uvAc: yAc,
+    uvAc,
+    uvCutoff: highQuality && uvAc > 4 ? Math.ceil(uvAc / 2) + 1 : 0,
+    inverseUvAc: quantizerInverse(uvAc),
     y2Dc: yDc * 2,
     y2Ac,
     inverseYDc: quantizerInverse(yDc),
@@ -1767,13 +1772,14 @@ type MacroblockScratch = ReturnType<typeof createMacroblockScratch>
 
 // Animations commonly encode many frames at the same quality. Retain
 // only the most recent pair of quantizers and their fixed-size workspace.
-const createQuantizerScratch = (q: number, fineQ: number) => {
-  const baseQuantizers = macroblockQuantizers(q)
+const createQuantizerScratch = (q: number, fineQ: number, highQuality: boolean) => {
+  const baseQuantizers = macroblockQuantizers(q, highQuality)
   return {
+    highQuality,
     q,
     fineQ,
     baseQuantizers,
-    fineQuantizers: q === fineQ ? baseQuantizers : macroblockQuantizers(fineQ),
+    fineQuantizers: q === fineQ ? baseQuantizers : macroblockQuantizers(fineQ, highQuality),
     scratch: createMacroblockScratch(baseQuantizers),
   }
 }
@@ -2004,9 +2010,10 @@ const encodeChroma = (
     const end = quantize(
       transformed,
       scratch.quantizers.inverseUvDc,
-      scratch.quantizers.inverseYAc,
+      scratch.quantizers.inverseUvAc,
       coefficients,
       coefficientOffset,
+      scratch.quantizers.uvCutoff,
     )
     scratch.ends[coefficientOffset >> 4] = end
     if (end <= 1) {
@@ -2347,6 +2354,7 @@ const keyframeParameters = (
   streaming: boolean,
   bounded: boolean,
   checkTexture: boolean,
+  highQuality: boolean,
 ) => {
   // Calibrated with the luma zero interval and linear-light chroma.
   const q = Math.round(((100 - quality) * 126) / 99)
@@ -2427,7 +2435,11 @@ const keyframeParameters = (
   header.bit(1) // UV DC delta
   header.uint(2, 4)
   header.bit(1) // negative
-  header.bit(0) // UV AC keeps the segment step
+  header.bit(Number(highQuality))
+  if (highQuality) {
+    header.uint(2, 4)
+    header.bit(1)
+  }
   header.bit(0)
   return {
     q,
@@ -2495,6 +2507,7 @@ const createVp8Frame = (
       streaming,
       tokenPages > 0,
       effort >= 4,
+      highQuality,
     )
   // Sample up to 48 complete blocks spread across the frame. Both the
   // streaming and bounded writers have the same reconstructed edges here.
@@ -2521,9 +2534,13 @@ const createVp8Frame = (
   const leftModes = new Uint8Array(4)
   const segmentQ = segmented ? fineQ : q
   const workspace =
-    !streaming && !tokenPages && quantizerScratch?.q === q && quantizerScratch.fineQ === segmentQ
+    !streaming &&
+    !tokenPages &&
+    quantizerScratch?.q === q &&
+    quantizerScratch.fineQ === segmentQ &&
+    quantizerScratch.highQuality === highQuality
       ? quantizerScratch
-      : createQuantizerScratch(q, segmentQ)
+      : createQuantizerScratch(q, segmentQ, highQuality)
   if (!streaming && !tokenPages) quantizerScratch = workspace
   const { baseQuantizers, fineQuantizers, scratch } = workspace
   scratch.graphic = graphic
