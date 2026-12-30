@@ -74,6 +74,18 @@ describe('VP8L match selection', () => {
     }
   })
 
+  it('prices the palette itself on a tiny gradient', async () => {
+    const data = new Uint8Array(16 * 16 * 4)
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        if ((x - 8) ** 2 + (y - 8) ** 2 >= 256 / 5) continue
+        data.set([x * y, y * 5 + x, x * x + y, (x * x + y * y) % 251], 4 * (16 * y + x))
+      }
+    }
+    // Taking the palette without a comparison used 704 bytes.
+    expect((await roundTrip(data, 16, 4)).length).toBeLessThan(400)
+  })
+
   it('groups similar colors across a large dithered gradient', async () => {
     const width = 1024
     const data = new Uint8Array(width * width * 4)

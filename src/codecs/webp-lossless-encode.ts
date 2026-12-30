@@ -2186,8 +2186,9 @@ const preferIndices = ({ pixels, palette }: PaletteEncoding, kernel?: WebpKernel
     if (i < 256) indices += bits
     else channels += bits
   }
-  // Leave room for other predictors and the palette header.
-  return channels > 1.5 * indices
+  // Leave room for other predictors. Only skip the full comparison
+  // if the estimated saving also covers an uncompressed palette.
+  return channels > 1.5 * indices && (channels - indices) * step > 32 * palette.length
 }
 
 // A palette already assigns one green symbol per color. A second
