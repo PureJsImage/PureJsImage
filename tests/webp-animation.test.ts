@@ -254,6 +254,96 @@ describe('Animated WebP encoding', () => {
     }
   })
 
+  it('writes a small update as a full rectangle or a lossless frame when that is smaller', async () => {
+    const width = 64
+    const height = 64
+    const base = new Uint8Array(width * height * 4)
+    for (let i = 0; i < width * height; i++) base.set([200, 205, 210, 255], i * 4)
+    // Scattered changes on a flat background need an expensive mask.
+    const scattered = base.slice()
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 24; x++) {
+        if ((x * 7 + y * 5) % 3 === 0) scattered.set([190, 196, 200, 255], (y * width + x) * 4)
+      }
+    }
+    // Two exact colors in a small square fit in a palette.
+    const palette = scattered.slice()
+    for (let y = 40; y < 56; y++) {
+      for (let x = 40; x < 56; x++) {
+        palette.set((x ^ y) & 4 ? [255, 0, 0, 255] : [0, 0, 255, 255], (y * width + x) * 4)
+      }
+    }
+    const inputs = [base, scattered, palette]
+    const chunks: Uint8Array[] = []
+    for await (const chunk of encodeWebpAnimation(
+      inputs.map((data) => ({ data, durationMs: 50 })),
+      { width, height, quality: 75 },
+    ))
+      chunks.push(chunk)
+    const file = Buffer.concat(chunks)
+    const types: string[][] = []
+    for (let offset = 12; offset < file.length; ) {
+      const length = file.readUInt32LE(offset + 4)
+      if (file.toString('latin1', offset, offset + 4) === 'ANMF') {
+        const frame: string[] = []
+        for (let inner = offset + 24; inner < offset + 8 + length; ) {
+          frame.push(file.toString('latin1', inner, inner + 4))
+          const size = file.readUInt32LE(inner + 4)
+          inner += 8 + size + (size & 1)
+        }
+        types.push(frame)
+      }
+      offset += 8 + length + (length & 1)
+    }
+    expect(types).toHaveLength(3)
+    expect(types[1]).toHaveLength(1)
+    expect(types[2]).toEqual(['VP8L'])
+    const decoded = await libwebpFrames(file)
+    for (const [index, data] of inputs.entries())
+      expect(psnr(data, decoded[index] ?? new Uint8Array(data.length))).toBeGreaterThan(34)
+    const last = decoded[2] ?? new Uint8Array()
+    for (let y = 40; y < 56; y++) {
+      const row = (y * width + 40) * 4
+      expect(last.subarray(row, row + 64)).toEqual(palette.subarray(row, row + 64))
+    }
+  })
+
+  it('skips tiny gray changes around sparse motion without drifting', async () => {
+    const width = 128
+    const height = 96
+    const count = 30
+    const frames = Array.from({ length: count }, (_, step) => {
+      const data = new Uint8Array(width * height * 4)
+      for (let i = 0; i < width * height; i++) {
+        // Half of the columns get one level brighter in every other frame.
+        const value = 90 + (i % 32 < 16 ? step >> 1 : 0)
+        data.set([value, value, value, 255], i * 4)
+      }
+      for (let y = 40; y < 56; y++) {
+        for (let x = 0; x < 16; x++) data.set([250, 240, 20, 255], (y * width + x + 2 * step) * 4)
+      }
+      return { data, durationMs: 40 }
+    })
+    const encode = async (lossless: boolean) => {
+      const chunks: Uint8Array[] = []
+      const options = { width, height, quality: 75, lossless }
+      for await (const chunk of encodeWebpAnimation(frames, options)) chunks.push(chunk)
+      return libwebpFrames(Buffer.concat(chunks))
+    }
+    const lossy = await encode(false)
+    expect(lossy).toHaveLength(count)
+    for (const [index, frame] of lossy.entries()) {
+      const source = frames[index]?.data ?? new Uint8Array()
+      let maximum = 0
+      for (let i = 0; i < 32 * width; i++)
+        maximum = Math.max(maximum, Math.abs((frame[i * 4] ?? 0) - (source[i * 4] ?? 0)))
+      expect(maximum).toBeLessThanOrEqual(5)
+    }
+    const exact = await encode(true)
+    for (const [index, frame] of exact.entries())
+      expect(same(frame, frames[index]?.data ?? new Uint8Array())).toBe(true)
+  })
+
   it('passes lossy effort to the frame encoder', async () => {
     const width = 47
     const height = 33
