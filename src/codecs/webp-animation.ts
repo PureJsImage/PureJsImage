@@ -463,7 +463,19 @@ export class WebpAnimationWriter {
     }
     const options = this.#settings.frame
     let parts = await encodeRectangle(region, rectWidth, rectHeight, options, this.#settings.opaque)
-    if (before && blend && alpha && changes > 0 && area <= 1024 && options.lossless !== true) {
+    const small = before && changes > 0 && area <= 1024 && options.lossless !== true
+    // A small palette can be cheaper than a VP8 frame and its alpha plane.
+    if (small && area <= 512 && !options.lowMemory) {
+      const exact = await encodeRectangle(
+        region,
+        rectWidth,
+        rectHeight,
+        { lossless: true, effort: 1 },
+        this.#settings.opaque,
+      )
+      if (chunkSize(exact) < chunkSize(parts)) parts = exact
+    }
+    if (small && blend && alpha) {
       // The mask and the edges around its holes can cost more than the background.
       // Reuse the mask buffer now that we have its compressed bytes.
       for (let y = 0; y < rectHeight; y++) {
