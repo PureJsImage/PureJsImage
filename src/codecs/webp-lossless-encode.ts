@@ -2038,9 +2038,10 @@ const writeMainImage = (
   const dense = search === 'dense'
   const local = search === 'local' && !alphaCounts
   const spatialBits = local ? 4 : !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
-  // A few cache entries let nearby repeats share codes across tiles.
+  // Two entries let nearby repeats share codes across tiles without
+  // splitting many literal counts between the palette and the cache.
   const cacheBits = dense
-    ? 2
+    ? 1
     : local || colors
       ? localCacheBits
       : deepSearch

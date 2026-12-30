@@ -87,6 +87,18 @@ describe('VP8L match selection', () => {
     expect((await roundTrip(data, width, 4)).length).toBeLessThan(16000)
   })
 
+  it('limits cache overhead on scattered palette indices', async () => {
+    const width = 96
+    const data = new Uint8Array(width * width * 4)
+    const indices = randomBytes(width * width, 1)
+    for (let i = 0; i < indices.length; i++) {
+      const index = indices[i] ?? 0
+      data.set([index, index * 17, index * 31, 255], 4 * i)
+    }
+    // A four-entry cache took 9,562 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(9550)
+  })
+
   it('tries prediction when a plot mixes vertical and horizontal gradients', async () => {
     const width = 512
     const data = new Uint8Array(width * 256 * 4).fill(255)
