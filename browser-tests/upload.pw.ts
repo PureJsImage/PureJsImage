@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { expect, type Page, test } from '@playwright/test'
+import { expect as check, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
 import { exampleCode } from '../docs-astro/src/scripts/upload-worker/program.ts'
 import { defaults } from '../docs-astro/src/scripts/upload-worker/settings.ts'
 import { checkPrograms, programTest } from './upload-programs.ts'
 
+// Most checks wait for a conversion. WebKit can need more than five seconds on a busy CI machine.
+const expect = check.configure({ timeout: 30000 })
 const route = '/image-upload-test/'
 const input = resolve('docs-astro/public/demo-data/upload/sideways.jpg')
 async function largestDownload(page: Page) {
@@ -113,7 +115,7 @@ for (const first of [0, 5, 10, 15])
       const id = await button.getAttribute('data-id')
       if (id === 'heic') continue
       await button.click()
-      await expect(page.locator('#report'), id ?? '').toBeVisible({ timeout: 30000 })
+      await expect(page.locator('#report'), id ?? '').toBeVisible()
       await expect(page.locator('#progress')).toBeHidden()
       await expect(page.locator('#outputs a')).toHaveCount(
         id === 'cut' ? 0 : id === 'large' || id === 'screen' ? 3 : 2,
@@ -259,7 +261,7 @@ test('format, quality and the joint memory limit follow the latest settings', as
   )
   await page.locator('[name=limit]').selectOption('0')
   await page.locator('[name=format]').selectOption('avif')
-  await expect(page.locator('#afterTitle')).toContainText('AVIF', { timeout: 30000 })
+  await expect(page.locator('#afterTitle')).toContainText('AVIF')
   await expect(page.locator('#outputs a').last()).toHaveAttribute('download', 'large.avif')
   await page.locator('#back').click()
   await page.locator('[data-id=sunrise]').click()
@@ -343,7 +345,7 @@ test('local 12 MP photo and wrong name stay private at 200% zoom', async ({ page
   await page.addStyleTag({ content: 'html{zoom:2}' })
   const picker = page.locator('#pick')
   await picker.setInputFiles('benchmark/corpus/files/hdr-surgery-synthetic-12mp.jpg')
-  await expect(page.locator('#outputs a')).toHaveCount(3, { timeout: 30000 })
+  await expect(page.locator('#outputs a')).toHaveCount(3)
   await expect(page.locator('#facts')).toContainText('4000 × 3000')
   for (const width of [320, 800, 1600])
     await expect(page.locator('#outputs')).toContainText(`${width} ×`)
