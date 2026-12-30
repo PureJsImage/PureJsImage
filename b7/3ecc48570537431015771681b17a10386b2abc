@@ -1,0 +1,25 @@
+src/codecs/webp-lossy-encode.ts
+  s_8ccd3553d86d61::t_11459315cf0937 963-969,980,1021-1024,2657,2660,2672,2679
+tests/support/programs/conversions.ts
+  s_8ccd3553d86d61::t_2dc49dc452e315 282-285
+tests/webp-animation.test.ts
+  s_8ccd3553d86d61::t_912bd458b26114 266-267
+tests/webp-encode.test.ts
+  s_8ccd3553d86d61::t_d8fab830a7facb 143,976-994
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b73ecc48570537431015771681b17a10386b2abc",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
