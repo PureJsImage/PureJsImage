@@ -79,7 +79,7 @@ test('lossless WebP preserves alpha when restoring a shaded icon', async ({ page
       }
     }
     const image = images.fromRaw(pixels, { width, height, format: 'rgba8' })
-    const bytes = await image.webp({ lossless: true }).toUint8Array()
+    const bytes = await image.webp({ lossless: true, effort: 6 }).toUint8Array()
     const raw = await (await images.open(bytes)).toRaw({ format: 'rgba8' })
     return pixels.every((v, i) => raw.data[i] === v)
   })

@@ -539,6 +539,20 @@ const selectPredictorModes = (
   return { modes, width: modeWidth }
 }
 
+// Distinguish a soft fade from an empty border around opaque artwork.
+const shadedAlpha = (pixels: Uint32Array): boolean => {
+  const seen = new Uint8Array(256)
+  let levels = 0
+  for (let i = 0; i < pixels.length; i++) {
+    const alpha = (pixels[i] ?? 0) >>> 24
+    if (!seen[alpha]) {
+      seen[alpha] = 1
+      if (++levels === 64) return true
+    }
+  }
+  return false
+}
+
 // Empty borders should not decide how an icon is predicted. These six
 // predictors agree on flat neighborhoods, so only score the other pixels.
 // Estimate the cost of repeated RGBA residuals with a small color histogram.
@@ -2222,7 +2236,9 @@ const encodeImageStream = (
     !opaque &&
     !palette &&
     equal >= 0.75 &&
-    pixels.length >= 16384
+    pixels.length >= 16384 &&
+    (effort === 6 || !compare) &&
+    shadedAlpha(pixels)
   if (
     !local &&
     !palette &&
@@ -2284,6 +2300,9 @@ const encodeImageStream = (
         capacity,
       ),
     )
+    // At default effort the edge search replaces left prediction. Effort 6
+    // also tries left prediction, so restore the borrowed pixels for it.
+    if (edges && !compare) return alternative
     restorePrediction(pixels, width, predictor.modes, predictor.width)
   }
   const predictor = simpleEncoding
