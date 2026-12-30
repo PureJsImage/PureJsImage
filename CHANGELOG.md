@@ -56,8 +56,9 @@ All notable changes to PureJsImage are documented in this file.
   By SSIM they are about 6% larger up to quality 90, and 8% to 15% larger at 94 to 97.
 - The default takes about 5% more time than in 0.33.0. At quality 90 and above it compares
   three predictors for 4×4 luma blocks, uses finer color steps and takes 9% to 14% more.
-- Small pictures with one gray level keep it where the format can store it. In 0.33.0,
-  177 of the 256 levels changed by one or two. Now 36 change by one.
+- Gray pictures of one level keep it more often. We encoded one pixel of each of the 256 grays
+  at quality 80. In 0.33.0, 178 came back with a color value off by one or two. Now 39 do,
+  by one. The format cannot store most of these exactly. At quality 50, 141 still change.
 - Decoded colors of lossy files change. At quality 50, files shrink by 13% to 16% and
   the score falls by 1 to 2 points. Raise `quality` if you need the earlier result there.
 - Lossy `effort` levels now differ. Before, levels 0 to 5 wrote the same file.
@@ -72,7 +73,9 @@ All notable changes to PureJsImage are documented in this file.
   and plots take 25% fewer bytes, 242 screenshots 6% and 63 photos 3%. Photos reduced to
   palettes of 8 to 256 colors take 8%. Four of these photos grew, by 2.4% at most.
   - Photos take a third less time to encode and photos with few colors about 60% less.
-    Icons and plots take almost 60% more time.
+    Icons and plots take almost 60% more time. For quick writing use
+    [`effort: 1`](docs/image-pipeline.md#choose-the-time-for-lossless-webp). It takes about
+    a quarter of the time of the default, and icons and plots are 40% larger.
   - The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
     in about a quarter of the time.
   - Effort 6 compares more transforms and takes longer, even when the file stays the same.

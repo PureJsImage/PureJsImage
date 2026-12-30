@@ -26,7 +26,7 @@ changelog lists the repairs and the smaller WebP files.
 const files = await convertMany(upload, {
   page: { format: 'webp', width: 1600, metadata: 'none' },
   thumb: { format: 'webp', width: 320, height: 320, fit: 'cover', metadata: 'none' },
-}, { describe: true, verify: true, maxManagedBytes: 48 * 1024 * 1024 })
+}, { describe: true, verify: true, maxManagedBytes: 64 * 1024 * 1024 })
 ```
 
 ### 2. Metadata has two named policies
@@ -119,6 +119,6 @@ Mark a box when its check has passed. Link the test or the measurement.
 ### E. Hand over
 
 - [x] E01 Guides, changelog, capability data and README.
-- [x] E02 Fast and slow tests, browsers, size limits, integrations. 13,707 fast, 570 slow and 2,741 browser tests passed. A WebKit crash when leaving the playground repeats in about one of five runs, also with 0.33. The browser comparison with other scientific readers runs only in CI.
+- [x] E02 Fast and slow tests, browsers, size limits, integrations. 13,708 fast, 570 slow and 2,741 browser tests passed. A WebKit crash when leaving the playground repeats in about one of five runs, also with 0.33. The browser comparison with other scientific readers passed in CI.
 - [x] E03 Final measurements against 0.33.0 on a quiet machine.
 - [x] E04 Independent reviews of code, texts and the page.

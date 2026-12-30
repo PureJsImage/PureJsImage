@@ -1271,6 +1271,20 @@ See [file sizes at matched visual quality](../benchmark/ordinary/README.md#webp-
 so pixels and file size can differ from the default. Compressed output and the
 alpha channel of nonopaque images can still grow with image size.
 
+### Choose the time for lossless WebP
+
+Use `image.webp({ lossless: true, effort: 1 })` when writing must be quick. The
+decoded pixels are the same at every level. Time and size next to the default:
+
+| Effort | Time | Icons and plots | Screenshots | Photos |
+| --- | --- | --- | --- | --- |
+| 0 or 1 | 75% to 85% less | 40% larger | 20% larger | 24% larger |
+| 4, the default | | | | |
+| 6 | 50% to 70% more | 2% smaller | 1% smaller | Same size |
+
+We measured 1,173 icons and plots, 242 screenshots and 63 photos. Levels 4 and 5
+write the same files. `convert` always uses the default.
+
 ### Animated PNG, GIF and WebP
 
 Add `limits: { maxAnimationPixels: 100_000_000 }`
