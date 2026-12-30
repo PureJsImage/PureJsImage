@@ -54,8 +54,8 @@ All notable changes to PureJsImage are documented in this file.
   and 12% to 18% fewer above. By structural similarity (SSIM) it needs 3% to 12% fewer.
 - Next to libwebp at its default level, our photos are 2% to 14% smaller by SSIMULACRA2.
   By SSIM they are about 6% larger up to quality 90, and 8% to 15% larger at 94 to 97.
-- The default takes 4% more time than in 0.33.0. At quality 90 and above it compares
-  three predictors for 4×4 luma blocks, uses finer color steps and takes TIME90 more time.
+- The default takes about 5% more time than in 0.33.0. At quality 90 and above it compares
+  three predictors for 4×4 luma blocks, uses finer color steps and takes 9% to 14% more.
 - Small pictures with one gray level keep it where the format can store it. In 0.33.0,
   177 of the 256 levels changed by one or two. Now 36 change by one.
 - Decoded colors of lossy files change. At quality 50, files shrink by 13% to 16% and
@@ -71,8 +71,8 @@ All notable changes to PureJsImage are documented in this file.
 - Lossless files are smaller, with the same decoded pixels. Next to 0.33.0, 1,173 icons
   and plots take 25% fewer bytes, 242 screenshots 6% and 63 photos 3%. Photos reduced to
   palettes of 8 to 256 colors take 8%. Four of these photos grew, by 2.4% at most.
-  - Photos take 40% less time to encode and palette pictures about 60% less.
-    Icons and plots take about 55% more time.
+  - Photos take a third less time to encode and photos with few colors about 60% less.
+    Icons and plots take almost 60% more time.
   - The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
     in about a quarter of the time.
   - Effort 6 compares more transforms and takes longer, even when the file stays the same.
@@ -85,7 +85,7 @@ All notable changes to PureJsImage are documented in this file.
 - Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
   In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
   from 53,712 to 1,998 bytes. A few small masks can grow by some bytes.
-- Lossy files open about 7% faster. Lossless photos open up to 45% faster.
+- Lossy files open 5% to 7% faster. Our 63 lossless photos open 45% faster.
 
 ### AVIF and HEIC
 
