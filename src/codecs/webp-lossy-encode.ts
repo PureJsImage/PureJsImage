@@ -1215,11 +1215,12 @@ class ModePrices {
     lambda: number,
     modeCost: number,
     bound: number,
+    cutoff: number,
   ) {
     let key = this.#context,
       distortion = 0,
       bits = modeCost
-    const { cutoff, yDc, yAc, inverseYAc, inverseYDc } = q
+    const { yDc, yAc, inverseYAc, inverseYDc } = q
     for (let i = 0; i < 16; i++) {
       const value = Math.abs(dct[zigzag[i] ?? 0] ?? 0)
       if (i ? value < cutoff : value * 2 < yDc) {
@@ -1466,6 +1467,7 @@ const chooseSubMode = (
   width: number,
   context: number,
   scratch: MacroblockScratch,
+  cutoff: number,
 ): number => {
   const { edges, averages, residual, dctTemporary, transformed, bestDct } = scratch
   const { yAc } = scratch.quantizers
@@ -1534,7 +1536,9 @@ const chooseSubMode = (
         forwardDct(residual, dctTemporary, transformed)
         const bits = subCosts[context * 10 + m] ?? 0
         const cost =
-          count === 1 ? 0 : prices.score(transformed, scratch.quantizers, lambda, bits, best)
+          count === 1
+            ? 0
+            : prices.score(transformed, scratch.quantizers, lambda, bits, best, cutoff)
         if (cost < best) {
           best = cost
           mode = m
@@ -1608,6 +1612,7 @@ const macroblockQuantizers = (q: number) => {
     yDc,
     yAc,
     cutoff: lumaCutoff(yAc),
+    busyCutoff: Math.ceil(yAc * 0.75),
     uvDc,
     uvAc: yAc,
     y2Dc: yDc * 2,
@@ -1780,8 +1785,29 @@ const encodeLuma4 = (
     const ai = column * 4 + (block & 3)
     const li = block >> 2
     const context = (aboveModes[ai] ?? 0) * 10 + (leftModes[li] ?? 0)
-    if (scratch.prices) scratch.prices.context(block, scratch.ends)
-    const mode = chooseSubMode(yPlane, output, yPadded, sampleRow, paddedYWidth, context, scratch)
+    // Sample the source before prediction. The same four pixels are
+    // available in a complete picture and in a single band of rows.
+    let cutoff = scratch.quantizers.cutoff
+
+    if (scratch.prices) {
+      scratch.prices.context(block, scratch.ends)
+      const a = yPadded[sampleRow + 1] ?? 0
+      const b = yPadded[sampleRow + paddedYWidth + 3] ?? 0
+      const c = yPadded[sampleRow + 2 * paddedYWidth] ?? 0
+      const d = yPadded[sampleRow + 3 * paddedYWidth + 2] ?? 0
+      const spread = Math.max(a, b, c, d) - Math.min(a, b, c, d)
+      if (scratch.candidates !== 10 && spread > yAc) cutoff = scratch.quantizers.busyCutoff
+    }
+    const mode = chooseSubMode(
+      yPlane,
+      output,
+      yPadded,
+      sampleRow,
+      paddedYWidth,
+      context,
+      scratch,
+      cutoff,
+    )
     scratch.subModes[block] = (context << 4) | mode
     aboveModes[ai] = mode
     leftModes[li] = mode
@@ -1793,7 +1819,7 @@ const encodeLuma4 = (
       scratch.quantizers.inverseYAc,
       coefficients,
       coefficientOffset,
-      scratch.quantizers.cutoff,
+      cutoff,
     )
     // On a strong edge, one marginal trailing AC coefficient can cost a
     // run of zero tokens and a sign bit. Preserve low-contrast detail.

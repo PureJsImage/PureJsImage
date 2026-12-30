@@ -196,6 +196,21 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('bounds the size and error of quiet and busy luma texture in one picture', async () => {
+    const width = 96
+    const height = 64
+    const data = Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = i % width
+      const y = Math.floor(i / width)
+      const texture = ((x * 29 + y * 17 + ((x * y) % 97)) & 63) - 32
+      return 60 + x + texture * (x < 48 ? 0.25 : 1)
+    })
+    const image = Image.fromRaw(data, { width, height, format: 'gray8' })
+    const file = await image.webp({ quality: 80 }).toBuffer()
+    expect(file.length).toBeLessThanOrEqual(1260)
+    expect(psnr(data, await sharp(file).greyscale().raw().toBuffer())).toBeGreaterThan(34)
+  })
+
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
     const photo = await Image.open(photoPng())
     const ordinary = await photo.webp({ quality: 80 }).toBuffer()
