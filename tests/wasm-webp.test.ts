@@ -158,16 +158,10 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
     'keeps $kind lossy YUV conversion identical across low-memory bands',
     async ({ kind, url }) => {
       const input = createRgbaFixture(57, 291)
-      let conversions = 0
-      const accelerated = codecWithArtifact(kind, url, {
-        kernelOperation(operation) {
-          if (operation === 'vp8-rgb-to-yuv420') conversions++
-        },
-      })
+      const accelerated = codecWithArtifact(kind, url)
       expect(await encode(accelerated, input, false, undefined, 80, true)).toEqual(
         await encode(webpCodec, input, false, undefined, 80, true),
       )
-      expect(conversions).toBe(0)
     },
   )
   it.each(artifacts)(
@@ -178,6 +172,7 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
       expect(memory).toBeInstanceOf(WebAssembly.Memory)
       if (!(memory instanceof WebAssembly.Memory)) throw new Error('Missing WebP WASM memory')
       expect(memory.buffer.byteLength).toBeLessThanOrEqual(4 * 65_536)
+      expect(instance.exports.webp_vp8_rgb_to_yuv420).toBeUndefined()
       const modeExport: unknown = instance.exports.webp_codec_simd
       if (typeof modeExport !== 'function') throw new Error('Missing WebP SIMD mode export')
       const mode: unknown = Reflect.apply(modeExport, undefined, [])
