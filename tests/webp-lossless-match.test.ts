@@ -74,6 +74,19 @@ describe('VP8L match selection', () => {
     }
   })
 
+  it('groups palette indices by the colors used in each dithered region', async () => {
+    const width = 160
+    const data = new Uint8Array(width * width * 4)
+    const noise = randomBytes(width * width, 1)
+    for (let i = 0; i < noise.length; i++) {
+      const tile = ((i % width) >>> 5) + 3 * Math.floor(i / (32 * width))
+      const index = (tile * 16 + ((noise[i] ?? 0) >>> 4)) & 255
+      data.set([index, index * 17, index * 31, 255], 4 * i)
+    }
+    // The sparse frame search took 19,464 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(16000)
+  })
+
   it('prices the palette itself on a tiny gradient', async () => {
     const data = new Uint8Array(16 * 16 * 4)
     for (let y = 0; y < 16; y++) {
