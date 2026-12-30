@@ -70,7 +70,7 @@ Open a fresh destination only for `fits`. Wait for each write and release its ch
 ## Which resizes have a bound?
 
 Still JPEG, PNG and WebP can each produce JPEG, PNG or WebP, including at
-original size. The extended coverage needs a version after 0.33.0.
+original size. The extended coverage needs version 0.34.0 or newer.
 
 | Input | Supported cases |
 | --- | --- |

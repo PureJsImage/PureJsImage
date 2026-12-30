@@ -5,7 +5,7 @@
 Use `convertMany` to make upright WebP files up to 320, 800 and 1600 pixels wide.
 This example strips private tags, checks each output and caps managed buffers at 80 MiB.
 
-This guide needs a version after 0.33.0. Install it with `npm install purejsimage`. Save
+This guide needs version 0.34.0 or newer. Install it with `npm install purejsimage`. Save
 [the sample](https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/agent-tasks/inputs/geyser.jpg) as `geyser.jpg`
 and the example as `upload.mjs`. Then run `node upload.mjs`.
 

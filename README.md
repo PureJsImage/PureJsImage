@@ -96,7 +96,7 @@ For still JPEG, PNG and WebP, `explainConvert` gives the buffer bound and `maxMa
 | Read satellite images and maps | [GeoTIFF](https://purejsimage.com/docs/maps/) | [Sentinel-2 window](https://purejsimage.com/geo/#satellite) |
 
 `inspect`, `convert`, blocks and `AGENTS.md` need 0.29.0 or newer. `findCopies`, `locate`, `openView` and `openPdfPages`
-need 0.30.0. `cite` needs 0.31.0. Comparing folders or PDFs needs 0.32.0. Uploads need a version after 0.33.0.
+need 0.30.0. `cite` needs 0.31.0. Comparing folders or PDFs needs 0.32.0. Uploads need version 0.34.0 or newer.
 
 ## Quickstart with agents
 
