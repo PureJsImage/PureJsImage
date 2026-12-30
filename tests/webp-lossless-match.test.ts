@@ -87,6 +87,28 @@ describe('VP8L match selection', () => {
     expect((await roundTrip(data, width, 4)).length).toBeLessThan(16000)
   })
 
+  it('groups dithered regions when the palette has few colors', async () => {
+    const width = 256
+    const height = 192
+    const noise = randomBytes(width * height, 9)
+    // The ordinary search took 14,390 bytes with 12 colors and 14,896 with 48.
+    for (const [colors, limit] of [
+      [12, 14000],
+      [48, 14200],
+    ] as const) {
+      const data = new Uint8Array(width * height * 4)
+      for (let i = 0; i < noise.length; i++) {
+        const tile = ((i % width) >>> 5) + Math.floor(i / (32 * width))
+        const index = (tile % (colors - 2)) + Math.floor((3 * (noise[i] ?? 0)) / 256)
+        data.set(
+          [(index * 73) & 255, (index * 41 + 60) & 255, (index * 151 + 20) & 255, 255],
+          4 * i,
+        )
+      }
+      expect((await roundTrip(data, width, 4)).length).toBeLessThan(limit)
+    }
+  })
+
   it('limits cache overhead on scattered palette indices', async () => {
     const width = 96
     const data = new Uint8Array(width * width * 4)

@@ -2191,9 +2191,6 @@ const paletteSearch = (
   { pixels, palette }: PaletteEncoding,
   kernel?: WebpKernel,
 ): PaletteSearch | undefined => {
-  // Once there are as many positions as possible triples, even noise
-  // produces frequent short matches. Keep the costed parse for those.
-  if (pixels.length >= palette.length ** 3) return
   // Subtracting green commutes with a channel difference. Transform
   // each color once and keep the original palette for the bitstream.
   const colors = palette.slice()
@@ -2225,10 +2222,13 @@ const paletteSearch = (
   // Leave room for other predictors. Only skip the full comparison
   // if the estimated saving also covers an uncompressed palette.
   if ((channels - indices) * step <= 32 * palette.length) return
-  // More than six bits per transition suggests a wide palette. Require
+  // Dithering spreads the transitions over most of the palette. Require
   // at least a bit per pixel too, so a sparse animation keeps its fast parse.
-  if (indices > 6 * transitions && indices * step > pixels.length) return 'dense'
-  if (channels > 1.5 * indices) return 'indexed'
+  if (indices > 0.75 * Math.log2(palette.length) * transitions && indices * step > pixels.length)
+    return 'dense'
+  // Once there are as many positions as possible triples, even noise
+  // produces frequent short matches. Keep the costed parse for those.
+  if (pixels.length < palette.length ** 3 && channels > 1.5 * indices) return 'indexed'
 }
 
 const encodeIndexed = (
@@ -2284,11 +2284,21 @@ const encodePaletteImageBits = (
   deepSearch: boolean,
   effort: number,
   capacity = 0,
+  search?: PaletteSearch,
 ): Uint8Array => {
   const writer = new BitWriter(capacity)
   writePalette(writer, encoding.deltas)
   writer.writeBits(0, 1)
-  writeMainImage(writer, encoding.pixels, encoding.width, deepSearch, effort)
+  writeMainImage(
+    writer,
+    encoding.pixels,
+    encoding.width,
+    deepSearch,
+    effort,
+    undefined,
+    search ? 2 : 0,
+    search,
+  )
   return writer.finish()
 }
 
@@ -2367,6 +2377,12 @@ const encodeImageStream = (
       alternative = smaller(
         alternative,
         encodePaletteImageBits(palette, effort >= 3, pass, capacity),
+      )
+    // Packed dithered pixels also gain from code groups for each tile.
+    if (effort >= 4 && palette.widthBits)
+      alternative = smaller(
+        alternative,
+        encodePaletteImageBits(palette, false, 4, capacity, 'dense'),
       )
     restorePaletteEncoding(pixels, palette)
   }
