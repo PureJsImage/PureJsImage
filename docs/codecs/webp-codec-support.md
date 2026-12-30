@@ -159,7 +159,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Quality control from 1-100
 - [x] YUV 4:2:0 output
 - [x] `gray8`, `rgb8`, and `rgba8` pipeline input
-- [x] Exact alpha preservation through an uncompressed `ALPH` chunk when needed
+- [x] Exact alpha preservation through a losslessly compressed `ALPH` chunk when needed
 - [x] Rate-distortion mode choice across the four 16x16 luma modes with
   Walsh-Hadamard Y2 coding, the ten 4x4 luma modes, and the four chroma modes
 - [x] Forward transforms, quantization, and coefficient coding
@@ -168,15 +168,15 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Skip flags for macroblocks with no coefficients when the whole frame fits
   in that sample and the flags save bytes
 - [x] Two segments, with a finer quantizer for smooth-gradient macroblocks
-- [x] Normal loop filter on textured images, at a level set from the quantizer
+- [x] Normal loop filter on textured images, at a level measured on sample blocks
 - [x] Hidden color under fully transparent pixels filled from nearby visible
   pixels, so edges and transparent areas cost fewer bits
 - [x] Public `image.webp()` and `image.encode('webp')` APIs
 - [x] `encodeToSize` from `purejsimage/encode-to-size` limits the complete still lossy
   WebP file in bytes. It can reuse up to 8 MiB of resized samples by default.
-- [x] Lossy `webp({ effort: 6 })` tries all ten 4×4 luma predictors on
-  nonflat edges. It uses the same quantizers and filter as efforts 0 to 5.
-  The default search is faster. Both work with `lowMemory`.
+- [x] Lossy `effort`: 0 to 2 save time, 3 and 4 are the default search, 5 compares
+  two 4×4 luma predictors and 6 compares all ten. All levels use the same
+  quantizers and work with `lowMemory`.
 - [x] `webp({ lowMemory: true })` encodes 128 luma rows at a time with 16
   rows of lookahead. Alpha and compressed output can still grow with image size.
 
@@ -185,9 +185,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [ ] Encode alpha and stream compressed output without full-size storage
 - [ ] Multiple token partitions
 - [ ] More than two segments and per-segment filter levels
-- [ ] Loop-filter level search and sharpness tuning
-- [ ] Compressed and filtered `ALPH` output
-- [ ] Additional lossy search levels between the default and effort 6
+- [ ] Loop-filter sharpness tuning
 - [ ] Output-size targeting and perceptual quality tuning
 
 ### Common container output planned

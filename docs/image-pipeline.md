@@ -1251,10 +1251,17 @@ a regular pixel crop and re-encode the result without preserved metadata.
 
 ### Control lossy WebP size and memory
 
-Use `image.webp({ quality: 80, effort: 6 })` to spend more time checking
-prediction modes. It also adjusts quantization and filtering. File size and
-decoded colors can change. Alpha stays exact. Omit `effort` for the usual
-lossy encoder. You can combine either setting with `lowMemory`.
+`image.webp({ quality: 80, effort: 6 })` writes smaller photos and takes nearly
+three times as long. All levels can change file size and decoded colors.
+Alpha stays exact. You can combine `effort` with `lowMemory`.
+
+| Effort | Use it for |
+| --- | --- |
+| 0 to 2 | Less time, larger files |
+| 3 and 4 | The default, 4 |
+| 5 | Photos about 2% smaller for 11% more time |
+| 6 | The smallest files |
+
 See [file sizes at matched visual quality](../benchmark/ordinary/README.md#webp-quality).
 
 `image.webp({ quality: 80, lowMemory: true })` keeps up to 144 rows of luma and

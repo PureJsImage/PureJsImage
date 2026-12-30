@@ -1438,7 +1438,7 @@
         },
         {
           "status": "supported",
-          "text": "Exact alpha preservation through an uncompressed `ALPH` chunk when needed"
+          "text": "Exact alpha preservation through a losslessly compressed `ALPH` chunk when needed"
         },
         {
           "status": "supported",
@@ -1462,7 +1462,7 @@
         },
         {
           "status": "supported",
-          "text": "Normal loop filter on textured images, at a level set from the quantizer"
+          "text": "Normal loop filter on textured images, at a level measured on sample blocks"
         },
         {
           "status": "supported",
@@ -1478,7 +1478,7 @@
         },
         {
           "status": "supported",
-          "text": "Lossy `webp({ effort: 6 })` tries all ten 4×4 luma predictors on nonflat edges. It uses the same quantizers and filter as efforts 0 to 5. The default search is faster. Both work with `lowMemory`."
+          "text": "Lossy `effort`: 0 to 2 save time, 3 and 4 are the default search, 5 compares two 4×4 luma predictors and 6 compares all ten. All levels use the same quantizers and work with `lowMemory`."
         },
         {
           "status": "supported",
@@ -1498,15 +1498,7 @@
         },
         {
           "status": "planned",
-          "text": "Loop-filter level search and sharpness tuning"
-        },
-        {
-          "status": "planned",
-          "text": "Compressed and filtered `ALPH` output"
-        },
-        {
-          "status": "planned",
-          "text": "Additional lossy search levels between the default and effort 6"
+          "text": "Loop-filter sharpness tuning"
         },
         {
           "status": "planned",

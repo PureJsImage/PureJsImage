@@ -47,10 +47,21 @@ All notable changes to PureJsImage are documented in this file.
 
 ### WebP
 
-- Lossy effort 6 tries all ten predictors for 4×4 luma blocks on nonflat edges.
-  On 23 photos and screenshots it needed 5% fewer bytes than the default for the same
-  structural similarity (SSIM). It takes about three times as long. A file can be larger
-  than in 0.33.0 at the same `quality`, because it keeps more detail.
+- Lossy files are smaller at the same `quality`. We compared 0.33.0 on 16 screenshots
+  and on 31 photos that we kept out of the tuning. At quality 75 and 80 the default
+  wrote 5% to 10% fewer bytes with about the same SSIMULACRA2 score.
+- At equal score the default needs 7% fewer bytes than 0.33.0 and about 14% less time.
+  Files from libwebp at its default level are still about 1% smaller. By structural
+  similarity (SSIM) we gain 3% to 5%, and libwebp files are 4% to 9% smaller.
+- Decoded colors of lossy files change. At quality 50, files shrink by 11% to 13% and
+  the score falls by 1 to 2 points. Raise `quality` if you need the earlier result there.
+- Every lossy `effort` level now does something. Before, levels 0 to 5 wrote the same file.
+  - 0, 1 and 2 save 17% to 25% of the encoding time. At equal score the 31 photos
+    in this set need 3% to 7% more bytes than the default.
+  - 3 and 4 use the default search.
+  - 5 compares two predictors. The photos need 2% fewer bytes for about 11% more time.
+  - 6 compares all ten predictors for 4×4 luma blocks. The photos need 4% fewer bytes
+    and encoding takes nearly three times as long.
 - Lossless encoding uses less temporary storage and can shrink drawings and screenshots.
   The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
   with identical decoded pixels. The encoder compresses a sample in two ways to choose
@@ -61,7 +72,7 @@ All notable changes to PureJsImage are documented in this file.
 - Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
   In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
   from 53,712 to 2,002 bytes. A few small masks can grow by some bytes.
-- Lossy encoding takes about 13% less time and lossy decoding about 6% less.
+- Lossy decoding takes about 7% less time.
   Some large lossless photos open faster. Other lossless files take as long as before.
 
 ### AVIF and HEIC

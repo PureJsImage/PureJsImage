@@ -655,7 +655,7 @@ export interface EncodeWebpAnimationOptions {
   readonly lowMemory?: boolean
   /** Lossy quality from 1 to 100. Defaults to 80. */
   readonly quality?: number
-  /** Lossless effort 0–6. Lossy effort 6 uses the full predictor search. */
+  /** Search effort 0–6, 4 by default. Lower is faster, 6 writes the smallest files. */
   readonly effort?: number
   /** Total plays including the first. Zero repeats forever. Defaults to 0. */
   readonly loop?: number
