@@ -89,6 +89,7 @@ import {
   tiledLosslessSample,
 } from '../benchmark/avif/tiled-lossless-fixture.ts'
 import { av1ObuType } from '../src/codecs/av1.ts'
+import { applyAv1FilmGrain } from '../src/codecs/av1-film-grain.ts'
 import { inspectAv1FrameHeader, parseAv1Frame, parseAv1FrameObus } from '../src/codecs/av1-frame.ts'
 import { type Av1DecodedFrame, decodeRestrictedAv1Intra } from '../src/codecs/av1-intra.ts'
 import {
@@ -2725,4 +2726,35 @@ describe('AVIF constrained encode', () => {
       message: 'AVIF opaque output requires a solid #RRGGBB or #RRGGBBFF background',
     })
   })
+})
+it('keeps the preceding film grain stripe only for overlap', async () => {
+  const input = await readFile(avifFilmGrainFixturePath)
+  const inspection = await inspectAvifBitstreams(new MemorySource(input))
+  const coded = inspection.codedImages.find((image) => image.role === 'color')
+  if (!coded) throw Error('Missing color')
+  const params = parseAv1FrameObus(coded.sequence, coded.obus).header.filmGrain
+  if (!params) throw Error('Missing grain')
+  const sum = createHash('sha256')
+  for (const overlap of [false, true]) {
+    const y = new Uint8Array(67 * 99).fill(127)
+    const u = new Uint8Array(34 * 50).fill(45)
+    const v = new Uint8Array(34 * 50).fill(201)
+    applyAv1FilmGrain(
+      coded.sequence,
+      {
+        width: 67,
+        height: 99,
+        chromaWidth: 34,
+        chromaHeight: 50,
+        yStride: 67,
+        chromaStride: 34,
+        y,
+        u,
+        v,
+      },
+      { ...params, overlap },
+    )
+    sum.update(y).update(u).update(v)
+  }
+  expect(sum.digest('hex')).toBe('443f3932b5da46912bc839204d519d273e253bcb12e61f76d9812f945384d395')
 })

@@ -61,6 +61,7 @@ export interface InventoryEntry
     | 'datasets'
     | 'nextDataset'
     | 'message'
+    | 'details'
     | 'required'
   > {
   readonly primary: string
@@ -262,6 +263,7 @@ async function inspectGroup(
     ...(nextDataset !== undefined ? { nextDataset } : {}),
     ...(format ? { format } : {}),
     ...(message ? { message } : {}),
+    ...(report.details && { details: report.details }),
     ...(required ? { required } : {}),
   } satisfies InventoryEntry
 }

@@ -71,6 +71,8 @@ export async function encode(pipeline: Image) {
           <div>
             <h2>Photos and uploads</h2>
             <a href="/resize-image-nodejs/">Resize a JPEG file or Buffer</a>
+            <a href="/guides/uploads/">Accept image uploads</a>
+            <a href="/guides/main-picture/">Which picture does convert use?</a>
             <a href="/guides/image-memory/">Will this image job fit?</a>
             <a href="/compress-image-before-upload/">Compress a photo to 500 KB</a>
             <a href="/raw-pixels/">Save Canvas or RGBA pixels as PNG</a>
@@ -147,6 +149,7 @@ export async function encode(pipeline: Image) {
           <p>Pass a JPEG or PNG <code>File</code> from a file input to this function in a TypeScript app. It returns a JPEG <code>Blob</code> up to 1200 pixels wide and fills transparent areas with white.</p>
           <RecipeCode id="browser-code" label="browser-images.ts" code={preview} />
           <p>Set an image element’s <code>src</code> to <code>URL.createObjectURL(await makePreview(file))</code>. Call <code>URL.revokeObjectURL()</code> with the old URL when you remove or replace the preview.</p>
+          <p>This example imports only JPEG and PNG. For uploads in many formats, bundle your app entry with <code>npx esbuild chat.js --bundle --minify --splitting --format=esm --outdir=dist</code>. Serve every chunk and load <code>dist/chat.js</code> as a module. Keep dynamic imports split in Vite, webpack and Next.js so codecs load on demand.</p>
           <p>Use <code>toUint8Array()</code> for bytes or <code>toSink()</code> for a custom destination. Browsers cannot open arbitrary local paths. Only Node.js supports <code>toFile(path)</code>.</p>
           <ul>
             <li><a href="../compress-image-before-upload/#browser">Set a byte limit</a> if your server rejects large uploads. Resizing alone cannot guarantee a file size.</li>

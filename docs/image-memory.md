@@ -7,10 +7,7 @@ If collecting the file costs too much, a sink can write the same bytes as they a
 
 ## Resize an upload
 
-The memory option needs version 0.33.0 or newer. With Node.js 26, run `npm install purejsimage`
-in a fresh folder and check `npm ls purejsimage`. If npm still has an older version,
-run `npm pack ./.tmp/package` in a built checkout. Copy the archive into your folder
-as `purejsimage.tgz` and run `npm install ./purejsimage.tgz`.
+Use Node.js 26 and run `npm install purejsimage`. The first example needs 0.33.0 or newer.
 
 Save the
 [6000 × 4000 photo](https://raw.githubusercontent.com/PureJsImage/PureJsImage/main/benchmark/agent-tasks/inputs/geyser.jpg)
@@ -68,64 +65,96 @@ const saved = await readFile('limited.jpg')
 console.log('Same file?', saved.equals(ordinary.bytes)) // Same file? true
 ```
 
-Expect `Same file? true`. This check keeps both files in memory. If you always write to
-storage, pass a sink on the first call. Ask `explainConvert` about `sink` first and open the file
-only for `fits`. `createWriteStream` makes the file at once, so a refused call leaves it empty and
-the next try with `wx` fails with `EEXIST`. In your own sink, wait for each write and discard
-the chunk. Keeping chunks in an array moves the cost to your application.
-
-The [shared example](https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-memory)
-uses one function in `thumbnail.ts`. Copy it and one adapter into your project.
-Run `npm pkg set type=module` if you used `npm init`. Without it Node.js refuses the files.
-
-- In Node or Lambda, `node.ts` exports `savePhoto(file, path)`. Supply upload bytes and a
-  fresh private path. An existing file would be overwritten.
-- In a Worker, `worker.ts` exports `savePhoto(file, output)`. Supply upload bytes and a
-  writable stream to storage. If using a response stream, read it while the job runs.
+Open a fresh destination only for `fits`. Wait for each write and release its chunk.
 
 ## Which resizes have a bound?
 
-Use a file, bytes or a source you control. A URL adds a cache. Crops, `accept` and jobs
-without a resize have no bound here.
+Still JPEG, PNG and WebP can each produce JPEG, PNG or WebP, including at
+original size. The extended coverage needs a version after 0.33.0.
 
-- **JPEG to JPEG** covers smaller baseline and progressive photos, including ICC profiles
-  and EXIF rotation. For `maxBytes` or `maxBase64Bytes`, set both dimensions and use
-  `cover`, `contain` or `fill`. Each quality trial decodes again and counts both the current
-  and best files, even with a sink. The default `inside` can try smaller sizes, so its
-  bound with a file limit is unknown.
-- **PNG to PNG** covers RGB, RGBA, palette and gray with or without alpha, up to 8 bits
-  per sample. Use a smaller size with `inside` or `fill`, with no interlacing, ICC profile,
-  animation, rotation, background or file limit. The bound needs `CompressionStream` and
-  `DecompressionStream`. Try the shared helper with a PNG upload and a PNG sink.
-  Call `thumbnail(file, sink, maxManagedBytes, { format: 'png', width: 480 })`.
+| Input | Supported cases |
+| --- | --- |
+| JPEG | Baseline and progressive |
+| PNG | Palette, alpha, Adam7 and up to 16 bits for color |
+| WebP | VP8, VP8L and alpha |
+| Stream with `inputBytes` | Single-pass baseline JPEG or buffered WebP |
 
-Read `managedMemory.buffers` for the breakdown. The bound counts file probes, read buffers,
-metadata, decoder and encoder storage, resize filters, rows and collection. A memory limit never lowers quality or size.
+Use upright `region` coordinates. `inside`, `fill`, `cover` and `contain` all work.
+A turn can need the whole image. Try `{ format: 'webp', width: 320, height: 320,
+fit: 'cover' }` for an avatar. Use `contain` for a fixed canvas. A matching shape may leave no border.
+
+- `accept` can return the original or try several formats. Allow room for the
+  largest trial and result. Every possible writer needs a bound.
+- All three formats take `maxBytes` or `maxBase64Bytes`. For searches that can
+  shrink the image, keep the first width plus height at most 8192 pixels.
+- [Uploads](uploads.md) can use `describe`, basic tags and `color: 'keep'`.
+  `verify` requires collected bytes. The plan counts the higher of encoding
+  and checking peaks. See `managedMemory.buffers`.
+
+Animation, 16-bit gray PNG, HEIC, AVIF, raw pixels and URLs lack this bound.
+A pixel cap alone cannot limit memory.
+
+### Stream input
+
+Save as `stream.mjs` beside `geyser.jpg` and run `node stream.mjs`.
+Planning consumes the stream. Open it again for conversion.
+
+```js
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { Readable } from 'node:stream'
+import { convert, explainConvert } from 'purejsimage/convert'
+
+const open = () => Readable.toWeb(createReadStream('geyser.jpg'))
+const recipe = { format: 'webp', width: 800 }
+const options = {
+  inputBytes: (await stat('geyser.jpg')).size,
+  maxManagedBytes: 32 * 1024 * 1024
+}
+const { managedMemory } = await explainConvert(open(), recipe, options)
+if (managedMemory.status !== 'fits') throw Error(managedMemory.reason)
+const file = await convert(open(), recipe, options)
+console.log(file.width, file.height) // 800 533
+```
+
+For a one-time stream, call `convert` once with the limit or store it first.
+Give the exact length. Each chunk's backing buffer can be at most 4 MiB.
+The stream stays locked. For progressive JPEG, `accept`, `color: 'keep'` or
+repeated JPEG reads, use a file or bytes. WebP keeps the compressed file.
+
+## Several sizes under one limit
+
+Give `explainConvertMany` and `convertMany` the same recipes and limit.
+Read `outputs` per file and `managedMemory` for the batch, including earlier files.
+`strategy.passes` lists shared reads. A tighter limit can split a pass.
+Without a limit, plans also describe data outputs even when the bound is unknown.
+
+## Share a limit across requests
+
+Import `MemoryBudget` from `purejsimage/convert`. Create `new MemoryBudget(bytes)`
+once and pass it as `memoryBudget`. With `maxManagedBytes`, the smaller cap applies.
+Jobs queue in order but can fail early at inspection. Streams and large headers
+may wait. Cancel a waiter with `signal`. For a response deadline, run the timer
+outside the busy thread. Cap concurrent uploads and input bytes separately.
+
+Never await another job on the same budget inside a sink. It can wait forever
+for the outer job to release memory. Start it afterwards or use a separate budget.
 
 ## When to stop
 
-`managedMemory.status` describes the requested destination. With `fits`, the upper bound in
-`requiredBytes` fits. A damaged file, a failed write or a color profile hidden after the
-first scan of a progressive JPEG can still stop the job. Discard partial output on failure.
+- `fits` gives an upper bound in `requiredBytes`. Decoding can still fail.
+- `over` gives `LIMIT_EXCEEDED`. `unknown` gives `UNSUPPORTED_OPERATION`.
+  Read `reason`. A partial count cannot prove the job fits.
+- For `error.details.limit === 'maxManagedBytes'` check `allowed` and `required`
+  when present. Each entry in `details.alternatives` offers a `change` such as
+  `sink`, `bytes` or `format`, with `sameOutput` and sometimes `requiredBytes`.
+  If only header costs are known, try `explainConvert`. HEIC may need both
+  `codecs` and a separate limit on pixels. Check the new plan.
+  A missing host feature is named in `details.missing`.
+- Discard partial writes. A planning refusal writes zero bytes. A sink error can lack `details.bytesWritten`.
 
-With `maxManagedBytes` and a sink, `error.details?.bytesWritten` counts the bytes sent to the
-sink. It is zero for a refusal before writing. A later failure, such as a PNG that outgrows its
-reservation, can leave bytes there. When your own sink or source throws, you get your error
-back without a count, so count finished writes yourself. A failed read can also be the `cause`
-of a library error. `convert` calls `abort` once and keeps the first error.
-
-- For `over` (`LIMIT_EXCEEDED`) with no alternative, report `details.required` in bytes. If even a sink
-  exceeds the limit, this is the sink bound. A refusal before reading headers can omit it.
-  Use `explainConvert` or the CLI flag `--explain` to see the full plan.
-- For `unknown` (`UNSUPPORTED_OPERATION`), report `reason` and stop. There is no
-  `requiredBytes`. A partial count cannot prove the job fits.
-- If `details.missing` names a global, supply that API in the host before loading the module
-  or move the job to a host that provides it. For example, expose the host's `TextDecoder` to the isolate.
-  See [isolate requirements](https://purejsimage.com/guides/isolates/#globals).
-- Ask before changing dimensions, quality or the memory limit. Never drop the limit on retry.
-
-The Node CLI already writes to a sink with `--max-managed-bytes`. Use a new output name.
-Remove `--explain` to write only if `plan.managedMemory.status` is `fits`.
+The Node CLI uses a sink with `--max-managed-bytes`. Omit `--verify`.
+Remove `--explain` to write to a new file.
 
 ```sh
 npx purejsimage convert geyser.jpg new.jpg --width 800 --quality 80 --max-managed-bytes 8388608 --explain
@@ -133,25 +162,35 @@ npx purejsimage convert geyser.jpg new.jpg --width 800 --quality 80 --max-manage
 
 ## Choose a host
 
-The process also needs space for upload and source storage, sink queues, JavaScript objects
-and code, runtime buffers such as those inside `CompressionStream`, and concurrent calls. Cap uploads before reading them. Measure peak
-resident memory (RSS) on your host with one cold call, repeated calls and concurrent uploads.
-If only concurrent jobs fail, run fewer at once. If one job still fails and the requested
-output must stay the same, test a larger host.
+Allow extra space for input, queues, retained results, runtime and garbage collection.
+Measure peak RSS under load. See [Lambda results](https://purejsimage.com/benchmarks/memory/#lambda).
 
-In [local tests](https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/aws-lambda/README.md),
-compare RSS and the Linux cgroup peak separately. Lambda gives more CPU with more memory.
+### Optional WebAssembly
 
-<!-- numbers: lambda-results.json -->
-On AWS Lambda, start at 256 MB. In [our x86_64 trials](https://purejsimage.com/benchmarks/memory/#lambda)
-with Node.js 24 and `c46713f30` the warm thumbnail took 2202 ms there and 322 ms at 1769 MB.
-At 128 MB it took 3363 ms and used up to 118 MiB.
-Import `purejsimage/convert` for thumbnails. Install the package and mark it external if you
-bundle your code. At 256 MB the thumbnail peaked at 148 MiB installed and 200 MiB in one file.
+To speed up JPEG reading and resizing, save as `fast.mjs` and run `node fast.mjs`.
+Keep the JavaScript writer for repeatable bytes. SIMD rounding can change the
+size and decoded colors. [Compare costs by format](https://purejsimage.com/api/#wasm-acceleration).
+
+```js
+import { createImageLibrary } from 'purejsimage'
+import { jpegCodec } from 'purejsimage/codecs/jpeg'
+import { createWasmJpegAccelerator } from 'purejsimage/accelerators/wasm/jpeg'
+import { wasmResizeAccelerator } from 'purejsimage/accelerators/wasm/resize'
+
+const images = createImageLibrary({
+  codecs: [jpegCodec],
+  accelerators: [
+    createWasmJpegAccelerator({ minimumEncodePixels: Number.MAX_SAFE_INTEGER }),
+    wasmResizeAccelerator
+  ]
+})
+const photo = (await images.open('geyser.jpg')).autoOrient()
+await photo.resize({ width: 800 }).jpeg({ quality: 80 }).toFile('fast.jpg')
+```
 
 ## Which limit applies?
 
-The defaults below apply to conversion unless another API is named. A MiB is 1,048,576 bytes.
+A MiB is 1,048,576 bytes.
 The ordinary photo path reads its own headers. The read counters apply to inspection sessions.
 
 | Option | Default | Who checks it and when |
@@ -170,4 +209,4 @@ The ordinary photo path reads its own headers. The read counters apply to inspec
 | Recipe `maxBase64Bytes` | Off | The encoder allows three file bytes per four whole Base64 characters. The tighter file limit wins. |
 | [JPEG pass `maxWorkingBytes`](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md#limit-jpeg-working-memory) | Required by `encodeWithBudget`, optional for variants | The pipeline checks managed buffers for the JPEG pass after opening the source. |
 | Variant `maxBatchBytes` | 64 MiB | Variants group outputs by area at four or more bytes per pixel. A larger output runs alone. |
-| Simultaneous calls | No shared limit | The application chooses how many conversions to start together. Allow space for each. |
+| `memoryBudget` | Off | Calls that share one budget wait for their managed buffers to fit. |

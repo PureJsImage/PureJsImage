@@ -96,8 +96,8 @@ supported until its output is independently validated.
   gain-map relationships, including GContainer length cross-checks
 - [ ] General MPO selection for depth maps, stereo pairs, bursts, and other
   auxiliary images
-- [ ] Motion Photo XMP and appended-video discovery, extraction, and
-  preservation
+- [x] Report confirmed motion clips with `describe: true`.
+- [ ] Extract or preserve an appended motion clip
 
 ### Memory and execution
 
@@ -127,6 +127,18 @@ supported until its output is independently validated.
 - [ ] Reduce progressive coefficient memory further where scan dependencies and
   coefficient ranges permit a smaller representation
 
+## Uploads
+
+- [x] Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`,
+  including crops, borders, basic tags, inspection and checks on collected bytes.
+  The plan covers byte targets and `accept` when every candidate has a bound.
+  See [memory limits](../image-memory.md#which-resizes-have-a-bound).
+- [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
+  XMP for available camera, capture time and credit fields. It skips unsafe
+  fields. Use `metadata: 'none'` to strip tags even with `accept`.
+- [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
+  to sRGB. Supported still resizes can keep the profile under a memory limit.
+
 ## Encode
 
 - [x] Opt-in coefficient-preserving orientation, quarter turns, flip and flop for
@@ -141,6 +153,8 @@ supported until its output is independently validated.
   photographic default
 - [x] Quality control from 1-100 using scaled luminance and chrominance
   quantization tables
+- [x] The optional SIMD JPEG writer can round differently. Keep the JavaScript
+  writer for repeatable files.
 - [x] Standard luminance and chrominance Huffman tables for bounded-row baseline output
 - [x] Optional `optimize: true` uses frequency-weighted quantization and baseline Huffman
   tables sampled from up to 1 MiB of coefficients. Quality 95 and above defaults to 4:4:4
@@ -171,7 +185,7 @@ supported until its output is independently validated.
 - [ ] Faster integer/fixed-point DCT and quantization without changing decoded
   output beyond defined error bounds
 - [x] Compatible ICC and EXIF metadata writing when explicitly preserved
-- [ ] XMP, JFIF density, comment, and application-marker writing or preservation
+- [ ] General application marker and comment preservation
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 - [ ] Custom quantization tables for reproducible advanced workflows
 - [ ] CMYK output if real upload or print workflows justify it

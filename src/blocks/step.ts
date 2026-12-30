@@ -1,3 +1,4 @@
+import type { PixelColorSemantics } from '../color.ts'
 import { blankTile, is64Bit, pixelBytes } from '../engine/tile.ts'
 import type { Area, EngineImage, EngineValue, Samples, SampleType, Tile } from '../engine/types.ts'
 import { ImageError, invalidInput } from '../errors.ts'
@@ -107,6 +108,8 @@ export interface Step {
      */
     readonly compact?: 'packed' | 'filtered'
   }
+  /** A gray photo becomes RGB for padding. Measure the gray samples inside the border. */
+  readonly grayContent?: (tile: Tile) => Tile
   readonly components: readonly Component[]
   readonly layout: Layout
   /** Known black and white of each component. Omitted for measured samples. */
@@ -127,6 +130,10 @@ export interface Step {
   readonly measured?: EngineValue<Table>
   /** Earlier images at the size of this step. Set by a step that changes the size. */
   readonly earlier?: ReadonlyMap<string, Step>
+  /** Color of the decoded photo before any drawing or sample transformation. */
+  readonly photoColor?: PixelColorSemantics
+  /** A high-depth photo whose samples need normalization before a resize. */
+  readonly normalizeDepth?: true
   /** Only for a photo as the file holds it. The photo pipeline makes a part of it smaller. */
   readonly smaller?: (size: SmallerSize, area: Area) => SmallerPhoto | undefined
   /** Type of the samples in the file, whatever the steps made of them. */
@@ -183,6 +190,7 @@ export interface Advice {
 export interface SmallerSize {
   readonly width: number
   readonly height: number
+  readonly deep?: boolean
   readonly resize: ResizeOptions
 }
 
@@ -200,6 +208,8 @@ export interface Context {
   readonly precision?: { check: boolean; rounded: boolean; readonly inputs: readonly Step[] }
   /** Full size output pixels per preview pixel. */
   readonly viewScale?: number
+  /** The final resize can keep deep colors or a single value for a palette. */
+  readonly resizeFor?: 'deep' | 'palette'
   /** Counts from 1. */
   readonly step: number
   readonly block: string
@@ -439,6 +449,7 @@ export function withoutObjects(step: Step) {
     runs: _runs,
     measured: _measured,
     smaller: _smaller,
+    grayContent: _grayContent,
     window: _window,
     ...rest
   } = step

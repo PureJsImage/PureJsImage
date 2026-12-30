@@ -8,9 +8,14 @@ import {
 } from '../blocks/chain.ts'
 import { blocks, checkProgram, type ProgramStep } from '../blocks/check.ts'
 import { OpenChoiceError } from '../blocks/choice.ts'
-import { pictureChanges } from '../blocks/results/changes.ts'
+import {
+  northMessage,
+  pictureChanges,
+  picturePosition,
+  pictureUnits,
+} from '../blocks/results/changes.ts'
 import { Picture } from '../blocks/results/picture.ts'
-import { mimeTypeOf } from '../blocks/results/samples.ts'
+import { mimeTypeOf, sampleLosses, turnSamples } from '../blocks/results/samples.ts'
 import { type Answer, type RunInput, runTogether, type Wanted } from '../blocks/session.ts'
 import { planeChoice, type SourceOptions, usesCodec } from '../blocks/source.ts'
 import type { Step } from '../blocks/step.ts'
@@ -32,7 +37,7 @@ import {
 import { sampleDisplay } from '../scientific/sample-display.ts'
 import type { ImageSink } from '../sink.ts'
 import type { EntrySink } from '../writers/entries.ts'
-import { sampleBytes } from '../writers/tiles.ts'
+import { isFloat, sampleBytes } from '../writers/tiles.ts'
 import {
   backgroundOf,
   encodingFor,
@@ -48,7 +53,9 @@ import {
   fileSink,
   isGray,
   isPictureFormat,
+  openFields,
   outputOf,
+  pick,
   toProgram,
 } from './recipe.ts'
 import {
@@ -61,12 +68,15 @@ import {
   limitChanges,
   metadataChanges,
   outputLine,
+  turnedChange,
 } from './report.ts'
+import { precisionLoss } from './rows.ts'
 import { type Box, type OutputSize, outputSize } from './size.ts'
 import type { ConvertFacts, ConvertPlan } from './types.ts'
+import type { PreparedUpload, UploadOptions } from './upload.ts'
 
 /** Work for the engine: measured values, large slides, chains and formats that keep values. */
-export interface DataRequest extends AbortOptions {
+export interface DataRequest extends AbortOptions, UploadOptions {
   /** An open file, closed again after the call, or a chain that opens its own. */
   readonly from: { readonly session: Session } | { readonly chain: Chain }
   /** Checked, with every choice made: `dataset`, `axes`, `at`, `channel`, `frame`, `component`. */
@@ -155,9 +165,6 @@ function smallestLevel(
   return best
 }
 
-const turnedChange = (orientation: number) =>
-  change('TURNED', `Turned upright. The file stores the picture with orientation ${orientation}.`)
-
 const noColors = () =>
   invalidInput(
     'This image has no colors, so leave out "kind". To read an axis as colors, set its position in "at" to "all".',
@@ -165,7 +172,7 @@ const noColors = () =>
 
 async function placeIn(session: Session, request: DataRequest): Promise<Place> {
   const { recipe, show, signal } = request
-  const { dataset, axes, at, kind, stored, channel, frame, component, region } = recipe
+  const { dataset, at, kind, stored, frame, component } = recipe
   const { opened, inspection } = session
   // As a photo, gray with opacity has four channels. The reader gives the two that are stored.
   const two =
@@ -176,21 +183,12 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
     recipe.format !== undefined &&
     !isPictureFormat(recipe.format)
   const open = {
-    ...(recipe.page === undefined ? {} : { page: recipe.page }),
-    ...(dataset !== undefined
-      ? { dataset }
-      : opened.kind === 'native' && asPicture in opened.document
-        ? { dataset: 0 }
-        : {}),
-    ...(axes ? { axes } : {}),
-    ...(at || two ? { at: at ?? {} } : {}),
-    ...(kind ? { kind } : {}),
-    ...(stored ? { stored } : {}),
-    ...(channel === undefined ? {} : { channel }),
-    ...(frame === undefined ? {} : { frame }),
-    tolerantDecoding: recipe.tolerantDecoding,
-    ...(component === undefined ? {} : { component }),
-    ...(region ? { region } : {}),
+    ...pick(recipe, openFields),
+    ...(dataset === undefined &&
+      opened.kind === 'native' &&
+      asPicture in opened.document && { dataset: 0 }),
+    ...(two && !at && { at: {} }),
+    ...(component !== undefined && { component }),
   }
   const abort = signal ? { signal } : {}
   const { select, all } = planeChoice(open)
@@ -294,21 +292,21 @@ async function placeIn(session: Session, request: DataRequest): Promise<Place> {
 class Fit {
   /** The image before it, and what became of it. */
   input: Step | undefined
+  resized: Step | undefined
   size: OutputSize | undefined
   resize: OperationJsonObject | undefined
   readonly step: ProgramStep
 
   /** `full` is the size of the region before a smaller copy of it was read. */
   constructor(recipe: ConvertRecipe, full?: Box) {
-    const { width, height, maxPixels, fit } = recipe
+    const background = recipe.fit === 'contain' ? recipe.background : undefined
     const definition = blocks.get('resize')
     if (!definition) throw invalidInput('There is no block "resize"')
-    const values: Record<string, string | number> = {}
-    for (const [key, value] of Object.entries({ width, height, maxPixels, fit }))
-      if (value !== undefined) values[key] = value
+    // Outputs with the same values share this step, so they hold everything that it uses.
+    const values = pick(recipe, ['width', 'height', 'maxPixels', 'fit'])
     this.step = {
       block: 'resize',
-      values,
+      values: background ? { ...values, background } : values,
       definition: {
         ...definition,
         load: async (load) => ({
@@ -322,11 +320,12 @@ class Fit {
             const exact = full && fit === 'inside'
             const values = {
               ...(exact ? { width: size.width, height: size.height, fit: 'fill' } : size.recipe),
-              ...(recipe.background && fit === 'contain' ? { background: recipe.background } : {}),
+              ...(background && { background }),
             }
             this.resize = values
             const { connect } = await load('resize')
-            return connect(input, { ...values }, context)
+            this.resized = await connect(input, { ...values }, context)
+            return this.resized
           },
         }),
       },
@@ -336,6 +335,7 @@ class Fit {
 
 /** One conversion that is ready to run. */
 interface Job {
+  readonly upload?: PreparedUpload | undefined
   readonly request: DataRequest
   readonly place: Place
   readonly fit: Fit
@@ -348,7 +348,10 @@ function stateOf(chain: Chain): ChainState {
   return state
 }
 
-async function jobOf(request: DataRequest): Promise<Job> {
+async function jobOf(
+  request: DataRequest,
+  share?: (place: Place, fit: Fit, recipe: ConvertRecipe) => Fit,
+): Promise<Job> {
   const { from, recipe, sink, codecs, signal } = request
   const chain = 'chain' in from ? stateOf(from.chain) : undefined
   const steps = chain ? checkProgram(chain.steps, customBlocks(chain.blocks)) : []
@@ -357,7 +360,8 @@ async function jobOf(request: DataRequest): Promise<Job> {
       ? await placeIn(from.session, request)
       : { open: {}, changes: [], from: 'a chain' }
   const { level, full } = place
-  const fit = new Fit(recipe, level && (recipe.region ?? full))
+  const own = new Fit(recipe, level && (recipe.region ?? full))
+  const fit = share ? share(place, own, recipe) : own
   const { format, accept } = recipe
   const pictures = !format || isPictureFormat(format)
   const {
@@ -376,6 +380,7 @@ async function jobOf(request: DataRequest): Promise<Job> {
   const deep = format === 'png' || (accept?.length === 1 && accept[0] === 'png')
   const encoding = format && isPictureFormat(format) ? encodingFor(format, recipe) : {}
   return {
+    ...(request.prepareUpload && { upload: await request.prepareUpload({ request }) }),
     request,
     place,
     fit,
@@ -433,13 +438,17 @@ function saved(
   steps?: readonly OperationJsonObject[],
 ) {
   const { choose, accept, width, height, maxPixels, fit: _fit, ...rest } = request.recipe
-  const recipe: ConvertRecipe = {
-    version: 1,
+  const chosen = {
+    version: 1 as const,
     ...rest,
     ...(accept && !output.format ? { accept } : {}),
     ...size,
     ...output,
   }
+  // The selected encoder may have no quality setting.
+  if (chosen.lossless || chosen.format === 'png' || chosen.format === 'gif') delete chosen.quality
+  const recipe: ConvertRecipe = chosen
+  if (recipe.background === 'transparent') return { recipe }
   const { from } = request
   const resize = fit.resize ? [{ resize: fit.resize }] : []
   const { outputs, open: selection } = toProgram(recipe)
@@ -502,6 +511,7 @@ function factsOf(
   const { mimeType, length, bytes, size, planes, output } = made
   const { width, height } = size
   const changes = [...request.changes, ...place.changes, ...made.changes, ...answer.found]
+  const finished = saved(job, fit.size?.recipe ?? {}, output, answer.steps)
   return {
     ...(bytes ? { bytes } : {}),
     mimeType,
@@ -510,11 +520,11 @@ function factsOf(
     height,
     kind: kindOf(job),
     unchanged: false,
-    ...saved(job, fit.size?.recipe ?? {}, output, answer.steps),
+    ...finished,
     exact: answer.exact,
     changes,
     report: [
-      outputLine(output, size, length, planes),
+      outputLine(finished.recipe, size, length, planes),
       ...sourceLines(job),
       ...changes.map(({ message }) => message),
       ...answer.notes,
@@ -593,27 +603,38 @@ async function withinLimit(job: Job, answer: Answer): Promise<Output> {
 /** Convert one input in several ways. The pixels that they share are read once. */
 export async function runAll(requests: readonly DataRequest[]): Promise<Output[]> {
   const jobs: Job[] = []
-  for (const request of requests) jobs.push(await jobOf(request))
+  // Outputs that share a resize step share its Fit for this run.
+  const fits = new Map<string, Fit>()
+  function share(place: Place, own: Fit, recipe: ConvertRecipe) {
+    const keepValues =
+      recipe.fit === 'contain' && !!recipe.palette && recipe.palette !== 'grayscale'
+    const key = JSON.stringify([place.open, own.step.values, keepValues])
+    const fit = fits.get(key) ?? own
+    fits.set(key, fit)
+    return fit
+  }
+  for (const request of requests) jobs.push(await jobOf(request, share))
   const { answers } = await runJobs(jobs)
   const outputs: Output[] = []
-  for (const [i, job] of jobs.entries()) {
-    const answer = answers[i]
-    if (!answer) throw invalidInput('An output is missing')
-    const { value } = answer
-    if (!('output' in value)) {
-      outputs.push(await withinLimit(job, answer))
-      continue
-    }
-    const { size: length, ...rest } = value
-    outputs.push(factsOf(job, answer, { ...rest, length, size: value }))
-  }
+  for (const [i, job] of jobs.entries()) outputs.push(await finishData(job, answers[i]))
   return outputs
 }
 
+async function finishData(job: Job, answer: Answer | undefined): Promise<Output> {
+  if (!answer) throw invalidInput('An output is missing')
+  const { value } = answer
+  let result: Output
+  if ('output' in value) {
+    const { size: length, ...rest } = value
+    result = factsOf(job, answer, { ...rest, length, size: value })
+  } else result = await withinLimit(job, answer)
+  return job.upload ? job.upload.finish(result) : result
+}
+
 export async function runData(request: DataRequest): Promise<Output> {
-  const [output] = await runAll([request])
-  if (!output) throw invalidInput('An output is missing')
-  return output
+  const job = await jobOf(request)
+  const { answers } = await runJobs([job])
+  return finishData(job, answers[0])
 }
 
 /** What a conversion would do. No pixels are read. */
@@ -630,13 +651,40 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
   const finished = format
     ? { ...output, ...(isPictureFormat(format) ? first : { format }) }
     : outputOf(recipe)
-  const changes = [...request.changes, ...place.changes]
+  // Preparing the policy can add what a data output cannot keep.
+  const changes = [...job.request.changes, ...place.changes]
   const { full = input.image, level, planes } = place
   const region = recipe.region ?? { x: 0, y: 0, width: full.width, height: full.height }
   const pictures = !format || isPictureFormat(format)
   const { channels, type } = input.image
-  const pixelBytes = pictures ? Math.min(4, channels) : channels * sampleBytes(type)
-  return {
+  const bits = 8 * sampleBytes(input.stored ?? type)
+  const deep =
+    format === 'png' && input.image.kind === 'color' && type === 'uint16' && !recipe.range
+  if (pictures && !deep && input.image.kind !== 'labels' && bits > 8)
+    changes.push(precisionLoss(bits, 8))
+  if (request.describe) {
+    const step = fit.resized ?? input
+    if (format && !isPictureFormat(format)) {
+      changes.push(...sampleLosses(step, format, turnSamples(step, format)))
+    } else {
+      if (step.southFirst) changes.push(northMessage)
+      changes.push(...pictureUnits(step), ...picturePosition(step))
+      if (
+        step.image.kind !== 'labels' &&
+        (isFloat(type) ||
+          input.components.some((c) => c.missing.length) ||
+          (size.resize?.fit === 'contain' && step.image.kind === 'values'))
+      )
+        changes.push({
+          ...change('MISSING_SAMPLES', 'Some samples may be missing.'),
+          possible: true,
+        })
+    }
+  }
+  const outputChannels =
+    recipe.background === 'transparent' ? (fit.resized?.image.channels ?? channels) : channels
+  const pixelBytes = pictures ? Math.min(4, outputChannels) : outputChannels * sampleBytes(type)
+  const result: ConvertPlan = {
     ...(format
       ? { mimeType: isPictureFormat(format) ? mimeTypes[format] : mimeTypeOf(format) }
       : {}),
@@ -663,4 +711,5 @@ export async function explainData(request: DataRequest): Promise<ConvertPlan> {
       wholePicture: job.wanted.want.kind === 'picture',
     },
   }
+  return job.upload ? job.upload.finish(result) : result
 }

@@ -19,6 +19,8 @@ export type ConvertFit = 'inside' | 'cover' | 'contain' | 'fill'
 /** One flat object with a fixed order: select, turn upright, crop, resize, show as colors, write. */
 export interface ConvertRecipe extends OutputOptions {
   readonly version?: 1
+  readonly metadata?: 'none' | 'basic'
+  readonly color?: 'srgb' | 'keep'
   /** Zero-based index of the image in the file, as `inspect` lists it. */
   readonly dataset?: number
   /** One-based PDF scan. */
@@ -48,6 +50,8 @@ export interface ConvertRecipe extends OutputOptions {
   readonly maxPixels?: number
   /** Applies when both sides are set. `cover` crops from the center. Default `inside`. */
   readonly fit?: ConvertFit
+  /** `#rrggbb` fills transparency and gaps. Use `transparent` for clear contain padding instead of white. */
+  readonly background?: string
   /** `suggested` takes the suggested image when the file needs a choice, and reports it. */
   readonly choose?: 'ask' | 'suggested'
 }
@@ -126,7 +130,17 @@ const explained: Readonly<Record<string, string>> = {
   autoOrient: 'There is no "autoOrient". Photos are always turned upright.',
   withoutEnlargement: 'There is no "withoutEnlargement". Nothing is enlarged.',
 }
-const optionNames = ['name', 'companions', 'reader', 'limits', 'signal', 'codecs', 'sink']
+export const sourceOptions = ['name', 'companions', 'reader', 'limits', 'signal'] as const
+export const singleOptions = [...sourceOptions, 'codecs', 'sink', 'maxManagedBytes']
+export const optionNames = [
+  ...sourceOptions,
+  'codecs',
+  'describe',
+  'verify',
+  'inputBytes',
+  'memoryBudget',
+  'maxManagedBytes',
+]
 
 const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ')
 const show = (value: unknown) => {
@@ -160,22 +174,21 @@ function oneOf(field: string, value: unknown, allowed: readonly string[]) {
             .replace(/^gr[ae]y$/u, 'grayscale'),
         )
       : ''
-  throw invalidInput(
-    allowed.includes(plain)
-      ? `"${field}" is ${show(value)}. Use "${plain}".`
-      : `"${field}" is ${show(value)}. Use one of ${quoted(allowed)}.`,
-  )
+  const choices = allowed.includes(plain) ? `"${plain}"` : `one of ${quoted(allowed)}`
+  throw invalidInput(`"${field}" is ${show(value)}. Use ${choices}.`)
 }
 
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const checks: Readonly<Record<Field, (value: unknown) => void>> = {
+// Numbers give a minimum, arrays list choices. Other values have a dedicated check.
+type Rule = true | number | readonly string[] | ((value: unknown) => void)
+const checks: Readonly<Record<Exclude<Field, 'color' | 'metadata'>, Rule>> = {
   version(value) {
     if (value !== 1) throw invalidInput(`Recipe version ${show(value)} is not supported. Use 1.`)
   },
-  dataset: (value) => wholeNumber('dataset', value, 0),
-  page: (value) => wholeNumber('page', value, 1),
+  dataset: 0,
+  page: 1,
   axes(value) {
     if (
       !Array.isArray(value) ||
@@ -191,15 +204,13 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
     for (const [axis, index] of Object.entries(value))
       if (index !== 'all') wholeNumber(`at.${axis}`, index, 0)
   },
-  kind: (value) => oneOf('kind', value, ['color']),
-  stored(value) {
-    if (typeof value !== 'boolean') throw invalidInput('Set "stored" to true or false.')
-  },
+  kind: ['color'],
+  stored: true,
   channel(value) {
     if (typeof value !== 'string' || !value) wholeNumber('channel', value, 0)
   },
-  component: (value) => wholeNumber('component', value, 0),
-  frame: (value) => wholeNumber('frame', value, 0),
+  component: 0,
+  frame: 0,
   tolerantDecoding: checkedTolerance,
   region(value) {
     if (!isObject(value) || Object.keys(value).sort().join() !== 'height,width,x,y')
@@ -209,10 +220,10 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
     wholeNumber('region.width', value.width, 1)
     wholeNumber('region.height', value.height, 1)
   },
-  width: (value) => wholeNumber('width', value, 1),
-  height: (value) => wholeNumber('height', value, 1),
-  maxPixels: (value) => wholeNumber('maxPixels', value, 1),
-  fit: (value) => oneOf('fit', value, fits),
+  width: 1,
+  height: 1,
+  maxPixels: 1,
+  fit: fits,
   range(value) {
     if (value === 'auto') return
     if (
@@ -225,55 +236,108 @@ const checks: Readonly<Record<Field, (value: unknown) => void>> = {
         'Set "range" to "auto" or to the values shown as black and white, [0, 850].',
       )
   },
-  palette: (value) => oneOf('palette', value, palettes),
+  palette: palettes,
   background(value) {
-    if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/iu.test(value))
-      throw invalidInput(`"background" is ${show(value)}. Use a color such as "#ffffff".`)
+    if (value === 'transparent') return
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/iu.test(value)) return
+    if (typeof value === 'string' && /^#[0-9a-f]{6}00$/iu.test(value))
+      throw invalidInput('Use "background": "transparent".')
+    throw invalidInput(`"background" is ${show(value)}. Use a color such as "#ffffff".`)
   },
-  format: (value) => oneOf('format', value, formats),
+  format: formats,
   accept(value) {
     if (!Array.isArray(value) || !value.length || new Set(value).size !== value.length)
       throw invalidInput('Set "accept" to a list of different formats, such as ["png", "jpeg"].')
     for (const format of value) oneOf('accept', format, pictures)
   },
   quality: (value) => wholeNumber('quality', value, 1, 100),
-  lossless(value) {
-    if (typeof value !== 'boolean') throw invalidInput('Set "lossless" to true or false.')
-  },
-  maxBytes: (value) => wholeNumber('maxBytes', value, 1),
+  lossless: true,
+  maxBytes: 1,
   // Three bytes become four characters, so less than four cannot hold anything.
-  maxBase64Bytes: (value) => wholeNumber('maxBase64Bytes', value, 4),
-  choose: (value) => oneOf('choose', value, ['ask', 'suggested']),
+  maxBase64Bytes: 4,
+  choose: ['ask', 'suggested'],
 }
-const isField = (key: string): key is Field => Object.hasOwn(checks, key)
+function uploadRules() {
+  const uploadChecks: Readonly<Record<Field, Rule>> = {
+    ...checks,
+    metadata(value) {
+      if (value === 'all')
+        throw invalidInput('For all EXIF tags, use keepExif() with createImageLibrary.')
+      oneOf('metadata', value, ['none', 'basic'])
+    },
+    color: ['srgb', 'keep'],
+  }
+  const uploadNames: Readonly<Record<string, string>> = {
+    ...otherNames,
+    exif: 'metadata',
+    keepExif: 'metadata',
+    strip: 'metadata',
+    gps: 'metadata',
+    icc: 'color',
+    profile: 'color',
+    colorSpace: 'color',
+  }
 
-function unknownField(key: string): ImageError {
+  return { uploadChecks, uploadNames }
+}
+let upload: ReturnType<typeof uploadRules> | undefined
+
+function unknownField(
+  key: string,
+  rules: object,
+  aliases: Readonly<Record<string, string>>,
+): ImageError {
   const fix = explained[key]
   if (fix) return invalidInput(fix)
-  if (optionNames.includes(key))
+  if (key === 'sink' || optionNames.includes(key))
     return invalidInput(`"${key}" is not part of the recipe. Pass it in the third argument.`)
-  const other =
-    otherNames[key] ?? Object.keys(checks).find((f) => f.toLowerCase() === key.toLowerCase())
+  const names = Object.keys(rules)
+  const other = aliases[key] ?? names.find((f) => f.toLowerCase() === key.toLowerCase())
   return invalidInput(
     other
       ? `Unknown recipe field "${key}". Use "${other}".`
-      : `Unknown recipe field "${key}". Valid fields: ${Object.keys(checks).join(', ')}.`,
+      : `Unknown recipe field "${key}". Valid fields: ${names.join(', ')}.`,
   )
 }
 
 /** Check a recipe from its text alone. Nothing is opened. Fields set to undefined are left out. */
 export function checkRecipe(input: unknown): ConvertRecipe {
+  upload ??= uploadRules()
+  return checked(input, upload.uploadChecks, upload.uploadNames)
+}
+
+/** Blocks and the single-file tools have no policy hooks. */
+export function checkOutputRecipe(input: unknown): ConvertRecipe {
+  return checked(input, checks, otherNames)
+}
+
+function checked(
+  input: unknown,
+  rules: Readonly<Record<string, Rule>>,
+  aliases: Readonly<Record<string, string>>,
+): ConvertRecipe {
   if (!isObject(input))
     throw invalidInput('Pass a recipe object, such as { format: "webp", width: 1024 }.')
   const copy: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(input)) {
-    if (!isField(key)) throw unknownField(key)
+    const rule = rules[key]
+    if (!Object.hasOwn(rules, key) || rule === undefined) throw unknownField(key, rules, aliases)
     if (value === undefined) continue
-    checks[key](value)
+    if (typeof rule === 'number') wholeNumber(key, value, rule)
+    else if (typeof rule === 'function') rule(value)
+    else if (rule === true) {
+      if (typeof value !== 'boolean') throw invalidInput(`Set "${key}" to true or false.`)
+    } else oneOf(key, value, rule)
     copy[key] = Array.isArray(value) ? [...value] : isObject(value) ? { ...value } : value
   }
   // Every field was checked above.
   const recipe = copy as ConvertRecipe
+  if (recipe.background === 'transparent') {
+    const accept = recipe.accept?.filter((name) => name !== 'jpeg')
+    if (recipe.format === 'jpeg' || accept?.length === 0)
+      throw invalidInput('JPEG has no transparency. Use PNG or WebP.')
+    if (accept) copy.accept = accept
+  }
   checkCombination(recipe)
   return recipe
 }
@@ -325,6 +389,10 @@ export const isGray = ({
   colorSpace !== 'indexed' &&
   (chromaSubsampling === '400' || /gray/iu.test(colorSpace) || (channels ?? components ?? 3) < 3)
 
+// A clear border never fills the picture itself.
+export const fillColor = ({ background }: ConvertRecipe) =>
+  background === 'transparent' ? undefined : background
+
 export const headerBytes = 2048
 
 /** Gray with more than 8 bits is measured data. As a picture it would come out almost black. */
@@ -339,7 +407,7 @@ export const needsValues = (recipe: ConvertRecipe) =>
   recipe.component !== undefined ||
   (recipe.format !== undefined && !isPictureFormat(recipe.format))
 
-const openFields = [
+export const openFields = [
   'page',
   'dataset',
   'axes',
@@ -363,7 +431,7 @@ const outputFields = [
   'maxBase64Bytes',
 ] as const
 
-function pick<T extends object, K extends keyof T>(
+export function pick<T extends object, K extends keyof T>(
   value: T,
   keys: readonly K[],
 ): Partial<Pick<T, K>> {
@@ -372,8 +440,20 @@ function pick<T extends object, K extends keyof T>(
   return result
 }
 
+export function targetSize({ width, height }: ConvertRecipe) {
+  if (width) return height ? { width, height } : { width }
+  if (height) return { height }
+}
+
 /** How a recipe shows and writes the picture. */
-export const outputOf = (recipe: ConvertRecipe): OutputOptions => pick(recipe, outputFields)
+export function outputOf(recipe: ConvertRecipe): OutputOptions {
+  return pick(
+    recipe,
+    recipe.background === 'transparent'
+      ? outputFields.filter((key) => key !== 'background')
+      : outputFields,
+  )
+}
 
 /** The name of the output of a converted program. */
 export const outputName = 'picture'
@@ -387,22 +467,16 @@ export function toProgram(
   { reader }: { readonly reader?: string } = {},
 ): Program {
   const open = { ...(reader ? { reader } : {}), ...pick(recipe, openFields) }
-  const { component, width, height, fit } = recipe
-  const size = {
-    ...(fit ? { fit } : {}),
-    ...(fit === 'contain' && recipe.background ? { background: recipe.background } : {}),
-  }
+  const { component, fit } = recipe
+  const target = targetSize(recipe)
+  const size = fit === 'contain' ? pick(recipe, ['fit', 'background']) : pick(recipe, ['fit'])
   const output: Output = outputOf(recipe)
   return {
     version: 1,
     ...(Object.keys(open).length ? { open } : {}),
     steps: [
       ...(component === undefined ? [] : [{ component: { index: component } }]),
-      ...(width
-        ? [{ resize: { width, ...(height ? { height } : {}), ...size } }]
-        : height
-          ? [{ resize: { height, ...size } }]
-          : []),
+      ...(target ? [{ resize: { ...target, ...size } }] : []),
     ],
     outputs: { [outputName]: output },
   }

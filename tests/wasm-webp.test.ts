@@ -172,6 +172,7 @@ describe('Rust/WASM WebP accelerator', { timeout: 30_000 }, () => {
       expect(memory).toBeInstanceOf(WebAssembly.Memory)
       if (!(memory instanceof WebAssembly.Memory)) throw new Error('Missing WebP WASM memory')
       expect(memory.buffer.byteLength).toBeLessThanOrEqual(4 * 65_536)
+      expect(instance.exports.webp_vp8_rgb_to_yuv420).toBeUndefined()
       const modeExport: unknown = instance.exports.webp_codec_simd
       if (typeof modeExport !== 'function') throw new Error('Missing WebP SIMD mode export')
       const mode: unknown = Reflect.apply(modeExport, undefined, [])

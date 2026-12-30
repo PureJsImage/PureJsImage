@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { asciiBytes } from '../../host-globals.ts'
 import { normalizeScientificMetadataObject } from '../dataset.ts'
-import { toScientificDataset } from '../dataset-adapters.ts'
+import { surfaceDataset } from '../dataset-adapters.ts'
 import { openGsf } from '../formats/gsf.ts'
 
 export { encodeGsf, type GsfWriteOptions } from '../formats/gsf.ts'
@@ -60,7 +60,7 @@ export const gsfReader: ScientificReader = Object.freeze({
       fields: legacy.metadata,
     })
     const dataset = descriptorWithFormatMetadata(
-      toScientificDataset(legacy, {
+      surfaceDataset(legacy, {
         calibrationEvidence: {
           x: {
             kind: legacy.metadata.XReal === undefined ? 'format-default' : 'derived',

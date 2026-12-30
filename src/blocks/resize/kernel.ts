@@ -166,25 +166,27 @@ function reducer(
   return { planes: averager.planes, across: columns, down: rows, needed, averager }
 }
 
+/** The output pixels of an area that hold a picture, counted without the border. */
+function inner(area: Area, [across, down]: readonly [Side, Side]): Area {
+  const x = Math.max(0, area.x - across.border)
+  const y = Math.max(0, area.y - down.border)
+  const right = Math.min(across.filled, area.x + area.width - across.border)
+  const bottom = Math.min(down.filled, area.y + area.height - down.border)
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) }
+}
+
 /** Every output pixel on its own, from the source pixels below it. */
 function smallSteps(
   context: Context,
   input: Step,
   shape: Omit<EngineImage, 'name' | 'compute' | 'needs' | 'inputs' | 'values' | 'keep'> & Result,
-  [across, down]: readonly [Side, Side],
+  frame: readonly [Side, Side],
 ): EngineImage {
+  const [across, down] = frame
   const { image } = input
   const { channels } = shape
-  const reduce = reducer(input, [across, down], false, context.precision)
+  const reduce = reducer(input, frame, false, context.precision)
   const { averager } = reduce
-  /** The output pixels of an area that hold a picture, counted without the border. */
-  const inner = (area: Area): Area => {
-    const x = Math.max(0, area.x - across.border)
-    const y = Math.max(0, area.y - down.border)
-    const right = Math.min(across.filled, area.x + area.width - across.border)
-    const bottom = Math.min(down.filled, area.y + area.height - down.border)
-    return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) }
-  }
   return ownImage(context, {
     ...shape,
     keep: true,
@@ -193,7 +195,7 @@ function smallSteps(
     // Samples in float64, their weights, and the sums of the averages.
     scratch: 8 * (3 + reduce.planes),
     needs(area) {
-      const { x, y, width, height } = inner(area)
+      const { x, y, width, height } = inner(area, frame)
       if (!width || !height) return { x: 0, y: 0, width: 1, height: 1 }
       const left = reduce.across[x] ?? 0
       const top = reduce.down[y] ?? 0
@@ -205,7 +207,7 @@ function smallSteps(
       if (!tile) throw invalidInput('resize needs an image')
       const data = blank(shape, area.width, area.height)
       const stride = area.width * channels
-      const cells = inner(area)
+      const cells = inner(area, frame)
       if (cells.width && cells.height) {
         const x = cells.x + across.border - area.x
         const y = cells.y + down.border - area.y
@@ -317,7 +319,7 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
   if (fit !== 'inside' && (width === undefined || height === undefined))
     throw invalidInput(`"fit": "${fit}" needs both "width" and "height".`)
   const { image, layout, components } = input
-  const color = checkedBackground(background)
+  const color = background === 'transparent' ? background : checkedBackground(background)
   const size = outputSize(
     image,
     {
@@ -331,7 +333,8 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
   const frame = sides(image, size.resize)
   const [across, down] = frame
   const { kind, place } = image
-  const key = stepKey(input, context, values)
+  const { resizeFor } = context
+  const key = stepKey(input, context, resizeFor ? { ...values, resizeFor } : values)
   const drawn = kind === 'color'
   const newLayout: Layout = {
     ...layout,
@@ -360,12 +363,25 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
     notes: [...input.notes, ...digitsNote(image, context, false)],
   }
 
-  const photo = smaller?.({ ...size, resize: size.resize }, wholeArea(image))
+  // A photo border turns gray into RGB too early for a palette. Keep the values
+  // and let the painter give the missing border samples their background color.
+  const photo =
+    resizeFor === 'palette' && kind === 'values'
+      ? undefined
+      : smaller?.({ ...size, resize: size.resize, deep: resizeFor === 'deep' }, wholeArea(image))
   if (photo) {
     const { components, ranges, ...pixels } = photo
     const { width, height } = size
     return {
       ...result,
+      ...(image.type === 'uint16' &&
+        image.channels === 1 &&
+        (width > across.filled || height > down.filled) && {
+          grayContent(tile: Tile) {
+            const cells = inner(tile, frame)
+            return part(tile, { ...cells, x: cells.x + across.border, y: cells.y + down.border })
+          },
+        }),
       components,
       ranges,
       image: ownImage(context, {
@@ -382,6 +398,8 @@ export function shrink(input: Step, values: OperationJsonObject, context: Contex
       }),
     }
   }
+
+  if (color === 'transparent') throw invalidInput('Use a solid background with measured values.')
 
   // Averages of whole numbers have a fraction. Colors are rounded, as in a photo.
   const type: SampleType =

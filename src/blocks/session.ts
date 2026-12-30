@@ -189,8 +189,18 @@ export async function prepare(
   { sources, main, platform, band, signal }: Job,
 ) {
   const trail: Step[] = []
-  const step = await connect(request, (made) => trail.push(made))
   const { want } = request
+  let output: Context['resizeFor']
+  if (want.kind === 'picture' || want.kind === 'file') {
+    if (want.palette && want.palette !== 'grayscale') output = 'palette'
+    else if (
+      want.kind === 'picture'
+        ? want.deep
+        : want.format === 'png' || (want.accept?.length === 1 && want.accept[0] === 'png')
+    )
+      output = 'deep'
+  }
+  const step = await connect(request, (made) => trail.push(made), output)
   if (want.kind !== 'file' || !holdsPlanes(want)) checkFlat(step)
   const held =
     want.kind === 'file' && want.sink

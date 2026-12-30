@@ -21,6 +21,10 @@ const string = { type: 'string' } as const
 const options = {
   'max-managed-bytes': string,
   explain: { type: 'boolean' },
+  describe: { type: 'boolean' },
+  verify: { type: 'boolean' },
+  metadata: string,
+  color: string,
   reader: string,
   limits: string,
   fonts: string,
@@ -96,6 +100,8 @@ function readRecipe(
     'stored',
     'palette',
     'background',
+    'metadata',
+    'color',
     'fit',
     'lossless',
     'choose',
@@ -135,11 +141,20 @@ export async function convertWith<File>(
   try {
     const requested = readRecipe(values, formatsOf(output)?.[0])
     if (requested.format) checkName(output, requested.format)
+    if (values.verify && maxManagedBytes !== undefined)
+      throw invalidInput('Use --verify without --max-managed-bytes. A sink cannot be verified.')
+    if (values.verify && requested.format === 'ome-zarr' && !/\.(?:zip|ozx)$/iu.test(output))
+      throw invalidInput('Use a .zarr.zip file with --verify. A folder cannot be verified.')
     if ((await host.present(output)) !== 'nothing')
       throw invalidInput(`The output file exists already. Choose a new name for "${output}".`)
     // The recipe names the dataset.
     const selection = sourceOptions(values, signal, await host.limits(values.limits, signal))
-    const { dataset: _dataset, page: _page, ...settings } = selection
+    const { dataset: _dataset, page: _page, ...sourceSettings } = selection
+    const settings = {
+      ...sourceSettings,
+      ...(values.describe && { describe: true }),
+      ...(values.verify && { verify: true }),
+    }
     const planning = values.explain || maxManagedBytes !== undefined
     if (planning && !host.explainConvert)
       throw invalidInput('Use the Node command line for --explain or --max-managed-bytes.')
@@ -182,7 +197,10 @@ export async function convertWith<File>(
     const { reader: _reader, ...rest } = settings
     const recipe = page ? drawn : requested
     const options = page ? rest : settings
-    if (maxManagedBytes !== undefined || (recipe.format && !isPictureFormat(recipe.format))) {
+    if (
+      maxManagedBytes !== undefined ||
+      (!values.verify && recipe.format && !isPictureFormat(recipe.format))
+    ) {
       const facts = await host.convertTo(
         output,
         file,
@@ -192,7 +210,8 @@ export async function convertWith<File>(
       return { schemaVersion: 1, output, ...facts }
     }
     const { bytes, ...facts } = await host.convert(file, recipe, options)
-    checkName(output, facts.mimeType.slice('image/'.length))
+    if (!recipe.format || isPictureFormat(recipe.format))
+      checkName(output, facts.mimeType.slice('image/'.length))
     await host.write(output, bytes, false, signal)
     return { schemaVersion: 1, output, ...facts }
   } catch (error) {

@@ -33,6 +33,8 @@ export const packedFiles: Readonly<Record<string, string>> = {
       .filter((path) => path !== 'dist')
       .map((path) => [path, path]),
   ),
+  'docs/main-picture.md': 'docs/main-picture.md',
+  'docs/uploads.md': 'docs/uploads.md',
   // The AGENTS.md and CLAUDE.md in the repository root are rules for its contributors.
   'AGENTS.md': 'npm/AGENTS.md',
   'CLAUDE.md': 'npm/AGENTS.md',

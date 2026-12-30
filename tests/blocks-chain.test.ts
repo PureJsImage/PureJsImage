@@ -85,7 +85,7 @@ describe('an opening', () => {
     expect(() => open().blur({ sigma: -1 })).toThrow('Step 1 (blur) failed.')
     expect(() => open().objects().region({ x: 0, y: 0, width: 0, height: 1 })).toThrow('width')
     // @ts-expect-error A chain is open already.
-    expect(() => openImage(open())).toThrow('This is an image that is open already')
+    expect(() => openImage(open())).toThrow('This image is open already')
   })
 
   it('gives no more results after close', async () => {

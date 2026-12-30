@@ -1251,16 +1251,39 @@ a regular pixel crop and re-encode the result without preserved metadata.
 
 ### Control lossy WebP size and memory
 
-Use `image.webp({ quality: 80, effort: 6 })` to spend more time checking
-prediction modes. It also adjusts quantization and filtering. File size and
-decoded colors can change. Alpha stays exact. Omit `effort` for the usual
-lossy encoder. You can combine either setting with `lowMemory`.
+`image.webp({ quality: 80, effort: 6 })` writes smaller photos and takes twice
+as long. The level can change file size and decoded colors. Alpha stays exact.
+You can combine `effort` with `lowMemory`. Photos at equal visual quality,
+measured between quality 75 and 85:
+
+| Effort | Time | File size |
+| --- | --- | --- |
+| 0 to 2 | 36% to 40% less | 7% to 11% larger |
+| 3 | 17% less | 4% larger |
+| 4, the default | | |
+| 5 | 28% more | 1% to 2% smaller |
+| 6 | Twice as long | 2% to 3% smaller |
+
 See [file sizes at matched visual quality](../benchmark/ordinary/README.md#webp-quality).
 
 `image.webp({ quality: 80, lowMemory: true })` keeps up to 144 rows of luma and
 72 rows of each chroma plane. It samples the first band to choose encoder settings,
 so pixels and file size can differ from the default. Compressed output and the
 alpha channel of nonopaque images can still grow with image size.
+
+### Choose the time for lossless WebP
+
+Use `image.webp({ lossless: true, effort: 1 })` when writing must be quick. The
+decoded pixels are the same at every level. Time and size next to the default:
+
+| Effort | Time | Icons and plots | Screenshots | Photos |
+| --- | --- | --- | --- | --- |
+| 0 or 1 | 75% to 85% less | 40% larger | 20% larger | 24% larger |
+| 4, the default | | | | |
+| 6 | 50% to 70% more | 2% smaller | 1% smaller | Same size |
+
+We measured 1,173 icons and plots, 242 screenshots and 63 photos. Levels 4 and 5
+write the same files. `convert` always uses the default.
 
 ### Animated PNG, GIF and WebP
 

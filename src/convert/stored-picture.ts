@@ -32,8 +32,10 @@ export async function storedPicture(
   if (display) {
     const { outputSize } = await import('./size.ts')
     const { limits } = inspection
-    const codec = await display((copy, whole) =>
-      recipes.every((recipe) => {
+    // Recheck only outputs that could use a camera preview the group had to skip.
+    const separate = new Set<ConvertRecipe>()
+    const codec = await display((copy, whole) => {
+      const fits = recipes.filter((recipe) => {
         if (recipe.region) return copy.width === whole.width && copy.height === whole.height
         const expected = outputSize(whole, recipe, '#ffffff')
         const actual = outputSize(copy, recipe, '#ffffff')
@@ -43,8 +45,11 @@ export async function storedPicture(
           actual.width === expected.width &&
           actual.height === expected.height
         )
-      }),
-    )
+      })
+      if (fits.length === recipes.length) return true
+      for (const recipe of fits) separate.add(recipe)
+      return false
+    })
     const { format } = codec
     try {
       const metadata: PhotoMetadata = await codec.metadata(
@@ -53,6 +58,11 @@ export async function storedPicture(
         signal,
       )
       const id = metadata.displayId ?? format
+      const previews = new Map<ConvertRecipe, PhotoFile>()
+      for (const recipe of separate) {
+        const selected = await storedPicture(session, [recipe], source, formats, signal)
+        if (selected?.file) previews.set(recipe, selected.file)
+      }
       return {
         whole: true,
         file: {
@@ -61,6 +71,7 @@ export async function storedPicture(
           source,
           limits,
           reader: `purejsimage/codecs/${id}`,
+          ...(previews.size && { previews }),
           ...(datasets[0]?.descriptor.spatialReference ? { placed: true } : {}),
         },
       }

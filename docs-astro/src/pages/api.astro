@@ -142,8 +142,11 @@ try {
           </tbody></table></div>
           <div class="api-list">
             <article class="api-item" data-search-item><ApiMethod id="inspect">inspect(input, options?)</ApiMethod><p>Say what a file is and what it holds, from its headers. <a href="/docs/api/inspect/">Options and example</a>.</p><span class="returns">returns Promise&lt;Inspection&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="convert">convert(input, recipe, options?)</ApiMethod><p>Resize, shrink or change the format. <code>maxBytes</code> keeps the file under a limit. <a href="/docs/api/convert/">Options and example</a>.</p><span class="returns">returns Promise&lt;Converted&gt;</span></article>
-            <article class="api-item" data-search-item><ApiMethod id="convert-many">convertMany(input, recipes, options?)</ApiMethod><p>Make several files from one image. <a href="/docs/api/convert-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;Record&lt;string, Converted&gt;&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="convert">convert(input, recipe, options?)</ApiMethod><p>Resize, shrink or change the format. <code>maxBytes</code> keeps the file under a limit. <a href="/docs/api/convert/">Options and example</a>.</p><span class="returns">returns Promise&lt;ConvertResult | ConvertFacts&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="convert-many">convertMany(input, recipes, options?)</ApiMethod><p>Make several files from one image. <a href="/docs/api/convert-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;Record&lt;string, ConvertResult&gt;&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="explain-convert">explainConvert(input, recipe, options?)</ApiMethod><p>Plan one conversion from headers. <a href="/docs/api/explain-convert/">Options and example</a>.</p><span class="returns">returns Promise&lt;ConvertPlan&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="explain-convert-many">explainConvertMany(input, recipes, options?)</ApiMethod><p>Plan all outputs and their peak memory together. <a href="/docs/api/explain-convert-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;ConvertManyPlan&gt;</span></article>
+            <article class="api-item" data-search-item><ApiMethod id="memory-budget">new MemoryBudget(bytes)</ApiMethod><p>Share one limit across calls. <a href="/docs/api/memory-budget/">Options and example</a>.</p><span class="returns">returns MemoryBudget</span></article>
             <article class="api-item" data-search-item><ApiMethod id="open-image">openImage(input, options?)</ApiMethod><p>Add steps to find, count, measure and draw objects. <a href="/docs/api/open-image/">Options and example</a>.</p><span class="returns">returns Opening</span></article>
             <article class="api-item" data-search-item><ApiMethod id="run">run(input, program, options?)</ApiMethod><p>Run a saved chain of steps on a file. <a href="/docs/api/run/">Options and example</a>.</p><span class="returns">returns Opening</span></article>
             <article class="api-item" data-search-item><ApiMethod id="run-many">runMany(input, program, options?)</ApiMethod><p>Run the same steps on a folder or a list of files and get one table. <a href="/docs/api/run-many/">Options and example</a>.</p><span class="returns">returns Promise&lt;ManyTable&gt;</span></article>
@@ -700,22 +703,21 @@ try {
         <section id="wasm-acceleration" data-search-item>
           <h2>Optional WASM acceleration</h2>
           <p>To use WebAssembly, import each accelerator you want and register it alongside your codecs. Normal imports never load WASM. If an accelerator is unavailable or cannot handle a request, the library uses the TypeScript implementation.</p>
-          <div class="code-window"><div class="window-bar"><span class="window-title">Node.js</span></div><pre><code><span class="tok-key">import</span> &#123; createImageLibrary &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage'</span>
-<span class="tok-key">import</span> &#123; wasmJpegAccelerator &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/accelerators/wasm/jpeg'</span>
-<span class="tok-key">import</span> &#123; wasmPngAccelerator &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/accelerators/wasm/png'</span>
-<span class="tok-key">import</span> &#123; wasmResizeAccelerator &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/accelerators/wasm/resize'</span>
-<span class="tok-key">import</span> &#123; wasmWebpAccelerator &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/accelerators/wasm/webp'</span>
-<span class="tok-key">import</span> &#123; allCodecs &#125; <span class="tok-key">from</span> <span class="tok-string">'purejsimage/codecs/all'</span>
-
-<span class="tok-key">const</span> images = createImageLibrary(&#123;
-  codecs: allCodecs,
-  accelerators: [
-    wasmJpegAccelerator,
-    wasmPngAccelerator,
-    wasmWebpAccelerator,
-    wasmResizeAccelerator,
-  ],
-&#125;)</code></pre></div>
+          <h3>Which accelerators should I load?</h3>
+          <p>Start with the rows that match your uploads. We resized two photos and a screenshot to 800 pixels wide at quality 80 in Node.js 26. We compared the first call including startup and a second call. Costs below are extra gzip bytes for a browser bundle with the same codecs, plus the SIMD files. Allow for network time in a browser.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Job</th><th>What helped</th><th>JavaScript + SIMD bytes</th></tr></thead>
+            <tbody>
+              <tr><td>JPEG to WebP</td><td><code>createWasmJpegAccelerator</code> for decode and <code>wasmResizeAccelerator</code></td><td>15,165 + 41,519</td></tr>
+              <tr><td>JPEG to JPEG</td><td>JPEG decode and resize for photos. Little gain on a cold screenshot.</td><td>15,268 + 41,519</td></tr>
+              <tr><td>WebP to JPEG</td><td><code>wasmWebpAccelerator</code> and resize</td><td>7,055 + 40,834</td></tr>
+              <tr><td>AVIF to WebP</td><td><code>wasmAvifAccelerator</code> alone. Peak process memory rose by up to 31 MiB.</td><td>11,491 + 113,521</td></tr>
+              <tr><td>PNG to WebP</td><td>Try <code>wasmPngAccelerator</code>, resize and WebP for screenshots. Keep JavaScript for mixed photos.</td><td>8,771 + 44,815</td></tr>
+              <tr><td>HEIC to WebP</td><td>Keep JavaScript. Resize and WebP gave mixed results. HEIC has no accelerator and requires the experimental codec.</td><td>7,042 + 40,834 for that trial</td></tr>
+            </tbody>
+          </table></div>
+          <p>Import each object from <code>purejsimage/accelerators/wasm/</code> followed by <code>jpeg</code>, <code>resize</code>, <code>webp</code>, <code>avif</code> or <code>png</code>. Reuse the library between calls.</p>
+          <p><code>wasmJpegAccelerator</code> also enables the JPEG writer. SIMD rounding can change file size. In one WebP to JPEG test a few decoded color values differed by one level. Other pictures may differ more. For repeatable bytes, keep the JavaScript writer as in this <a href="/guides/image-memory/#optional-webassembly">JPEG example</a>.</p>
           <p>Browser applications use <code>createImageLibrary</code> from <code>purejsimage/browser</code>. The accelerator import paths stay the same and resolve to browser-safe loaders.</p>
           <h3>Configuration</h3>
           <p>On small images, loading WASM and copying data can take longer than processing the pixels. Adjust the size thresholds with the options below.</p>
@@ -752,6 +754,7 @@ try {
             <tr><td><strong>JPEG</strong></td><td>Common baseline and progressive YCbCr decode at full, 1/2, and 1/4 scale, and baseline <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code> encode</td><td>Progressive output, 1/8-scale decode, crops (except scaled 4:4:4 baseline), full-scale ICC-transformed decode, metadata-preserving output, small images, and inputs beyond configured limits</td></tr>
             <tr><td><strong>PNG</strong></td><td>Full-image, non-interlaced 8-bit grayscale, RGB, or RGBA decode without <code>tRNS</code>; adaptive-filter <code>gray8</code>, <code>rgb8</code>, or <code>rgba8</code> encode</td><td>Palette, grayscale-alpha, sub-byte, 16-bit, <code>tRNS</code>, Adam7, APNG composition, crop, compression level 0, small images, and rows beyond configured limits</td></tr>
             <tr><td><strong>WebP</strong></td><td>VP8 decoding one macroblock row per call: mode parsing, coefficients, prediction, inverse transforms, loop filtering, and bilinear YUV to RGBA conversion; VP8L entropy decoding without a color cache, predictor and color reconstruction; lossless transform encoding; and lossy <code>rgba8</code> or <code>gray8</code> to YUV420 conversion</td><td>RIFF parsing, VP8L streams with a color cache, VP8 mode decision and entropy encoding, measured-faster paired-row <code>rgb8</code> conversion, animation compositing, small images, and images beyond configured limits</td></tr>
+            <tr><td><strong>AVIF</strong></td><td>Loop restoration, including cropped and partial bands, with the same pixels as JavaScript</td><td>Container parsing and unsupported operations</td></tr>
             <tr><td><strong>Resize</strong></td><td>Lanczos 3 resize and the box pre-shrink for <code>rgb8</code> and <code>rgba8</code>, including premultiplied alpha and opaque RGBA, with output identical to TypeScript</td><td>Bilinear and nearest kernels, grayscale, 16-bit and float formats, and linear-light resizing</td></tr>
           </tbody></table></div>
           <div class="callout"><strong>Runtime behavior.</strong> Modules load lazily and are reused. SIMD is preferred when the runtime validates it, with scalar WASM and then TypeScript as fallbacks. Node retains native <code>zlib</code>; browsers retain platform compression streams. Codec parsing, metadata, limits, CRC validation, sources, and sinks remain in JavaScript, and pixel processing remains bounded by rows or blocks.</div>
@@ -1172,6 +1175,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
         <section id="errors" data-search-item>
           <h2>ImageError</h2>
           <p>Import <code>ImageError</code> from the same entry as <code>createImageLibrary</code>. In a <code>catch</code> block, check <code>error instanceof ImageError</code> before reading <code>error.code</code>. <a href="/guides/#errors">Handle encoding errors in TypeScript</a>.</p>
+          <p>For <a href="/guides/uploads/#errors">upload errors</a>, check <code>details.input</code> for the detected file kind and <code>details.suggested</code> for a possible JPEG recovery. A cut file can give <code>rows</code> and <code>height</code>. For a <a href="/guides/image-memory/#when-to-stop">memory refusal</a>, check <code>details.alternatives</code>.</p>
           <div class="code-window"><div class="window-bar"><span class="window-title">TypeScript</span></div><pre><code><span class="tok-key">type</span> ImageErrorCode =
   | <span class="tok-string">'INVALID_INPUT'</span>
   | <span class="tok-string">'LIMIT_EXCEEDED'</span>
@@ -1183,6 +1187,8 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
   | <span class="tok-string">'CHOOSE_COMPONENT'</span>
   | <span class="tok-string">'CHOOSE_READER'</span>
   | <span class="tok-string">'NOT_AN_IMAGE'</span>
+  | <span class="tok-string">'EXPECT_FAILED'</span>
+  | <span class="tok-string">'VERIFICATION_FAILED'</span>
   | <span class="tok-string">'WORDS_FAILED'</span></code></pre></div>
           <div class="table-wrap"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
             <tr><td><code>INVALID_INPUT</code></td><td>Malformed image structure, invalid options, dimensions, or source contract.</td></tr>
@@ -1192,6 +1198,8 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <tr><td><code>UNSUPPORTED_OPERATION</code></td><td>The format is recognized, but the requested coding feature, decode subset, or encoder is not implemented.</td></tr>
             <tr><td><code>CHOOSE_DATASET</code>, <code>CHOOSE_PLANE</code>, <code>CHOOSE_COMPONENT</code>, <code>CHOOSE_READER</code></td><td><code>convert</code> or <code>openImage</code> found several images. The error lists the choices and suggests a recipe.</td></tr>
             <tr><td><code>NOT_AN_IMAGE</code></td><td><code>convert</code> or <code>openImage</code> opened the file, but it holds no image, such as a single spectrum.</td></tr>
+            <tr><td><code>EXPECT_FAILED</code></td><td>A program condition failed.</td></tr>
+            <tr><td><code>VERIFICATION_FAILED</code></td><td>The output failed a check. Read <code>details.check</code>, <code>details.expected</code> and <code>details.actual</code>.</td></tr>
             <tr><td><code>WORDS_FAILED</code></td><td>The function in <code>words</code> failed, or its words for a scanned page cannot be used. The message names the mistake.</td></tr>
           </tbody></table></div>
         </section>

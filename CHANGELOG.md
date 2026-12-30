@@ -4,6 +4,149 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Uploads
+
+- Use `background: 'transparent'` with `fit: 'contain'` to pad a logo without filling its clear parts.
+- [Make upright web copies](docs/uploads.md) with `convert` or `convertMany`.
+  Set `describe: true` to see [which picture was used](docs/main-picture.md),
+  the color profile, metadata kinds, extra pictures, audio and motion clips.
+  Compare the file name and declared type with the bytes.
+- Read `changes` for losses and their causes. Plans mark changes that depend
+  on pixels or encoder trials with `possible: true`.
+- Use `metadata: 'none'` to remove private tags even with `accept`.
+  Use `'basic'` to rebuild readable camera, time and credit fields.
+  Credits can identify people.
+- Use `color: 'keep'` to retain a supported RGB profile in JPEG, PNG, WebP or AVIF.
+  Check the saved recipe and changes for a fallback to sRGB.
+- Use `verify: true` to reopen collected files and decode every frame or sample plane.
+  A failed check gives `VERIFICATION_FAILED` with the expected and actual values.
+- Pass sRGB `ImageData` or `rasterizeSvg(text)` directly to `convert`, `convertMany`
+  or either planner. A saved program accepts the same pixels in `run`.
+  For a Display P3 canvas, request sRGB when reading pixels.
+- Errors and inventories can identify rejected files by their headers, including
+  HTML, archives and ID3 audio. Read `error.details.input`. For damaged JPEGs,
+  `details.suggested` can offer partial decoding. Check `rows` against `height`.
+- The `convert` command accepts `--describe`, `--metadata`, `--color` and `--verify`.
+
+### Memory
+
+- [Limit managed buffers](docs/image-memory.md) for several outputs together with
+  `maxManagedBytes`. Use `explainConvertMany` to see the passes and peak reservation.
+  Share a `MemoryBudget` across calls. Import both from `purejsimage/convert`.
+- Still JPEG, PNG and WebP can each produce all three formats under a limit.
+  This includes original sizes, turns, upright crops, borders, unchanged originals,
+  byte targets and `accept` when all candidates have a bound.
+- The bound can include `describe`, basic tags, `color: 'keep'` and verification
+  of collected bytes. Raw pixels, animations and HEIC remain outside the limit.
+- A queued call can check headers and reject a job that cannot fit before
+  the writer is free. Check `details.alternatives` for changes that can help.
+- Without a limit, `explainConvertMany` also plans data files and reports
+  losses such as units and missing samples.
+- Pass the exact `inputBytes` for a baseline JPEG or still WebP stream.
+  JPEG can use one pass. WebP keeps the compressed file for repeated reads.
+
+### WebP
+
+- Lossy files are smaller at the same `quality`. We compared 0.33.0 on 16 screenshots
+  and on 31 photos that we kept out of the tuning. At quality 75 to 97 the default
+  wrote 6% to 13% fewer bytes with about the same or a better SSIMULACRA2 score.
+- At equal score the default needs about 10% fewer bytes than 0.33.0 up to quality 85
+  and 12% to 18% fewer above. By structural similarity (SSIM) it needs 3% to 12% fewer.
+- Next to libwebp at its default level, our photos are 2% to 14% smaller by SSIMULACRA2.
+  By SSIM they are about 6% larger up to quality 90, and 8% to 15% larger at 94 to 97.
+- The default takes about 5% more time than in 0.33.0. At quality 90 and above it compares
+  three predictors for 4×4 luma blocks, uses finer color steps and takes 9% to 14% more.
+- Gray pictures of one level keep it more often. We encoded one pixel of each of the 256 grays
+  at quality 80. In 0.33.0, 178 came back with a color value off by one or two. Now 39 do,
+  by one. The format cannot store most of these exactly. At quality 50, 141 still change.
+- Decoded colors of lossy files change. At quality 50, files shrink by 13% to 16% and
+  the score falls by 1 to 2 points. Raise `quality` if you need the earlier result there.
+- Lossy `effort` levels now differ. Before, levels 0 to 5 wrote the same file.
+  Sizes are for the 31 photos at equal score, next to the default, level 4.
+  - 0, 1 and 2 save 36% to 40% of the time. Files are 7% to 11% larger.
+  - 3 saves 17% of the time. Files are 4% larger.
+  - 5 compares four predictors for 4×4 luma blocks instead of two. Files are 1% to 2%
+    smaller for 28% more time.
+  - 6 compares all ten predictors and tries lower coefficients. Files are 2% to 3%
+    smaller and encoding takes twice as long.
+- Lossless files are smaller, with the same decoded pixels. Next to 0.33.0, 1,173 icons
+  and plots take 25% fewer bytes, 242 screenshots 6% and 63 photos 3%. Photos reduced to
+  palettes of 8 to 256 colors take 8%. Four of these photos grew, by 2.4% at most.
+  - Photos take a third less time to encode and photos with few colors about 60% less.
+    Icons and plots take almost 60% more time. For quick writing use
+    [`effort: 1`](docs/image-pipeline.md#choose-the-time-for-lossless-webp). It takes about
+    a quarter of the time of the default, and icons and plots are 40% larger.
+  - The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
+    in about a quarter of the time.
+  - Effort 6 compares more transforms and takes longer, even when the file stays the same.
+- Animated WebP from GIF files is smaller. In 38 files, lossless results take 9% fewer
+  bytes with the same frames, timing and loops. Lossy results at quality 75 take 38%
+  fewer, with about the same or a better SSIMULACRA2 score. The encoder stores small
+  updates more tightly and leaves out color changes of up to four levels where little moves.
+- Lossless files and the alpha data in lossy files can differ byte for byte from
+  0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
+- Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
+  In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
+  from 53,712 to 1,998 bytes. A few small masks can grow by some bytes.
+- Lossy files open 5% to 7% faster. Our 63 lossless photos open 45% faster.
+
+### AVIF and HEIC
+
+- AVIF encoding takes 11% to 22% less time. Decoding 10-bit and 12-bit photos with 4:2:0
+  color or film grain takes about 25% less. Other AVIF files take as long as before.
+- Faster experimental HEIC decoding with fewer temporary buffers for phone photos.
+  Conversion can retain Display P3 from the main picture of a photo with a gain map.
+  Import `purejsimage/codecs/experimental/heic` explicitly. The MIT license grants
+  no third-party patent rights. Users and distributors, including commercial services,
+  must evaluate their own licensing obligations.
+
+### JPEG XL
+
+- Decoding a lossy photo to pixels takes about half the time, with less temporary storage
+  for filtering and color conversion. Lossless files take as long as before.
+
+### Small operations
+
+- Mirroring, turning, halving and bilinear resizing of decoded pixels are faster, and so is
+  reading JPEG and PNG into RGBA. A whole conversion gains little, because reading and
+  writing the file take most of the time.
+- Compatible outputs can share a decode with explicit tag settings.
+- Surface measurements can read rows in groups, reducing file reads.
+- Custom tools can leave out more readers. [Split browser bundles](docs/convert.md#in-a-browser)
+  to defer WebP and other codecs until needed.
+- [Choose optional WebAssembly modules](https://purejsimage.com/api/#wasm-acceleration)
+  by job. SIMD JPEG output can differ from JavaScript in bytes and decoded colors.
+
+### Upload test page
+
+- [Try a file in the browser](https://purejsimage.com/image-upload-test/) or pick a sample.
+  Compare previews, inspect extra pictures and saved fields, download checked WebP
+  sizes, see the memory bound and copy the JavaScript. Local files stay in the browser.
+
+### Repairs
+
+- Clear and solid padding no longer change the automatic brightness range of 16-bit gray pictures.
+- In 0.33.0, two same-size `convertMany` outputs with `fit: 'contain'` could both use
+  the first background. The second saved recipe could lose its width. Each output
+  now keeps its own border and size. This affects 16-bit gray PNGs, PDF figures
+  and other data files. Photos were unaffected.
+- A strict recipe no longer reuses a partial decode of a damaged photo.
+- Fixed poor compression of gray runs across rows in lossless WebP.
+- A GIF selected through `accept` now saves the metadata policy it used.
+  Data conversions no longer save an unused `quality` for PNG or GIF.
+- Animated GIF output reports when soft transparency becomes binary.
+- HEIC reports extra pictures without counting grid tiles or the main alpha plane.
+  Conversion plans report known losses of sample precision. Blob inputs keep their declared type.
+- Explicit `color: 'srgb'` with `accept` now converts a non-sRGB original.
+  Replaying a PNG recipe uses the decoded sRGB colors. WebP reads under a limit
+  apply the color profile. Padding a photo preserves gray values for palettes.
+- `convertMany` now chooses between an embedded preview and developing the
+  DNG for each output. Changing the order no longer changes that choice.
+  Data outputs save the quality actually used.
+- A final resize for PNG output keeps JPEG XL precision longer.
+  These color, preview and precision fixes can change saved bytes.
+- Incremental WebP readers handle short VP8 prediction partitions.
+
 ## [0.33.0] - 2026-12-28
 
 ### Added

@@ -17,7 +17,7 @@ import {
   createPureJsImageSrgbIcc,
   PUREJSIMAGE_SRGB_ICC_PROFILE_ID,
   PUREJSIMAGE_SRGB_ICC_SHA256,
-} from '../src/hdr/srgb-icc.ts'
+} from '../src/srgb-icc.ts'
 import { createHash } from 'node:crypto'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
 

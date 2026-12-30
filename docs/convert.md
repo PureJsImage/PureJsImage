@@ -15,29 +15,31 @@ console.log(result.mimeType, result.width, result.height) // image/webp 480 326
 npx purejsimage convert galaxy.jpg small.webp --width 480 --max-bytes 12000
 ```
 
-Photos come out upright in sRGB without enlargement. Encoding drops EXIF, XMP and color profiles.
-Use [images](index.md#image-formats), [scientific files](inspect.md) or [blocks](blocks.md).
+`width` sets the largest width. A small original stays small. `maxBytes` can shrink it further.
+For an exact canvas, set both with `fit: 'contain'`.
+Photos come out upright in sRGB. Encoding strips tags by default.
 
 ## Recipe
 
 | Field | Meaning |
 | --- | --- |
 | `format` | `jpeg`, `png`, `webp`, `avif`, `gif`, or `tiff`, `cog`, `npy`, `ome-tiff`, `ome-zarr` for numbers. CLI default is the extension. |
-| `accept` | List of formats instead of `format`. |
+| `accept` | Several formats keep only frame 0. For animation use `format: 'webp'` with `maxBytes`. |
 | `width`, `height` | Largest size, same shape. |
 | `fit` | With both sides set, `inside` (default) fits the box, `cover` crops, `contain` pads and `fill` stretches. |
 | `maxPixels` | Pixel limit. |
 | `region` | `{ x, y, width, height }` in pixels of the upright picture. |
 | `frame` | Frame or page, from 0. |
-| `background` | Fill transparency, `contain` borders and missing samples. White is `#ffffff`. |
+| `background` | `#rrggbb` fills gaps and transparency. Padding is white unless you set a color or `'transparent'`. |
 | `range`, `palette` | How [measured values](#measured-values) become colors. |
 | `dataset`, `axes`, `at`, `kind`, `stored`, `channel`, `component` | [Select an image or plane](#when-a-file-holds-several-images). |
 | `quality` | 1 to 100. Default: 80 for JPEG and WebP, 72 for AVIF. |
 | `lossless` | `true` keeps exact pixels in WebP or AVIF. PNG is always exact. |
 | `maxBytes`, `maxBase64Bytes` | Most file bytes or Base64 characters. |
 | `tolerantDecoding` | `'partial'` tries a damaged JPEG. In a shell add `--tolerant-decoding partial`. |
+| `metadata`, `color` | [Remove private tags or keep a profile](uploads.md#metadata-and-color). |
 
-GIF, WebP and PNG keep animation when saved as GIF, WebP, PNG or AVIF.
+GIF, WebP, PNG and AVIF can keep animation. Use `frame: 0` for a still.
 
 ## Measured values
 
@@ -52,7 +54,7 @@ const plane = { at: { shift: 0 }, format: 'png', palette: 'viridis' }
 console.log((await convert('raman.wdf', plane)).recipe.range) // [ 1, 6 ]
 ```
 
-- `range`: black and white, else percentiles 1 and 99. With version 0.31.0 or newer, DICOM uses
+- `range`: black and white, else percentiles 1 and 99. DICOM uses
   its window or palette, except with `range: 'auto'`.
 - `palette`: `grayscale`, `viridis`, `magma`, `inferno` or `plasma`.
 - `tiff` and `cog` keep samples, map position and missing value. `cog` adds tiles and smaller
@@ -85,22 +87,23 @@ for a folder, `.zarr.zip` for ZIP and `.ome.tif` for OME-TIFF.
 import { convert } from 'purejsimage'
 
 const small = await convert('galaxy.jpg', { format: 'webp', width: 480, maxBytes: 8_000 })
-console.log(small.size <= 8_000, small.recipe.quality) // true 63
+console.log(small.size <= 8_000, small.recipe.quality) // true 70
 ```
 
 Quality drops to 50 before shrinking. With `cover`, `contain` or `fill` it can drop to 1.
 
-On `LIMIT_EXCEEDED`, check `error.details`. For example, `details.stage === 'encode' &&
-details.limit === 'maxBytes'` means even `smallest` exceeded the file limit.
-`details.stage === 'plan' && details.limit === 'maxManagedBytes'` means too little memory.
+On `LIMIT_EXCEEDED`, check `error.details.limit`. For `maxBytes`, `smallest` gives
+the smallest trial.
 
 <a id="limit-memory-for-one-jpeg-resize"></a>
 <a id="which-limit-applies"></a>
 
-## Limit memory for one JPEG or PNG resize
+<a id="limit-memory-for-one-jpeg-or-png-resize"></a>
 
-`maxManagedBytes` in `purejsimage/convert` limits [buffers per call](image-memory.md#which-limit-applies).
-This needs version 0.33.0 or newer.
+## Limit memory for JPEG, PNG and WebP
+
+See [managed limits](image-memory.md#which-resizes-have-a-bound) and
+[one-pass uploads](image-memory.md#stream-input).
 
 ## Send a picture to a service or a model
 
@@ -116,34 +119,23 @@ const { mimeType, unchanged } = await convert('galaxy.jpg', {
 console.log(mimeType, unchanged) // image/jpeg true
 ```
 
-An accepted file that fits stays unchanged with one upright frame, no GPS and nothing to fill.
+An accepted file can stay unchanged if it fits and meets the metadata and color policies.
 Screenshots (most pixels match their left neighbour) use PNG or lossless WebP.
-Photos use the first listed JPEG, WebP or AVIF. Multiple formats keep only the first frame.
+Photos use the first listed JPEG, WebP or AVIF.
 
 ## See what was lost
 
-`changes` lists each `code` and `message`. `report` is plain text.
+The short report can omit resizing, lossy encoding and a dropped film.
+Use `describe` for [all reported changes](uploads.md#changes).
 
-| Code | Meaning |
-| --- | --- |
-| `TURNED` | Sideways photo or upside-down map. |
-| `METADATA_DROPPED` | EXIF, a GPS position, a color profile or XMP. |
-| `METADATA_NOT_CHECKED` | Not checked. |
-| `ALPHA_FLATTENED` | Transparent parts were filled. |
-| `VALUES_TO_COLORS` | Measured values became colors. |
-| `PRECISION_REDUCED` | The output has fewer bits per sample. |
-| `LEVEL_USED` | Made from a smaller copy. |
-| `FRAMES_DROPPED`, `DATASETS_DROPPED`, `PLANES_DROPPED` | The file has more. |
-| `PARTS_NOT_DRAWN` | PSD effects or inks are missing. |
-| `PICTURES_DROPPED` | A gain map, second picture or icon size. |
-| `UNITS_DROPPED` | Units were lost. |
-| `MISSING_SAMPLES` | Missing samples became colors. |
-| `QUALITY_CHOSEN` | A size limit lowered quality or size. |
-| `POSITION_DROPPED` | It has a map position. |
-| `SOURCE_SHORTENED` | A JPEG or lossless DICOM lost data. `exact` is `false`, and rows can be gray or wrong. Get a complete copy. |
-| `BLANK_OUTPUT` | All pixels are equal or transparent. |
+```js
+import { convert } from 'purejsimage'
 
-HEIC gives no `PICTURES_DROPPED`.
+const copy = await convert('galaxy.jpg', { format: 'webp', width: 100 }, { describe: true })
+console.log(copy.changes.map(c => c.message))
+```
+
+For `SOURCE_SHORTENED`, `exact` is false. Rows can be gray or wrong. Get a complete copy.
 
 Run `convert(file, result.recipe)` for the same pixels, frames and byte limit.
 [`run`](blocks.md#save-a-chain-and-run-it-again) accepts `program` but the file size can differ.
@@ -151,8 +143,8 @@ The API and CLI omit `program` for animations and unchanged files they cannot en
 
 ## Several files from one photo
 
-`convertMany` decodes once, or twice for PNG above 8 bits.
-`explainConvert` gives size, losses and memory without decoding pixels.
+`convertMany` shares compatible decodes. [Plan the passes](image-memory.md#several-sizes-under-one-limit)
+with `explainConvertMany`. Use `explainConvert` for one file.
 
 ```js
 import { convertMany } from 'purejsimage'
@@ -168,16 +160,8 @@ console.log(small.height, square.height) // 271 200
 
 In PDFs, `dataset` picks a figure from 0 and `page` a scan from 1. `inspect` lists them.
 The command's `--page` draws any page. In code, [draw it first](pdf-pages.md).
-PNG and WebP keep transparency. JPEG fills with white.
-PNG on white needs 0.30.0.
-
-```sh
-npx purejsimage convert logo.png white.png --background=#ffffff
-```
-
 For whole-slide files, `convert` selects the main scan.
-A `CHOOSE_` error lists `choices` and a `suggested` recipe.
-`choose: 'suggested'` runs it.
+A `CHOOSE_` error lists `choices`. `choose: 'suggested'` runs its `suggested` recipe.
 For NumPy arrays, see [axes](block-reference.md#arrays-without-axis-names).
 
 ```js
@@ -187,27 +171,34 @@ const error = await convert('raman.wdf', { format: 'png' }).catch((error) => err
 console.log(error.code, error.choices[0].axis, error.choices[0].length) // CHOOSE_PLANE shift 4
 ```
 
-The CLI exits 2 for choices, 1 for errors. Import `ChoiceError` from `purejsimage/convert`.
+CLI exit codes are 2 for choices and 1 for errors.
 
 ## Third argument
+
+Upload options, streams and shared limits need a version after 0.33.0.
 
 | Option | Use |
 | --- | --- |
 | `limits` | Exceeding `{ maxPixels: 40_000_000, maxInputBytes: 20_000_000 }` gives `LIMIT_EXCEEDED`. |
 | `maxManagedBytes` | [Bytes per call](image-memory.md). |
+| `memoryBudget` | Share one `new MemoryBudget(bytes)` across calls. |
+| `inputBytes` | Exact length of a baseline JPEG or WebP stream. Discard an aborted file. |
 | `destination` | `explainConvert` only. `collect` (default) or `sink`. |
 | `signal` | Your source and sink must obey this `AbortSignal`. |
 | `sink` | `new FileSink('out.webp')` from `purejsimage` replaces `bytes`. `accept` and size limits buffer output. |
+| `describe` | [Describe the source and losses](uploads.md#describe-the-file). |
+| `verify` | [Check collected bytes](uploads.md#verify-the-result). CLI flag `--verify`. |
 | `codecs` | Extra codecs, such as HEIC. |
 
-If `close` fails, the sink still gets `abort`. `variants` leaves unopened sinks alone.
+A failed `close` calls `abort`.
 
 HEIC is experimental and read only. Import `experimentalHeicCodec` from
 `purejsimage/codecs/experimental/heic`. HEIC files often carry HEVC data, which patents may cover. The MIT license of this package grants no patent rights for it.
+Users and distributors, including commercial services, must check their licensing obligations.
 
 ## In a browser
 
-Pass a `File`, `Blob`, `Uint8Array` or `URL`:
+Save this page and open it on a web server. Pin the version in production.
 
 ```html
 <!doctype html>
@@ -217,17 +208,30 @@ Pass a `File`, `Blob`, `Uint8Array` or `URL`:
   import { convert } from 'https://cdn.jsdelivr.net/npm/purejsimage'
 
   document.querySelector('input').onchange = async ({ target }) => {
+    if (!target.files.length) return
     const { bytes, mimeType } = await convert(target.files[0], { format: 'webp', width: 480 })
     document.querySelector('img').src = URL.createObjectURL(new Blob([bytes], { type: mimeType }))
   }
 </script>
 ```
 
-Pin the version in production. With a bundler, import from `purejsimage`.
+With a bundler, put `const { convert } = await import('purejsimage/convert')` in the handler.
+Codecs then load on demand. Vite, webpack and Next.js split by default. For esbuild, add
+`--bundle --minify --splitting --format=esm --outdir=dist` and serve all of `dist`.
+
+## SVG to PNG
+
+```js
+import { convert } from 'purejsimage/convert'
+import { rasterizeSvg } from 'purejsimage/svg'
+
+const svg = rasterizeSvg('<svg width="8" height="8"><circle cx="4" cy="4" r="3"/></svg>')
+console.log((await convert(svg, { format: 'png' })).width) // 8
+```
 
 ## Other steps: createImageLibrary
 
-Filter, draw or keep metadata. Only the codecs you pass are available.
+Filter, draw or keep metadata. Only the codecs you pass work.
 
 ```js
 import { createImageLibrary } from 'purejsimage'
@@ -240,9 +244,7 @@ await photo.resize({ width: 480 }).grayscale().sharpen().keepExif().jpeg().toFil
 console.log((await (await images.open('gray.jpg')).metadata()).height) // 326
 ```
 
-- `jpegCodec` comes from `purejsimage/codecs/jpeg`. See `purejsimage/codecs/all`.
-- Steps run in order. Try `crop()`, `rotate(90)` and `blur()`.
-- `resize({ width, height })` crops to fill. Use `withoutEnlargement: true` to avoid enlarging.
-- Use `toFile()`, `toUint8Array()` or `toBlob()`.
+`resize({ width, height })` crops to fill. Set `withoutEnlargement: true` to avoid enlarging.
+For a logo, use `convert(bytes, { format: 'webp', width: 256, height: 256, fit: 'contain', background: 'transparent' })`.
 
-[Steps](index.md#convert) and [examples](https://github.com/PureJsImage/PureJsImage/blob/main/docs/image-pipeline.md).
+[Steps](index.md#convert) and [optional WebAssembly](https://purejsimage.com/api/#wasm-acceleration).

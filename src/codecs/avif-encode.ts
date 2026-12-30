@@ -1,6 +1,7 @@
 import { throwIfAborted, waitForPromise } from '../abort.ts'
 import type { EncodeRequest, ImageEncoder, PreservedMetadata } from '../codec.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
+import { clearPadding } from '../execution-plan-contract.ts'
 import { validateImageDimensions } from '../limits.ts'
 import { iccColorSpace } from '../metadata.ts'
 import {
@@ -685,6 +686,7 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
   readonly #createAlphaTile: (() => LossyTile) | undefined
   readonly #signal: AbortSignal | undefined
   readonly #planes: Av1Planes
+  readonly #clearPadding: boolean
   readonly #chromaSumU: Float64Array
   readonly #chromaSumV: Float64Array
   readonly #metadata: Readonly<PreservedMetadata> | undefined
@@ -721,6 +723,8 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
     this.#width = request.width
     this.#height = request.height
     this.#format = request.pixelFormat
+    this.#clearPadding =
+      !!request.options && typeof request.options === 'object' && clearPadding in request.options
     const depth = options.bitDepth ?? 8
     this.#maximum = (1 << depth) - 1
     this.#channels = channelsFor(request.pixelFormat, depth > 8)
@@ -1226,6 +1230,23 @@ class AvifEncoder implements ImageEncoder, AvifFrameEncoder {
       y[i] = Math.round(luma)
       u[i] = Math.min(255, Math.round(128 + (blue - luma) / 1.8556))
       v[i] = Math.min(255, Math.round(128 + (red - luma) / 1.5748))
+    }
+    // Keep thin marks from fading when a transform block also holds clear pixels.
+    // Only change the color under zero alpha, in the current row of the band.
+    if (this.#clearPadding && this.#alpha) {
+      for (let x = 0; x < this.#width; ) {
+        if (this.#alpha[alphaStart + x] !== 0) {
+          x++
+          continue
+        }
+        const first = x
+        while (x < this.#width && this.#alpha[alphaStart + x] === 0) x++
+        const near = start + (first ? first - 1 : x)
+        if (near === end) break
+        y.fill(y[near] ?? 0, start + first, start + x)
+        u.fill(u[near] ?? 128, start + first, start + x)
+        v.fill(v[near] ?? 128, start + first, start + x)
+      }
     }
     y.fill(y[end - 1] ?? 0, end, start + yStride)
     u.fill(u[end - 1] ?? 0, end, start + yStride)

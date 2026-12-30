@@ -10,7 +10,13 @@ import {
   TrialSink,
 } from '../encode-trials.ts'
 import { ImageError, invalidInput, missingEncoder, unsupportedOperation } from '../errors.ts'
-import { fillAlpha, imageExecutionPlanInput } from '../execution-plan-contract.ts'
+import {
+  clearPadding,
+  fillAlpha,
+  imageExecutionPlanInput,
+  observeVariant,
+  type VariantObserver,
+} from '../execution-plan-contract.ts'
 import type { PipelineExecutionOptions } from '../executor.ts'
 import { createImageLibraryForPlatform, type Image } from '../image-core.ts'
 import type { FormatPlatform } from '../inspect/formats.ts'
@@ -75,8 +81,8 @@ export const mimeTypes: Readonly<Record<PictureFormat, string>> = {
 /** Above this share of repeated pixels, the image is a screenshot, a drawing or a logo. */
 const flatShare = 0.5
 /** Below this quality, a smaller picture looks better than more loss. */
-const lowestQuality = 50
-const smallestSide = 32
+export const lowestQuality = 50
+export const smallestSide = 32
 const cacheBytes = 8 * 1024 * 1024
 
 export async function outputCodec(
@@ -101,14 +107,24 @@ type EncoderChoice =
 export const encoderChoice = (
   { format, quality = 100, lossless }: Encoding & { format: Exclude<PictureFormat, 'gif'> },
   { hasAlpha, recipe }: Pick<EncodeSettings, 'hasAlpha' | 'recipe'>,
-): EncoderChoice =>
-  format === 'jpeg'
+): EncoderChoice => {
+  const clear = recipe.fit === 'contain' && recipe.background === 'transparent'
+  return format === 'jpeg'
     ? { format, options: { quality, ...(hasAlpha ? { background: backgroundOf(recipe) } : {}) } }
     : format === 'webp'
-      ? { format, options: lossless ? { lossless } : { quality } }
+      ? {
+          format,
+          options: lossless ? { lossless } : { quality, ...(clear && { [clearPadding]: true }) },
+        }
       : format === 'avif'
-        ? { format, options: lossless ? { lossless: 'rgb' } : { quality } }
+        ? {
+            format,
+            options: lossless
+              ? { lossless: 'rgb' }
+              : { quality, ...(clear && { chromaSubsampling: '444', [clearPadding]: true }) },
+          }
         : { format, options: {} }
+}
 
 export function encode(
   image: Picture,
@@ -180,18 +196,17 @@ export async function renderPicture(
 }
 
 export const backgroundOf = ({ background }: ConvertRecipe) =>
-  `#${background?.slice(1) ?? 'ffffff'}` as const
+  background === 'transparent' ? background : (`#${background?.slice(1) ?? 'ffffff'}` as const)
 
 export function writeOptions(
   recipe: ConvertRecipe,
   { format }: Encoding,
   signal: AbortOptions = {},
 ): PipelineExecutionOptions {
-  return recipe.background && format !== 'jpeg'
-    ? {
-        ...signal,
-        [fillAlpha]: { background: backgroundOf(recipe), transparent: false },
-      }
+  if (!recipe.background || format === 'jpeg') return signal
+  const background = backgroundOf(recipe)
+  return background !== 'transparent'
+    ? { ...signal, [fillAlpha]: { background, transparent: false } }
     : signal
 }
 
@@ -255,8 +270,19 @@ export class Renderer {
     const { context, operations } = picture[imageExecutionPlanInput]()
     let rows: CachedRows | undefined
     const options = writeOptions(this.plan.recipe, encoding, this.plan.signal)
-    if (this.plan.animated) await picture.toSink(sink, options)
-    else
+    if (this.plan.animated) {
+      // GIF makes soft edges clear or solid. Look at the finished rows of every frame.
+      let frames: SeenRows | undefined
+      const observe: VariantObserver = (_name, frame, request) => {
+        frames ??= new SeenRows(request, false)
+        return watched(frame, frames)
+      }
+      await picture.toSink(sink, {
+        ...options,
+        ...(encoding.format === 'gif' && { [observeVariant]: observe }),
+      })
+      this.seen = frames?.partial ? frames : undefined
+    } else
       await executePipeline(context, operations, sink, options, (encoder, request) => {
         const { width, height, pixelFormat } = request
         const stride = width * pixelBytesPerPixel(pixelFormat)

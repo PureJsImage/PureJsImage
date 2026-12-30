@@ -16,9 +16,13 @@
       },
       "boundary": "Static 8-bit Huffman JPEG, including AVI1/MJPEG frames with omitted standard tables. The explicit purejsimage/hdr entry adds bounded SDR-base Ultra HDR XMP and ISO 21496-1 gain-map inspection, selected-boost rendering, paired transforms, and compound JPEG output with an sRGB ICC primary. HDR-base JPEG gain-map relationships, arithmetic, lossless, 12-bit, omitted nonstandard external tables, unrelated SDR/HDR synthesis, and general MPO selection remain unsupported.",
       "description": "Decodes common 8-bit baseline, extended-sequential, multi-scan, and progressive grayscale, YCbCr, RGB, CMYK, and YCCK JPEGs with chroma-aware interpolation, plus AVI1/MJPEG baseline frames that use omitted standard Huffman tables. Encodes baseline and refinement-based progressive JPEG with configurable quality, chroma sampling, native grayscale, and restart markers. For grayscale and common YCbCr sampling, preserveCoefficients supports EXIF orientation, quarter turns, flips and crops whose origin lies on the current MCU grid. Opt-in size optimization tunes quantization and samples up to 1 MiB of coefficients for baseline Huffman coding. The opt-in purejsimage/hdr entry discovers, extracts, renders, transforms, and writes one-channel and three-channel SDR-base Ultra HDR and ISO gain-map JPEGs while ordinary JPEG decode continues to return the SDR primary.",
-      "memory": "Ordinary decode uses incremental entropy input, bounded MCU-row baseline output, restart-aware region seeking, and scaled IDCT; progressive decode, progressive encode and coefficient transforms retain compact full-image Int16 coefficient planes. HDR inspection reads bounded metadata and validated range boundaries, and untransformed HDR composition retains bounded rows. Paired transforms retain caller-limited 8-bit base and encoded-map rasters. Transformed adapted output uses independent 32-row Float32 blocks and never retains a complete linear base or adapted Float32 image.",
+      "memory": "Ordinary decode uses incremental entropy input, bounded MCU-row baseline output, restart-aware region seeking, and scaled IDCT; progressive decode, progressive encode and coefficient transforms retain compact full-image Int16 coefficient planes. HDR inspection reads bounded metadata and validated range boundaries, and untransformed HDR composition retains bounded rows. Paired transforms retain caller-limited 8-bit base and encoded-map rasters. Transformed adapted output uses independent 32-row Float32 blocks and never retains a complete linear base or adapted Float32 image. With maxManagedBytes, convert bounds supported still resizes to JPEG, PNG and WebP. A baseline JPEG stream needs its exact length and a single pass.",
       "recommendation": "Photographs and broadly compatible lossy output.",
       "evidence": [
+        "tests/convert.test.ts",
+        "tests/upload-preserve.test.ts",
+        "tests/convert-verify.test.ts",
+        "tests/stream-source.test.ts",
         "tests/jpeg.test.ts",
         "tests/jpeg-low-frequencies.test.ts",
         "tests/jpeg-ycbcr.test.ts",
@@ -39,6 +43,7 @@
         "tests/jpeg-reference-fixtures.test.ts",
         "tests/jpeg-hardening.test.ts",
         "tests/jpeg-reference-parity.test.ts",
+        "tests/jpeg-damage.test.ts",
         "tests/wasm-jpeg.test.ts",
         "tests/hdr-jpeg.test.ts",
         "tests/hdr-jpeg-output.test.ts",
@@ -246,8 +251,12 @@
           "text": "General MPO selection for depth maps, stereo pairs, bursts, and other auxiliary images"
         },
         {
+          "status": "supported",
+          "text": "Report confirmed motion clips with `describe: true`."
+        },
+        {
           "status": "planned",
-          "text": "Motion Photo XMP and appended-video discovery, extraction, and preservation"
+          "text": "Extract or preserve an appended motion clip"
         },
         {
           "status": "supported",
@@ -295,6 +304,18 @@
         },
         {
           "status": "supported",
+          "text": "Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`, including crops, borders, basic tags, inspection and checks on collected bytes. The plan covers byte targets and `accept` when every candidate has a bound. See [memory limits](../image-memory.md#which-resizes-have-a-bound)."
+        },
+        {
+          "status": "supported",
+          "text": "For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and XMP for available camera, capture time and credit fields. It skips unsafe fields. Use `metadata: 'none'` to strip tags even with `accept`."
+        },
+        {
+          "status": "supported",
+          "text": "`color: 'keep'` retains a compatible RGB profile or reports conversion to sRGB. Supported still resizes can keep the profile under a memory limit."
+        },
+        {
+          "status": "supported",
           "text": "Opt-in coefficient-preserving orientation, quarter turns, flip and flop for 8-bit grayscale and common YCbCr sampling. Stores compact full-image coefficient planes. Moving a partial MCU to the top or left requires explicit edge trimming."
         },
         {
@@ -312,6 +333,10 @@
         {
           "status": "supported",
           "text": "Quality control from 1-100 using scaled luminance and chrominance quantization tables"
+        },
+        {
+          "status": "supported",
+          "text": "The optional SIMD JPEG writer can round differently. Keep the JavaScript writer for repeatable files."
         },
         {
           "status": "supported",
@@ -375,7 +400,7 @@
         },
         {
           "status": "planned",
-          "text": "XMP, JFIF density, comment, and application-marker writing or preservation"
+          "text": "General application marker and comment preservation"
         },
         {
           "status": "supported",
@@ -474,9 +499,13 @@
       },
       "boundary": "Color reduction requires 8-bit samples. No separate APNG preview encoding, sub-byte output or grayscale-alpha output without RGBA expansion.",
       "description": "Decodes every legal grayscale, truecolor, indexed, and alpha combination at 1-16 bits, including Adam7, palettes, transparency, and supported color profiles. Select one composited APNG frame or convert the animation to APNG, GIF or WebP. Animated PNG output writes the first displayed frame as the default image, then saves changed rectangles with full alpha, frame delays and play counts. Without a selection, PNG returns the default image, which can be a separate preview. Legal 16-bit input remains gray16, rgb16, or rgba16 through supported pipeline transforms. Encodes streaming 8-bit or 16-bit grayscale, RGB, or RGBA PNG with adaptive filters, exact representable native color signaling, and opt-in EXIF and compatible ICC preservation. Writes 8-bit indexed PNG instead when RGB or RGBA output has 256 or fewer colors and the indexed file is smaller. Opt in to lossless filter comparison for still images or color reduction for 8-bit images and animations. Indexed APNG uses one palette across all frames.",
-      "memory": "Still images use bounded scanline blocks. Adam7 retains compact requested samples. APNG adds a frame index, one RGBA canvas and storage for the largest rectangle that needs restoration. APNG encoding uses one additional canvas to find changes and compresses each rectangle separately. The still 8-bit RGB and RGBA encoder holds compressed bytes until a 257th color appears or the image ends. Lossless filter comparison can stage up to 16 MiB per candidate in addition to normal encoder storage. Color reduction retains all input frames and limits quantizer buffers to 64 MiB by default. Codec, compression and output memory are separate.",
+      "memory": "Still images use bounded scanline blocks. Adam7 retains compact requested samples. APNG adds a frame index, one RGBA canvas and storage for the largest rectangle that needs restoration. APNG encoding uses one additional canvas to find changes and compresses each rectangle separately. The still 8-bit RGB and RGBA encoder holds compressed bytes until a 257th color appears or the image ends. Lossless filter comparison can stage up to 16 MiB per candidate in addition to normal encoder storage. Color reduction retains all input frames and limits quantizer buffers to 64 MiB by default. Codec, compression and output memory are separate. With maxManagedBytes, convert bounds supported still resizes to JPEG, PNG and WebP.",
       "recommendation": "Exact alpha, screenshots, graphics, and lossless round trips.",
       "evidence": [
+        "tests/convert.test.ts",
+        "tests/upload-preserve.test.ts",
+        "tests/convert-verify.test.ts",
+        "tests/working-memory.test.ts",
         "browser-tests/blocks.pw.ts",
         "tests/support/programs/file-facts.ts",
         "tests/png.test.ts",
@@ -806,6 +835,22 @@
         },
         {
           "status": "supported",
+          "text": "Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`, including crops, borders, basic tags, inspection and checks on collected bytes. The plan covers byte targets and `accept` when every candidate has a bound. See [memory limits](../image-memory.md#which-resizes-have-a-bound)."
+        },
+        {
+          "status": "supported",
+          "text": "For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and XMP for available camera, capture time and credit fields. It skips unsafe fields. Use `metadata: 'none'` to strip tags even with `accept`."
+        },
+        {
+          "status": "supported",
+          "text": "`color: 'keep'` retains a compatible RGB profile or reports conversion to sRGB. Supported still resizes can keep the profile under a memory limit."
+        },
+        {
+          "status": "supported",
+          "text": "Animated output omits basic tags and uses sRGB."
+        },
+        {
+          "status": "supported",
           "text": "First-party non-interlaced PNG encoding"
         },
         {
@@ -934,7 +979,7 @@
         },
         {
           "status": "planned",
-          "text": "Physical-dimension and text metadata writing"
+          "text": "Physical dimensions and general text metadata writing"
         },
         {
           "status": "supported",
@@ -1025,9 +1070,15 @@
       },
       "boundary": "Animated frames use one RGBA canvas. VP8 frames use bilinear chroma upsampling. Compressed RIFF input and compact VP8L transform maps remain source-sized",
       "description": "Decodes static VP8 lossy, VP8L lossless, extended alpha, and odd RIFF padding. Encodes first-party static lossy, exact lossless, or near-lossless WebP with effort-based size optimization plus opt-in EXIF and compatible ICC preservation. Lossy output accepts lowMemory to sample the first band for encoding decisions. This can change pixels and file size. Animated WebP decodes any selected frame, or every composited frame with `open(input, { animated: true })`, applying alpha blending and disposal. Animated output encodes each changed rectangle as a lossy or lossless frame with millisecond delays and the source play count. WebP counts the first play and supports up to 65,535 plays or zero for infinite playback. `openWebpAnimation()` and `encodeWebpAnimation()` in `purejsimage/codecs/webp` read and write frames directly.",
-      "memory": "VP8 uses two macroblock rows. VP8L uses up to 4 MiB of entropy history plus scanline transform buffers. For VP8L and compressed alpha, maxWebpHuffmanBytes limits Huffman tables to 8 MiB per frame by default. Decode still retains compressed input and compact transform maps. Lossy encoding retains full YUV planes by default. The lowMemory option limits these to 144 luma rows and 72 rows per chroma plane. Both paths retain compressed output and may need a full alpha plane and alpha compression buffers for nonopaque images. Lossless encode retains one 32-bit transformed frame, a fixed maximum 4 MiB match table, and one encoded payload. Animated decode keeps one RGBA canvas. Animated encode keeps the current and previous frames and every encoded frame until the RIFF size is known.",
-      "recommendation": "Use lossless WebP for graphics, interface captures, screenshots, and other repeated structure; use lossy WebP for photographs, or PNG when exact lossless photographic preservation is required. Compare sizes for the actual source because lossless WebP can be larger than PNG on photographic content. Use effort 0 for faster lossless encoding or effort 6 for the smallest output.",
+      "memory": "VP8 uses two macroblock rows. VP8L uses up to 4 MiB of entropy history plus scanline transform buffers. For VP8L and compressed alpha, maxWebpHuffmanBytes limits Huffman tables to 8 MiB per frame by default. Decode still retains compressed input and compact transform maps. Lossy encoding retains full YUV planes by default. The lowMemory option limits these to 144 luma rows and 72 rows per chroma plane. Both paths retain compressed output and may need a full alpha plane and alpha compression buffers for nonopaque images. Lossless encoding keeps one 32-bit transformed frame and a match table of up to 4 MiB. It can keep one compressed candidate while writing a second. Animated decode keeps one RGBA canvas. Animated encode keeps the current and previous frames and every encoded frame until the RIFF size is known. With maxManagedBytes, convert bounds supported still resizes to JPEG, PNG and WebP. A WebP stream keeps the compressed file for repeated reads.",
+      "recommendation": "Use lossless WebP for graphics, interface captures, screenshots, and other repeated structure; use lossy WebP for photographs, or PNG when exact lossless photographic preservation is required. Compare sizes for the actual source because lossless WebP can be larger than PNG on photographic content. Use effort 0 for faster lossless encoding or effort 6 to try more transforms. For lossy WebP, effort 6 tries more predictors and takes longer.",
       "evidence": [
+        "tests/convert.test.ts",
+        "tests/upload-preserve.test.ts",
+        "tests/convert-verify.test.ts",
+        "tests/working-memory.test.ts",
+        "tests/stream-source.test.ts",
+        "tests/webp-lossless-match.test.ts",
         "tests/webp.test.ts",
         "browser-tests/exif-orientation.pw.ts",
         "tests/encode-to-size.test.ts",
@@ -1287,6 +1338,26 @@
         },
         {
           "status": "supported",
+          "text": "Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`, including crops, borders, basic tags, inspection and checks on collected bytes. The plan covers byte targets and `accept` when every candidate has a bound. See [memory limits](../image-memory.md#which-resizes-have-a-bound)."
+        },
+        {
+          "status": "supported",
+          "text": "For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and XMP for available camera, capture time and credit fields. It skips unsafe fields. Use `metadata: 'none'` to strip tags even with `accept`."
+        },
+        {
+          "status": "supported",
+          "text": "`color: 'keep'` retains a compatible RGB profile or reports conversion to sRGB. Supported still resizes can keep the profile under a memory limit."
+        },
+        {
+          "status": "supported",
+          "text": "Animated output omits basic tags and uses sRGB."
+        },
+        {
+          "status": "supported",
+          "text": "Compress soft alpha gradients in lossy WebP without changing alpha values."
+        },
+        {
+          "status": "supported",
           "text": "First-party static VP8L encoding"
         },
         {
@@ -1335,6 +1406,10 @@
         },
         {
           "status": "supported",
+          "text": "Lossless effort 6 compares more transforms when the sample is inconclusive."
+        },
+        {
+          "status": "supported",
           "text": "Near-lossless preprocessing through `nearLossless` quality from 0 through 100"
         },
         {
@@ -1363,7 +1438,7 @@
         },
         {
           "status": "supported",
-          "text": "Exact alpha preservation through an uncompressed `ALPH` chunk when needed"
+          "text": "Exact alpha preservation through a losslessly compressed `ALPH` chunk when needed"
         },
         {
           "status": "supported",
@@ -1387,7 +1462,7 @@
         },
         {
           "status": "supported",
-          "text": "Normal loop filter on textured images, at a level set from the quantizer"
+          "text": "Normal loop filter on textured images, at a level measured on sample blocks"
         },
         {
           "status": "supported",
@@ -1403,7 +1478,7 @@
         },
         {
           "status": "supported",
-          "text": "Lossy `webp({ effort: 6 })` checks all 16 samples when choosing a 4×4 predictor and adjusts quantization and filtering. Effort 0 through 5 and the default keep the faster search. Both work with `lowMemory`."
+          "text": "Lossy `effort`: 0 to 3 save time. 4, the default, compares two 4×4 luma predictors, 5 compares four and 6 compares all ten and tries lower coefficients. All levels work with `lowMemory`."
         },
         {
           "status": "supported",
@@ -1411,7 +1486,7 @@
         },
         {
           "status": "planned",
-          "text": "Bounded alpha encoding and streaming compressed output"
+          "text": "Encode alpha and stream compressed output without full-size storage"
         },
         {
           "status": "planned",
@@ -1423,15 +1498,7 @@
         },
         {
           "status": "planned",
-          "text": "Loop-filter level search and sharpness tuning"
-        },
-        {
-          "status": "planned",
-          "text": "Compressed and filtered `ALPH` output"
-        },
-        {
-          "status": "planned",
-          "text": "Additional lossy search levels between the default and effort 6"
+          "text": "Loop-filter sharpness tuning"
         },
         {
           "status": "planned",
@@ -1451,7 +1518,7 @@
         },
         {
           "status": "planned",
-          "text": "XMP writing or preservation"
+          "text": "General XMP packet preservation in the pipeline"
         },
         {
           "status": "supported",
@@ -1967,6 +2034,7 @@
       "memory": "Selected-frame, ordinary TIFF scientific-dataset, GeoTIFF, OME plane, whole-slide region, and Aperio scientific-dataset reads remain strip- or tile-bounded; IFD traversal, profile detection, and scientific document construction do not read unselected pixel segments or complete ICC payloads merely to enumerate metadata. The ordinary reader admits selected optional tag values under aggregate and per-tag byte limits and records oversized or unreadable optional metadata without blocking pixels. TIFF document options independently bound physical segment count, the raw-plus-converted segment-table construction peak, and each encoded segment before the corresponding payload read. Aperio readers use explicit source, dimension, directory, region-pixel, decoded-byte, and associated-image limits while allowing large lazy sources, and tiled regions decode sequential native-tile intersections. Direct TIFF display and raster reads preflight the aggregate live decoded segments, largest intersecting encoded segment, largest output block, and predictor scratch before segment payload reads. HTTP range reads use a bounded deduplicating LRU cache and reject resource changes. LERC, Zstandard, bit-order normalization, color conversion, prediction, raster/display output, and embedded codec pixels are bounded to the current metadata table or admitted segment set and emitted in bounded rows. JPEG 2000 reconstructs complete component state only for the current TIFF segment, not the source slide. Encoding retains compressed segment payloads until their offsets are known but never stages a full uncompressed frame.",
       "recommendation": "Broad display-image input compatibility, native ordinary scientific and GeoTIFF raster access, validated OME and whole-slide pyramids, explicit Aperio scientific documents, structurally inspected and deterministic-corpus-tested selective remote COG reads, explicit frame/pyramid selection, and structured Deflate RGB/RGBA strip, tile, BigTIFF, multi-page, and SubIFD-pyramid output.",
       "evidence": [
+        "tests/upload-preserve.test.ts",
         "browser-tests/blocks.pw.ts",
         "tests/support/programs/file-facts.ts",
         "tests/tiff.test.ts",
@@ -2351,6 +2419,10 @@
         },
         {
           "status": "supported",
+          "text": "`convert` treats TIFF, COG and OME-TIFF outputs as data. With `metadata: 'basic'`, it omits camera tags and reports `METADATA_DROPPED`."
+        },
+        {
+          "status": "supported",
           "text": "Classic little-endian TIFF and BigTIFF with automatic or explicit container selection"
         },
         {
@@ -2533,6 +2605,9 @@
       "memory": "Decode keeps the compressed file; frame 0 alone keeps compact indices, later and animated frames share one RGBA canvas. Output keeps the current input frame, the previous frame, and the decoder canvas to choose each palette and changed rectangle.",
       "recommendation": "GIF uploads, animated GIF resizing, and small graphics or stickers.",
       "evidence": [
+        "tests/convert.test.ts",
+        "tests/upload-preserve.test.ts",
+        "tests/convert-verify.test.ts",
         "tests/gif.test.ts",
         "tests/gif-lzw.test.ts",
         "tests/animation-limits.test.ts",
@@ -2761,6 +2836,10 @@
         {
           "status": "planned",
           "text": "Metadata preservation or explicit stripping controls when converting"
+        },
+        {
+          "status": "supported",
+          "text": "`convert` strips photo tags. An explicit GIF recipe rejects `metadata: 'basic'` and `color: 'keep'`. GIF selected through `accept` records the policy used. Soft transparency becomes binary."
         },
         {
           "status": "supported",
@@ -3936,6 +4015,9 @@
       "memory": "Metadata reads are bounded and all decoded RGBA is emitted in ordered 32-row blocks without a source-sized RGBA bitmap. AVIF track sample counts are checked against maxFrames before sample-table allocation. Every decoder path enforces a 64 MiB aggregate coded-payload and conservatively estimated working-state limit. Compatible opaque, single-item, filter-free AV1 frames reconstruct through two-superblock YUV, prediction, palette, and coefficient-context rings, with finalized bands copied before reuse. A seek starts at the nearest sync sample in each track. Sequential playback reuses up to eight native reference slots per track. Shared slots count once toward the working limit. A sample can carry up to eight hidden pictures per track. Hidden color and alpha pictures count toward maxAnimationPixels during playback and seeking. Layered items retain unselected OBUs as bounded source views. The optional WASM decoder also filters eligible 8-bit and 10-bit stills in superblock rows. For tiled frames it keeps entropy and prediction state per active tile column and shares full-width filter rows. Eligible grids reuse a decoder per active color or alpha column and stitch up to 32 rows at a time. It keeps 64 extra luma rows for neighboring filter samples and at most 72 restored luma rows for color conversion. Chroma buffers follow the subsampling. Compatible filter-free alpha auxiliaries with aligned orientation reconstruct through a synchronized second row ring. The optional WASM decoder also streams compatible filtered color and 8-bit or 10-bit alpha through two bounded row windows, including limited-range and premultiplied alpha. Compatible full-aperture 2x, 4x, and 8x resize input is box-filtered directly from bounded YUV rows before RGBA conversion. Supported clean-aperture regions convert only contributing samples; mirroring and rotation remain ordered block transforms backed by the runtime temporary store when reverse row access is required. For ordinary still grids, the reference decoder checks all item locations and tile dimensions up front. It reads one contributing cell row at a time. Subsampled crops can need adjacent color cells, including diagonal neighbors. Two strips of at most 32 native rows each let the decoder interpolate across seams. Gain maps, explicit bitstream inspection and the grid accelerator still read all coded items. CDEF uses two 8-row bands and 16 KiB of lookup tables for 8-bit samples, and restoration retains deblocked stripe-boundary rows plus delayed 4-row output bands. Compatible filter-free single-tile super-resolution reuses bounded upscaled luma and chroma band buffers while retaining the source chroma halo across ring reuse. Gain-map resampling retains two decoded gain rows and one aligned base block; gain-map grids inherit bounded contributing tile-row retention. Film-grain frames retain padded full-frame YUV plus bounded template and two-stripe noise buffers. Dependent animation uses a separate display plane set for grain, keeping reference samples unchanged. The reference decoder retains padded native planes for rotated alpha, individual grid cells in the current row and filtered super-resolution. Filtered super-resolution also retains the upscaled planes. Sequential decoding limits prediction and coefficient contexts to two superblock rows per active tile. Palettes use neighboring edges. Eligible 8-bit, 10-bit and 12-bit stills taller than two superblocks use moving row windows for deblocking, CDEF and restoration across tile columns, including aligned alpha. This path is used when it saves at least 1 MiB or allows the image to fit the codec limit. Smaller savings, incompatible alpha, film grain, super-resolution, intra block copy and inter frames use full native planes when filtering. Motion fields add six bytes per 8x8 cell in each retained inter frame. Sub-8x8 motion uses up to 1,152 additional bytes per active 64x64 region. A second predictor can add five bytes per cell during reconstruction plus up to 80 KiB of block scratch. The decoder reuses RGBA bands that the consumer releases before requesting more rows. The lossy encoder reuses one 64-row YUV band, its preceding boundary row, block scratch and entropy contexts along the top and left edges. Its filter search samples up to six superblocks. High-depth samples use two bytes each. The CDEF search uses at most 1 MiB of lookup tables per 12-bit scorer. Pixel-lossless RGB and its optional alpha each use 64-row bands with four preceding rows and bounded coefficient contexts. With lossless: true the encoder stores at most 72 luma rows and 36 rows per chroma plane. In every mode, exact alpha needs at most 68 padded rows. Single-tile stills allocate them at the first nonopaque pixel. Grids and animations keep the alpha layout consistent across all RGBA cells or frames. With an explicit lossy alpha quality it adds one 64-row monochrome band plus a boundary row and block scratch. The encoder retains compressed color and alpha for one frame or cell until it writes them. Sequences stream one frame at a time and keep sample tables. Inter encoding also retains a padded native reference picture per track. Sequential grids keep one encoder per active tile column and item locations. With threads above one, large Node grids can use up to three extra workers. The current tile row and input copies add at most 32 MiB of staging within maxDecodedBytes. Threaded grid decoding caps estimated concurrent codec work at the smaller of 64 MiB and maxDecodedBytes. Exact alpha can use one worker with up to 16 MiB of shared padded alpha samples for replay. Worker runtimes and compressed cells add memory separately. A large encoded file can exceed the decoder limit on compressed payloads and the active row of reconstructed cells. PQ and HLG encoding converts at most 16 float rows at a time to 16-bit RGB or RGBA. The explicit HDR renderer keeps aligned base and gain rows for untransformed output. Paired transforms and gain-map writing use a caller-limited full-frame fallback. Encoder dimensions, pixels, estimated working bytes, and the 4096-pixel width limit per coded image are checked before allocation.",
       "recommendation": "Use the default 4:2:0 output for photos. Try 4:4:4 for small colored text. For a 16-bit PNG, use avif({ bitDepth: 12, lossless: 'rgb' }) to preserve RGB and alpha at 12-bit precision. To convert a high-depth SDR AVIF to a 16-bit PNG, open it with colorOutput: 'preserve'. Use tileSize: 512 for large stills that exceed a single tile.",
       "evidence": [
+        "tests/convert.test.ts",
+        "tests/upload-preserve.test.ts",
+        "tests/convert-verify.test.ts",
         "tests/support/programs/file-facts.ts",
         "tests/avif.test.ts",
         "tests/avif-animation.test.ts",
@@ -4745,6 +4827,18 @@
         },
         {
           "status": "supported",
+          "text": "For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and XMP for available camera, capture time and credit fields. It skips unsafe fields. Use `metadata: 'none'` to strip tags even with `accept`."
+        },
+        {
+          "status": "supported",
+          "text": "`color: 'keep'` retains a compatible RGB profile or reports conversion to sRGB. Profile preservation has no managed memory bound."
+        },
+        {
+          "status": "supported",
+          "text": "Animated output omits basic tags and uses sRGB."
+        },
+        {
+          "status": "supported",
           "text": "Public `image.avif()` and `image.encode('avif')` APIs"
         },
         {
@@ -5463,6 +5557,9 @@
       "memory": "Grid crops read only intersecting tile payloads and hold one row of selected tiles, including matching alpha tiles. Direct HEVC pictures and direct alpha retain full coded sample planes. Animation uses a bounded sample table and retains up to two reference pictures alongside the current picture. Uncompressed stills use a full RGBA buffer.",
       "recommendation": "Evaluate compatibility and applicable HEVC patent licensing obligations before opting in, especially for commercial distribution or services.",
       "evidence": [
+        "tests/convert.test.ts",
+        "tests/upload-preserve.test.ts",
+        "tests/convert-verify.test.ts",
         "tests/heif.test.ts",
         "tests/heif-sequence.test.ts",
         "tests/hevc-sequence.test.ts",
@@ -5490,6 +5587,14 @@
         ]
       },
       "claims": [
+        {
+          "status": "supported",
+          "text": "With the experimental codec, `convert` uses the primary picture of a still. `describe` lists extra pictures separately from grid tiles."
+        },
+        {
+          "status": "supported",
+          "text": "`color: 'keep'` can retain Display P3 from the base picture of a phone photo. The gain map is omitted. This reader has no managed resize bound."
+        },
         {
           "status": "supported",
           "text": "Prioritize decode for user-upload workflows, including photos uploaded from iPhones, photo libraries, and messaging services"
@@ -5609,6 +5714,10 @@
         {
           "status": "supported",
           "text": "Apply `irot`, `imir`, and `clap` in the defined order"
+        },
+        {
+          "status": "supported",
+          "text": "Use EXIF orientation for a still without container rotation or mirroring."
         },
         {
           "status": "supported",

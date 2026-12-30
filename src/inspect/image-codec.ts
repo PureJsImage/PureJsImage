@@ -73,7 +73,7 @@ const entries: Readonly<Record<string, Entry>> = {
   pdf: {
     matches: (header, state) =>
       state.recognized?.name === 'PDF' ||
-      (!state.recognized && !state.stray && pdfStart(header) > 0),
+      (!state.recognized && !state.stray?.message && pdfStart(header) > 0),
     opener: async () => (await import('../readers/pdf.ts')).pdfReader,
   },
   exr: {

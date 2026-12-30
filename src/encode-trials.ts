@@ -61,6 +61,12 @@ export interface Candidate {
   readonly quality: number
 }
 
+const qualitySlots = 101
+
+// The best file overlaps the current trial, then its contiguous copy during delivery.
+export const trialReservation = (limit: number, file: number) =>
+  qualitySlots + 2 * Math.min(limit, file)
+
 // Probe both endpoints, then bisect. After the bracket closes, check the
 // nearest untested qualities above the best fit. Size can reverse or plateau.
 export const findQuality = async (
@@ -71,7 +77,7 @@ export const findQuality = async (
   remaining: number,
   smallerWidth?: number,
 ): Promise<Candidate | undefined> => {
-  const tried = new Uint8Array(101)
+  const tried = new Uint8Array(qualitySlots)
   let high = ceiling
   let quality = ceiling
   let best: Candidate | undefined

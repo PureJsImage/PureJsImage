@@ -91,6 +91,12 @@ or every composited frame when opened with `{ animated: true }`.
 - [ ] Loop count, comments, application identifiers, and plain-text metadata
 - [ ] Metadata preservation or explicit stripping controls when converting
 
+## Uploads
+
+- [x] `convert` strips photo tags. An explicit GIF recipe rejects
+  `metadata: 'basic'` and `color: 'keep'`. GIF selected through `accept`
+  records the policy used. Soft transparency becomes binary.
+
 ## Encode
 
 ### Static output

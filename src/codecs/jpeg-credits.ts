@@ -26,6 +26,8 @@ export const keepPhotoCredits = <Input, Output extends Uint8Array>(
 }
 
 interface Credit {
+  readonly directory: number
+  readonly entry: number
   readonly tag: number
   readonly offset: number
   readonly bytes: Uint8Array
@@ -54,6 +56,14 @@ const checkCreditRanges = (
         throw invalidInput('EXIF credit overlaps another field')
     }
   }
+  for (const credit of credits)
+    for (const other of credits)
+      if (
+        credit !== other &&
+        credit.offset < other.offset + other.bytes.length &&
+        other.offset < credit.offset + credit.bytes.length
+      )
+        throw invalidInput('EXIF fields overlap')
   const directories = new Set([root])
   const link = (offset: number): void => {
     if (!offset) return
@@ -63,13 +73,19 @@ const checkCreditRanges = (
   }
   for (const start of directories) {
     const end = directoryEnd(view, little, start)
-    if (start !== root) check(start, end - start)
+    for (const credit of credits)
+      if (
+        (start !== credit.directory || credit.bytes.length > 4) &&
+        credit.offset < end &&
+        start < credit.offset + credit.bytes.length
+      )
+        throw invalidInput('EXIF text overlaps a directory')
     link(view.getUint32(end - 4, little))
     let thumbnail = 0
     let length = 0
     for (let entry = start + 2; entry < end - 4; entry += 12) {
       const tag = view.getUint16(entry, little)
-      if (start === root && (tag === credits[0]?.tag || tag === credits[1]?.tag)) continue
+      if (credits.some((credit) => credit.directory === start && credit.entry === entry)) continue
       const type = view.getUint16(entry + 2, little)
       const count = view.getUint32(entry + 4, little)
       const value = view.getUint32(entry + 8, little)
@@ -88,34 +104,78 @@ const checkCreditRanges = (
   }
 }
 
-const selectCredits = (exif: Uint8Array, mask: number): Uint8Array | undefined => {
+/** Only read selected ASCII tags. Check their offsets against the other directories first. */
+function readFields(
+  exif: Uint8Array,
+  rootTags: readonly number[],
+  timeTags: readonly number[] = [],
+) {
   const view = new DataView(exif.buffer, exif.byteOffset, exif.byteLength)
   if (view.byteLength < 8) throw invalidInput('Missing EXIF header')
   const little = view.getUint16(0) === 0x4949
   if ((!little && view.getUint16(0) !== 0x4d4d) || view.getUint16(2, little) !== 42)
     throw invalidInput('Invalid EXIF header')
   const directory = view.getUint32(4, little)
-  const end = directoryEnd(view, little, directory)
-
-  // Only IFD0 can supply a credit.
   const credits: Credit[] = []
-  for (let entry = directory + 2; entry < end - 4; entry += 12) {
-    const tag = view.getUint16(entry, little)
-    if (!(mask & (tag === artist ? 1 : tag === copyright ? 2 : 0))) continue
-    if (credits.some((credit) => credit.tag === tag)) throw invalidInput('Duplicate EXIF credit')
-    const size = view.getUint32(entry + 4, little)
-    if (view.getUint16(entry + 2, little) !== 2 || size === 0)
-      throw invalidInput('Invalid EXIF credit type or size')
-    const offset = size <= 4 ? entry + 8 : view.getUint32(entry + 8, little)
-    if (
-      offset < 8 ||
-      offset + size > view.byteLength ||
-      (size > 4 && offset < end && offset + size > directory)
-    )
-      throw invalidInput('Invalid EXIF credit offset')
-    const bytes = exif.subarray(offset, offset + size)
-    if (bytes[size - 1] !== 0) throw invalidInput('Unterminated EXIF credit')
-    // Copyright may hold a photographer and an editor, each terminated with NUL.
+  let time: number | undefined
+  const read = (start: number, tags: readonly number[]) => {
+    const end = directoryEnd(view, little, start)
+    for (let entry = start + 2; entry < end - 4; entry += 12) {
+      const tag = view.getUint16(entry, little)
+      const size = view.getUint32(entry + 4, little)
+      const type = view.getUint16(entry + 2, little)
+      if (timeTags.length && start === directory && tag === 0x8769) {
+        if (time !== undefined || size !== 1 || type !== 4) throw invalidInput('Invalid ExifIFD')
+        time = view.getUint32(entry + 8, little)
+      }
+      if (!tags.includes(tag)) continue
+      if (credits.some((credit) => credit.tag === tag)) throw invalidInput('Duplicate EXIF credit')
+      if (type !== 2 || size === 0) throw invalidInput('Invalid EXIF credit type or size')
+      const offset = size <= 4 ? entry + 8 : view.getUint32(entry + 8, little)
+      if (
+        offset < 8 ||
+        offset + size > view.byteLength ||
+        (size > 4 && offset < end && offset + size > start)
+      )
+        throw invalidInput('Invalid EXIF credit offset')
+      const bytes = exif.subarray(offset, offset + size)
+      if (bytes[size - 1] !== 0) throw invalidInput('Unterminated EXIF credit')
+      credits.push({ directory: start, tag, entry, offset, bytes })
+    }
+  }
+  read(directory, rootTags)
+  if (time) read(time, timeTags)
+  if (credits.length) checkCreditRanges(view, little, directory, credits)
+  return credits
+}
+
+export function basicExif(exif: Uint8Array, damaged: () => void) {
+  const root = [0x10f, 0x110, artist, copyright]
+  const time = [0x9003, 0x9011, 0x9291]
+  try {
+    return readFields(exif, root, time)
+  } catch {
+    damaged()
+    // Each retry still checks all other fields, including the ones being omitted.
+    const safe: Credit[] = []
+    for (const tag of [...root, ...time]) {
+      try {
+        safe.push(...(root.includes(tag) ? readFields(exif, [tag]) : readFields(exif, [], [tag])))
+      } catch {
+        // Omit this field if its directory or its byte range cannot be trusted.
+      }
+    }
+    return safe
+  }
+}
+
+const selectCredits = (exif: Uint8Array, mask: number): Uint8Array | undefined => {
+  const credits = readFields(
+    exif,
+    [artist, copyright].filter((tag) => mask & (tag === artist ? 1 : 2)),
+  )
+  if (!credits.length) return undefined
+  for (const { bytes, tag } of credits) {
     let strings = 0
     for (const byte of bytes) {
       if (byte === 0) strings++
@@ -123,10 +183,7 @@ const selectCredits = (exif: Uint8Array, mask: number): Uint8Array | undefined =
         throw unsupportedOperation('EXIF credits require printable ASCII')
     }
     if (strings > (tag === copyright ? 2 : 1)) throw invalidInput('Unexpected EXIF credit data')
-    credits.push({ tag, offset, bytes })
   }
-  if (credits.length === 0) return undefined
-  checkCreditRanges(view, little, directory, credits)
 
   // Build a fresh little-endian TIFF with zeroed padding and no next directory.
   credits.sort((a, b) => a.tag - b.tag)

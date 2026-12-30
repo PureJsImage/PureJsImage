@@ -9,6 +9,7 @@ import { connect as component } from './blocks/component/kernel.ts'
 import * as customBlock from './blocks/custom/kernel.ts'
 import * as described from './blocks/described.ts'
 import { connect as despeckle } from './blocks/despeckle/kernel.ts'
+import * as drawnInput from './blocks/drawn-input.ts'
 import { connect as evenLight } from './blocks/evenLight/kernel.ts'
 import * as everyPlane from './blocks/every-plane.ts'
 import { connect as expect } from './blocks/expect/kernel.ts'
@@ -71,6 +72,7 @@ import * as pngEncode from './codecs/png-encode.ts'
 import * as pngMetadata from './codecs/png-metadata.ts'
 import * as deflate from './compression/deflate.ts'
 import * as choice from './convert/choice.ts'
+import * as convertPixels from './convert/pixels.ts'
 import * as data from './convert/single-data.ts'
 import * as photo from './convert/single-photo.ts'
 import * as storedPicture from './convert/stored-picture.ts'
@@ -103,8 +105,10 @@ import * as tiff from './writers/tiff.ts'
  * has nowhere to load them from, so `createTools` imports them as usual. A test names a missing part.
  */
 export const parts: readonly object[] = [
+  drawnInput,
   drawnPage,
   storedPicture,
+  convertPixels,
   colorNotes,
   colorPlanes,
   compareSheet,

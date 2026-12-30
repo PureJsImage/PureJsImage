@@ -251,8 +251,127 @@ describe('convert for measured values', () => {
     expect(same(picture?.bytes, made.bytes)).toBe(true)
   })
 
+  it.each(['#ffffff', 'transparent'])(
+    'measures gray16 without the %s border',
+    async (background) => {
+      // At 100 samples, the first and last values lie outside the display range.
+      const input = await sharp(
+        Uint16Array.from({ length: 100 }, (_, i) => 10000 + 300 * i),
+        {
+          raw: { width: 20, height: 5, channels: 1 },
+        },
+      )
+        .toColourspace('grey16')
+        .png()
+        .toBuffer()
+      const plain = { format: 'png', width: 20 } as const
+      const box = { ...plain, height: 9, fit: 'contain', background } as const
+      const options = { describe: true }
+      const { inside, padded, fixed } = await convertMany(
+        input,
+        {
+          inside: plain,
+          padded: box,
+          fixed: { ...box, range: [0, 65535] },
+        },
+        options,
+      )
+      expect(padded.recipe.range).toEqual([10300, 39400])
+      expect(padded.recipe.range).toEqual(inside.recipe.range)
+      const display = (out: ConvertResult) => out.changes.find((c) => c.code === 'VALUES_TO_COLORS')
+      expect(display(padded)).toEqual(display(inside))
+      expect(display(padded)?.message).toContain('2%')
+      expect(fixed.recipe.range).toEqual([0, 65535])
+      const content = await sharp(padded.bytes)
+        .extract({ left: 0, top: 2, width: 20, height: 5 })
+        .removeAlpha()
+        .raw()
+        .toBuffer()
+      expect(content).toEqual(await sharp(inside.bytes).raw().toBuffer())
+      expect((await convert(input, padded.recipe)).bytes).toEqual(padded.bytes)
+      const plan = await explainConvert(input, box, options)
+      expect(plan.changes.find((c) => c.code === 'VALUES_TO_COLORS')?.possible).toBe(true)
+      if (background === 'transparent') expect(padded.program).toBeUndefined()
+      else {
+        if (!padded.program) throw Error('Missing program')
+        expect((await run(input, padded.program).results()).picture?.bytes).toEqual(padded.bytes)
+      }
+    },
+  )
+
+  it('colors gray16 values before adding the border of a padded picture', async () => {
+    const input = await sharp(Uint16Array.of(1, 4096, 60000, 65535), {
+      raw: { width: 4, height: 1, channels: 1 },
+    })
+      .toColourspace('grey16')
+      .png()
+      .toBuffer()
+    const plain = { format: 'png', palette: 'viridis', range: [0, 65535] } as const
+    const box = {
+      format: 'png',
+      width: 4,
+      height: 3,
+      fit: 'contain',
+      background: '#abc123',
+    } as const
+    const color = { ...plain, ...box }
+    const out = await convert(input, color)
+    const rgb = (bytes: Uint8Array) => sharp(bytes).removeAlpha().raw().toBuffer()
+    const border = Buffer.from('abc123'.repeat(4), 'hex')
+    expect(await rgb(out.bytes)).toEqual(
+      Buffer.concat([border, await rgb((await convert(input, plain)).bytes), border]),
+    )
+    if (!out.program) throw Error('Missing program')
+    expect(await runSaved(input, out.program)).toEqual(out.bytes)
+    const normal = await convert(input, box)
+    for (const pair of [
+      { color, box },
+      { box, color },
+    ])
+      expect(await convertMany(input, pair)).toEqual({ color: out, box: normal })
+  })
+
+  it('plans lost units and flags missing values before reading the samples', async () => {
+    const input = readFileSync('tests/fixtures/values/packed.nc')
+    for (const format of ['png', 'npy'] as const) {
+      const recipe = {
+        format,
+        width: 14,
+        height: 12,
+        fit: 'contain',
+        background: '#abc123',
+      } as const
+      const wanted = format === 'png' ? recipe : { format }
+      const plan = await explainConvert(input, wanted, { describe: true })
+      const result = await convert(input, wanted, { describe: true })
+      const units = result.changes.find((c) => c.code === 'UNITS_DROPPED')
+      expect(units?.message).toContain('K')
+      expect(plan.changes).toContainEqual(units)
+      const missing = plan.changes.find((c) => c.code === 'MISSING_SAMPLES')
+      if (format === 'png') {
+        expect(missing?.possible).toBe(true)
+        expect(codes(result)).toContain('MISSING_SAMPLES')
+      } else expect(missing).toBeUndefined()
+    }
+  })
+
+  it('describes how many bits each stored value has', async () => {
+    const files = [
+      ['tests/fixtures/values/packed.nc', 16],
+      ['docs-astro/public/demo-data/scientific/hela/hela-z.gsf', 32],
+    ] as const
+    for (const [file, bits] of files) {
+      const { source } = await convert(file, { format: 'png', width: 20 }, { describe: true })
+      expect(source?.bitDepth).toBe(bits)
+    }
+  })
+
   it('draws a map north up, and leaves the rows of NPY as they are', async () => {
     const south = southFirst()
+    const plan = await explainConvert(south, { format: 'png', range: [0, 250] }, { describe: true })
+    expect(codes(plan)).toEqual(
+      expect.arrayContaining(['TURNED', 'UNITS_DROPPED', 'POSITION_DROPPED']),
+    )
     const picture = await convert(south, { format: 'png', range: [0, 250] })
     const pixels = await sharp(picture.bytes).extractChannel(0).raw().toBuffer()
     expect([...pixels]).toEqual([204, 204, 102, 102, 0, 0])
@@ -331,6 +450,43 @@ describe('convert for measured values', () => {
       expect(same(made?.[name].bytes, (await convert(map, recipes[name])).bytes)).toBe(true)
   })
 
+  it('keeps the size and the border of each output that shares a resize', async () => {
+    const box = { width: 60, height: 90, fit: 'contain' } as const
+    const recipes = {
+      webp: { format: 'webp', width: 90 },
+      jpeg: { format: 'jpeg', width: 90 },
+      red: { format: 'png', ...box, background: '#ff0000' },
+      blue: { format: 'png', ...box, background: '#0000ff' },
+      narrow: { format: 'jpeg', ...box, background: '#0000ff' },
+    } as const
+    const made = await convertMany(map, recipes)
+    for (const name of Object.keys(recipes) as (keyof typeof recipes)[]) {
+      const alone = await convert(map, recipes[name])
+      expect(made[name]).toEqual(alone)
+      expect(made[name].recipe).toMatchObject({ width: recipes[name].width })
+      expect(same((await convert(map, made[name].recipe)).bytes, alone.bytes)).toBe(true)
+    }
+    const { data } = await sharp(made.blue.bytes).removeAlpha().raw().toBuffer({
+      resolveWithObject: true,
+    })
+    expect([...data.subarray(0, 3)]).toEqual([0, 0, 255])
+  })
+
+  it('describes the display range of measured values and the encoding of a chain', async () => {
+    const values = npyFile(3, Float32Array.of(1, 2, 3, 4, 5, 6))
+    const recipe = { format: 'jpeg' } as const
+    const plan = await explainConvert(values, recipe, { describe: true })
+    expect(plan.changes).toContainEqual(
+      expect.objectContaining({ code: 'VALUES_TO_COLORS', possible: true }),
+    )
+    const chain = (await openImage(values, npyPlane)).threshold({ above: 2 })
+    const r = await convert(chain, recipe, { describe: true })
+    expect(r.source).toBeUndefined()
+    expect(r.changes).toContainEqual(
+      expect.objectContaining({ code: 'LOSSY_ENCODING', loss: 'pixels' }),
+    )
+  })
+
   it('finishes a chain of blocks, and writes to a sink', async () => {
     const values = Uint8Array.from({ length: 64 * 64 }, (_, i) => (i % 64 < 16 ? 240 : 10))
     const chain = (await openImage(npyFile(64, values), npyPlane)).threshold({ above: 100 })
@@ -389,6 +545,33 @@ describe('convert for measured values', () => {
         bytesWritten: 0,
       },
     })
+  })
+
+  it.each(['png', 'gif'] as const)(
+    'saves a %s recipe that runs again after choosing the format',
+    async (format) => {
+      const recipe = { accept: [format], quality: 70, metadata: 'basic', width: 8 } as const
+      const input = npyFile(4, new Uint8Array(16))
+      const plan = await explainConvert(input, recipe)
+      const result = await convert(input, recipe)
+      expect(result.report).not.toContain('quality 70')
+      for (const saved of [plan.recipe, result.recipe]) {
+        expect(saved.quality).toBeUndefined()
+        expect((await convert(input, saved)).bytes).toEqual(result.bytes)
+      }
+    },
+  )
+
+  it('drops the requested quality when a lossless WebP fits the limit', async () => {
+    const input = npyFile(24, new Uint8Array(24 * 12))
+    const recipe = { accept: ['webp', 'png'], maxBytes: 64, quality: 73 } as const
+    const result = await convert(input, recipe, { describe: true, verify: true })
+    expect(result.recipe).toMatchObject({ format: 'webp', lossless: true })
+    expect(result.recipe.quality).toBeUndefined()
+    expect(result.report).not.toContain('quality 73')
+    expect((await convert(input, result.recipe)).bytes).toEqual(result.bytes)
+    if (!result.program) throw Error('Missing program')
+    expect(await runSaved(input, result.program)).toEqual(result.bytes)
   })
 
   it('stays below a limit, with fewer pixels when no quality fits', async () => {
@@ -469,7 +652,10 @@ it('names what the host lacks for data files and for a memory limit', async () =
   const exif = { IFD0: { Artist: 'A' } }
   const jpeg = await sharp(png).withExif(exif).jpeg().toBuffer()
   try {
+    // An earlier conversion can leave a working decoder in the metadata reader.
+    vi.resetModules()
     vi.stubGlobal('TextDecoder', undefined)
+    const { convert, explainConvert } = await import('../src/convert/node.ts')
     for (const [name, input] of Object.entries(inputs))
       await expect(convert(input, { format: 'npy' }), name).rejects.toMatchObject({
         details: { missing: 'TextDecoder' },
@@ -490,6 +676,7 @@ it('names what the host lacks for data files and for a memory limit', async () =
     expect(JSON.stringify(plan)).toContain('Provide CompressionStream.')
   } finally {
     vi.unstubAllGlobals()
+    vi.resetModules()
   }
 })
 

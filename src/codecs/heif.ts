@@ -46,7 +46,6 @@ import {
   type RgbIccTransform,
 } from './icc.ts'
 import type { IsobmffBox, IsobmffMeta, IsobmffReader } from './isobmff.ts'
-import { nclxChanges } from './nclx-changes.ts'
 import {
   checkedAdd,
   createIsobmffReader,
@@ -55,6 +54,8 @@ import {
   parseFullBox,
   parseIsobmffMeta,
 } from './isobmff.ts'
+import { itemPictures } from './item-metadata.ts'
+import { nclxChanges } from './nclx-changes.ts'
 
 const HEVC_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
 const GENERIC_HEIF_BRANDS = new Set(['mif1', 'mif3', 'miaf', 'msf1'])
@@ -1551,8 +1552,15 @@ const inspectHeifMetadata = async (
       : uncompressed?.config.sampling === 1
         ? '422'
         : '444')
+  // An alpha plane is part of the picture that opens. No coded item is read here.
+  let auxiliaryImages = 0
+  if (parsed.meta && !parsed.track) {
+    for (const { role } of itemPictures(parsed.meta, parsed.primaryItemId))
+      if (role !== 'main' && role !== 'alpha') auxiliaryImages++
+  }
   return {
     format: 'heif',
+    ...(auxiliaryImages && { auxiliaryImages }),
     mimeType: parsed.track ? 'image/heif-sequence' : 'image/heif',
     width: dimensions.width,
     height: dimensions.height,
@@ -2027,6 +2035,42 @@ const unpremultiplyRgba = (pixels: Uint8Array): void => {
   }
 }
 
+// This row has bounded SDR values. Handle values below half a unit
+// before adding 0.5 so a value just below the tie cannot round up.
+const sdrByte = (value: number) => (value < 0.5 ? 0 : Math.min(255, (value + 0.5) | 0))
+
+// Each pair shares its chroma. Keep the order of the floating point
+// operations, including both green terms, so rounding stays identical.
+const write420Row = (
+  picture: DecodedHevcPicture,
+  coefficients: HeifRgbaCoefficients,
+  x: number,
+  y: number,
+  end: number,
+  data: Uint8Array,
+  target: number,
+): void => {
+  let sample = y * picture.width + x
+  let chroma = (y >>> 1) * Math.ceil(picture.width / 2) + (x >>> 1)
+  while (x < end) {
+    const cb = ((picture.u[chroma] ?? 0) - coefficients.chromaCenter) / coefficients.chromaRange
+    const cr = ((picture.v[chroma] ?? 0) - coefficients.chromaCenter) / coefficients.chromaRange
+    chroma++
+    const red = coefficients.redChroma * cr
+    const redGreen = coefficients.redGreenChroma * cr
+    const blueGreen = coefficients.blueGreenChroma * cb
+    const blue = coefficients.blueChroma * cb
+    const stop = Math.min(end, (x | 1) + 1)
+    for (; x < stop; x++) {
+      const luma = ((picture.y[sample++] ?? 0) - coefficients.lumaOffset) / coefficients.lumaRange
+      data[target++] = sdrByte((luma + red) * 255)
+      data[target++] = sdrByte((luma - redGreen - blueGreen) * 255)
+      data[target++] = sdrByte((luma + blue) * 255)
+      data[target++] = 255
+    }
+  }
+}
+
 class HeifRowWriter {
   readonly #color: HeifColorConversion
   readonly #coefficients: HeifRgbaCoefficients
@@ -2078,6 +2122,8 @@ class HeifRowWriter {
           target,
         )
       }
+    } else if (picture.chromaFormat === 1) {
+      write420Row(picture, this.#coefficients, x, y, end, data, target)
     } else {
       for (; x < end; x += 1, target += 4) {
         writeHevcRgbaPixel(picture, this.#color, this.#coefficients, x, y, data, target)
@@ -2241,6 +2287,7 @@ class HeifGridPixelDecoder implements ImageDecoder {
     const lastTileColumn = Math.floor(
       (sourceRegion.x + sourceRegion.width - 1) / this.#grid.tileWidth,
     )
+    let reusable: Uint8Array | undefined
     for (let tileRow = firstTileRow; tileRow <= lastTileRow; tileRow += 1) {
       // Keep only the intersecting tiles of this row. Compute the output
       // spans once per tile, outside the pixel conversion loops.
@@ -2273,7 +2320,8 @@ class HeifGridPixelDecoder implements ImageDecoder {
       for (let sourceRow = sourceRowStart; sourceRow < sourceRowEnd; sourceRow += 32) {
         const blockHeight = Math.min(32, sourceRowEnd - sourceRow)
         const stride = sourceRegion.width * 4
-        const data = new Uint8Array(stride * blockHeight)
+        const bytes = stride * blockHeight
+        const data: Uint8Array = reusable?.length === bytes ? reusable : new Uint8Array(bytes)
         for (const { tile, alpha, x, offset, width } of spans) {
           for (let row = 0; row < blockHeight; row += 1) {
             const localY = sourceRow + row - tileRow * this.#grid.tileHeight
@@ -2312,7 +2360,11 @@ class HeifGridPixelDecoder implements ImageDecoder {
         } else if (this.#alphaPremultiplied) {
           unpremultiplyRgba(data)
         }
+        let released = false
         yield {
+          release() {
+            released = true
+          },
           x: 0,
           y: sourceRow - sourceRegion.y,
           width: sourceRegion.width,
@@ -2321,6 +2373,7 @@ class HeifGridPixelDecoder implements ImageDecoder {
           format: this.pixelFormat,
           data,
         }
+        reusable = released ? data : undefined
       }
     }
   }

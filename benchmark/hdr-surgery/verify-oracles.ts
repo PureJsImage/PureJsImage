@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { jpegCodec } from '../../src/codecs/jpeg.ts'
-import { createPureJsImageSrgbIcc } from '../../src/hdr/srgb-icc.ts'
+import { createPureJsImageSrgbIcc } from '../../src/srgb-icc.ts'
 import {
   assembleGainMapJpeg,
   normalizeGainMapMetadata,

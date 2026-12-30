@@ -1,5 +1,5 @@
 import { type AbortOptions, throwIfAborted } from './abort.ts'
-import type { ImageDecoder, ImageEncoder, PreservedMetadata } from './codec.ts'
+import type { ImageCodec, ImageDecoder, ImageEncoder, PreservedMetadata } from './codec.ts'
 import { encoderOptions as pngOptions, quantizeLayout } from './codecs/png-options.ts'
 import {
   type DecodeScales,
@@ -38,6 +38,7 @@ import type { Image } from './image-core.ts'
 import { validateImageDimensions } from './limits.ts'
 import { MemoryTemporaryStore } from './memory-temporary-store.ts'
 import { createOrientationTransform, type ExifOrientation } from './orient.ts'
+import { planPasses } from './pass-memory.ts'
 import {
   type AvifEncodeOptions,
   createAvifEncodeOperation,
@@ -67,6 +68,7 @@ import { bindImageSourceSignal, withSourceSession } from './source.ts'
 import {
   measurePass,
   thumbnail,
+  type VariantBuffer,
   validateBudget,
   WorkingFrame,
   type WorkingMemoryPlan,
@@ -88,7 +90,12 @@ export type ImageVariant = ResizeOptions & { readonly sink?: ImageSink } & (
   )
 type Requests = Readonly<Record<string, ImageVariant>>
 
+// A conversion can reserve the writer and its destination separately.
+// In that case only the reader and resize belong to the JPEG pass.
+export const managedWriter = Symbol()
 export interface VariantOptions extends AbortOptions {
+  /** @internal */
+  readonly [managedWriter]?: NonNullable<ImageCodec['createEncoder']>
   /** Group by output area at a minimum of four bytes per pixel. Larger outputs run alone. */
   readonly maxBatchBytes?: number
   /** Conservative managed buffer limit for reference JPEG thumbnails. */
@@ -200,6 +207,7 @@ const planVariant = (
   orientation: ExifOrientation,
   request: Request,
   preserveIcc: boolean,
+  localFilters = false,
 ) => {
   const { operations, codec, format, name } = request
   const { stages, decoderRegion, options } = planOutput(
@@ -277,6 +285,8 @@ const planVariant = (
           execution?.sampleBitDepths,
           stage === stages[0] && opaqueRgba8 === true,
           context.resizeAccelerator,
+          // Release the two axes with this transform, including on cancellation.
+          localFilters ? new Map() : undefined,
         )
         blocks = resize.apply(blocks)
         w = resize.width
@@ -348,52 +358,79 @@ const batches = (items: Planned[], multi: boolean, limit: number) => {
 }
 
 const budgetPasses = (
-  groups: Batch[],
+  items: Planned[],
   layout: WorkingFrame,
   orientation: number,
   limit: number,
-) => {
+  multi: boolean,
+  maxBatchBytes: number,
+  separateWriter: boolean,
+): Batch[] => {
+  // The decoder is opened once. Even a split pass uses its original
+  // coefficient scale and chroma grid.
   let coefficientScale = 8
-  for (const group of groups)
-    for (const item of group.items)
-      coefficientScale = Math.min(coefficientScale, item.scaleDenominator)
-  let previousOutputs = 0
-  let previousFilters = 0
-  const passes: Batch[] = []
-  for (const group of groups) {
-    let pass: Batch = { reason: group.reason, items: [], bytes: 0 }
-    // The contiguous result survives its pass. Charge prior axis tables as
-    // well because the resize cache may keep them after the row rings die.
-    const finish = () => {
-      passes.push(pass)
-      for (const buffer of pass.workingMemory?.buffers ?? []) {
-        if (buffer.kind === 'collection') previousOutputs += buffer.bytes / 2
-        if (buffer.kind === 'filters') previousFilters += buffer.bytes
-      }
+  for (const item of items) coefficientScale = Math.min(coefficientScale, item.scaleDenominator)
+  const { buffers } = measurePass(
+    layout.frame,
+    orientation,
+    items.map((item) => ({ ...item, collect: !item.sink, ...thumbnail(item.operations) })),
+    limit,
+    coefficientScale,
+  )
+  const charges = new Map<string, VariantBuffer[]>()
+  for (const buffer of buffers) {
+    if (separateWriter && (buffer.kind === 'encoder' || buffer.kind === 'collection')) continue
+    for (const name of buffer.outputs) {
+      const list = charges.get(name)
+      if (list) list.push(buffer)
+      else charges.set(name, [buffer])
     }
-    const measure = (items: Planned[]) =>
-      measurePass(
-        layout.frame,
-        orientation,
-        items.map((item) => ({ ...item, collect: !item.sink, ...thumbnail(item.operations) })),
-        limit,
-        coefficientScale,
-        previousOutputs,
-        previousFilters,
-      )
-    for (const item of group.items) {
-      let memory = measure([...pass.items, item])
-      if (!memory.fits && pass.items.length) {
-        finish()
-        pass = { reason: 'working-memory', items: [], bytes: 0 }
-        memory = measure([item])
-      }
-      pass.items.push(item)
-      pass.workingMemory = memory
-    }
-    finish()
   }
-  return passes
+  const readers = new Map<number, object>()
+  const contracts = items.map((item) => {
+    const grid = multi ? 0 : item.scaleDenominator
+    const reader = readers.get(grid) ?? {}
+    readers.set(grid, reader)
+    const buffers = charges.get(item.name) ?? []
+    const collection = buffers.find((b) => b.kind === 'collection')
+    return {
+      name: item.name,
+      reader,
+      destination: item.sink || separateWriter ? ('sink' as const) : ('collect' as const),
+      batchBytes: item.bytes,
+      retainedBytes: collection ? collection.bytes / 2 : 0,
+      buffers,
+    }
+  })
+  let previousCount = 0
+  let previousBytes = 0
+  return planPasses(contracts, limit, maxBatchBytes).passes.map(
+    ({ start, end, buffers, requiredBytes }) => {
+      const group = items.slice(start, end)
+      const bytes = group.reduce((n, item) => n + item.bytes, 0)
+      const previous = contracts[start - 1]
+      const reason = !previous
+        ? 'initial'
+        : previous.reader !== contracts[start]?.reader
+          ? 'decode-scale'
+          : group.length + previousCount > 8 || bytes + previousBytes > maxBatchBytes
+            ? 'batch-limit'
+            : 'working-memory'
+      previousCount = group.length
+      previousBytes = bytes
+      return {
+        items: group,
+        bytes,
+        reason,
+        workingMemory: Object.freeze({
+          maxWorkingBytes: limit,
+          requiredBytes,
+          fits: requiredBytes <= limit,
+          buffers,
+        }),
+      }
+    },
+  )
 }
 
 const describe = (batch: Batch): VariantPass => {
@@ -555,7 +592,7 @@ const writeBatch = async <Output extends Uint8Array>(
   batch: Batch,
   results: Record<string, Output | undefined>,
   metadata: PreservedMetadata | undefined,
-  { signal, [observeVariant]: observe }: VariantOptions,
+  { signal, [observeVariant]: observe, [managedWriter]: writer }: VariantOptions,
 ) => {
   const { threads, limits, runtime } = context
   const active = new Map<string, ImageEncoder>()
@@ -572,7 +609,7 @@ const writeBatch = async <Output extends Uint8Array>(
         (b) => b.kind === 'collection' && b.outputs[0] === item.name,
       )
       const sink = reservation ? boundedCollection(output.sink, reservation.bytes / 2) : output.sink
-      const encoder = await item.create(abortableSink(sink, signal), {
+      const encoder = await (writer ?? item.create)(abortableSink(sink, signal), {
         ...item.encoding,
         limits,
         runtime,
@@ -714,13 +751,23 @@ const run = async <Input, Output extends Uint8Array>(
       color?.provenance === 'container-signaled' &&
       (icc || canvasColorSpace(color) !== 'srgb')
     const limit = Math.min(maxBatchBytes, limits.maxDecodedBytes)
-    const groups = batches(
-      entries
-        .filter((entry) => !separateColor || entry.format === 'png')
-        .map((entry) => planVariant(context, decoder, orientation, entry, !!icc)),
-      !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive),
-      limit,
-    )
+    const native = entries
+      .filter((entry) => !separateColor || entry.format === 'png')
+      .map((entry) => planVariant(context, decoder, orientation, entry, !!icc, !!layout))
+    const multi =
+      !!decoder[decodeScales] || (codec.format === 'jpeg' && decoder.capabilities.progressive)
+    const groups =
+      layout && maxWorkingBytes !== undefined
+        ? budgetPasses(
+            native,
+            layout,
+            orientation,
+            maxWorkingBytes,
+            multi,
+            limit,
+            !!options[managedWriter],
+          )
+        : batches(native, multi, limit)
     const nativePasses = groups.length
     const web = separateColor ? await open(webFormat) : undefined
     if (web) {
@@ -734,10 +781,7 @@ const run = async <Input, Output extends Uint8Array>(
       if (converted[0]) converted[0].reason = 'color'
       groups.push(...converted)
     }
-    const passes =
-      layout && maxWorkingBytes !== undefined
-        ? budgetPasses(groups, layout, orientation, maxWorkingBytes)
-        : groups
+    const passes = groups
     const plan = explain ? passes.map(describe) : []
     const results: Record<string, Output | undefined> = Object.create(null)
     throwIfAborted(signal)

@@ -47,21 +47,11 @@ export class RawOutput {
   ) {
     if (!isConvertiblePixelFormat(format))
       throw unsupportedOperation('Use an explicit pixel conversion before raw output')
+    const inputFormat = format
     if (this.format === 'rgba8' && format !== 'rgba8') {
       if (format.endsWith('f32'))
         throw invalidInput('Use convertPixelFormat with a range for float input')
-      const hasAlpha = pixelStorage(format).channels === 4
-      blocks = convertPixelBlocks(
-        blocks,
-        format,
-        { format: 'rgba8', ...(!hasAlpha && { alpha: 1 }) },
-        options,
-        sampleBitDepths,
-        (format === 'gray8' || format === 'rgb8') &&
-          (sampleBitDepths === undefined || sampleBitDepths.every((depth) => depth === 8)),
-      )
       format = 'rgba8'
-      sampleBitDepths = undefined
       colorSemantics = convertedPixelColorSemantics(colorSemantics, format)
     }
     const { channels, bytesPerSample } = pixelStorage(format)
@@ -69,8 +59,24 @@ export class RawOutput {
     validateImageDimensions(width, height, 1, limits, bpp)
     const stride = width * bpp
     const data = new Uint8Array(stride * height)
+    if (format !== inputFormat) {
+      // Write full-range byte conversions into their final rows after checking the output limit.
+      const hasAlpha = pixelStorage(inputFormat).channels === 4
+      blocks = convertPixelBlocks(
+        blocks,
+        inputFormat,
+        { format: 'rgba8', ...(!hasAlpha && { alpha: 1 }) },
+        options,
+        sampleBitDepths,
+        (inputFormat === 'gray8' || inputFormat === 'rgb8') &&
+          (sampleBitDepths === undefined || sampleBitDepths.every((depth) => depth === 8)) &&
+          data,
+      )
+      sampleBitDepths = undefined
+    }
     for await (const block of orderedPixelBlocks(blocks, width, height, format, options.signal)) {
       try {
+        if (block.data.buffer === data.buffer) continue
         if (block.stride === stride)
           data.set(block.data.subarray(0, block.height * stride), block.y * stride)
         else

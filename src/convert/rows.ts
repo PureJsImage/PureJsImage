@@ -1,5 +1,9 @@
 import type { EncodeRequest, ImageEncoder } from '../codec.ts'
 import { type PixelBlock, pixelStorage } from '../pixel.ts'
+import { change } from './report.ts'
+
+export const precisionLoss = (bits: number, kept: number) =>
+  change('PRECISION_REDUCED', `${bits} bits for each sample became ${kept}.`)
 
 /** What the final pixels look like, collected while they are written. */
 export class SeenRows {

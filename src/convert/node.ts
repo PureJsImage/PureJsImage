@@ -80,10 +80,13 @@ export function convert(
 export function convertMany<K extends string>(
   input: ConvertInput<ImageInput>,
   recipes: Readonly<Record<K, ConvertRecipe>>,
-  options?: Omit<ConvertOptions, 'maxManagedBytes'>,
+  options?: ConvertOptions,
 ): Promise<Readonly<Record<K, ConvertResult>>> {
   return entry.convertMany(input, recipes, options)
 }
+
+/** Plan the named passes and peak memory of one conversion. */
+export const explainConvertMany = entry.explainConvertMany
 
 /** Tell what `convert` would do, without decoding pixels. */
 export function explainConvert(

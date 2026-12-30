@@ -50,6 +50,15 @@ export interface Program {
 }
 
 export type ChangeCode =
+  | 'RESIZED'
+  | 'LOSSY_ENCODING'
+  | 'COLOR_CONVERTED'
+  | 'HDR_TO_SDR'
+  | 'MOTION_DROPPED'
+  | 'AUDIO_DROPPED'
+  | 'TIMING_ROUNDED'
+  | 'LAYERS_MERGED'
+  | 'TYPE_MISMATCH'
   | 'VALUES_TO_COLORS'
   | 'PRECISION_REDUCED'
   | 'ALPHA_FLATTENED'
@@ -71,9 +80,16 @@ export type ChangeCode =
   | 'MISSING_SAMPLES'
   | 'SOURCE_SHORTENED'
 
+export type ChangeValue = string | number | Readonly<Record<string, string | number | boolean>>
+
 /** Something that the output no longer carries, or that was decided for the caller. */
 export interface Change {
   readonly code: ChangeCode
+  readonly loss?: 'none' | 'size' | 'pixels' | 'color' | 'alpha' | 'time' | 'pictures' | 'metadata'
+  readonly from?: ChangeValue
+  readonly to?: ChangeValue
+  readonly because?: string
+  readonly possible?: true
   /** One plain sentence with the numbers in it. */
   readonly message: string
 }

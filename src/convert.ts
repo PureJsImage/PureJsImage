@@ -2,8 +2,14 @@ import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
 import { canvasBackground, formatColorSemantics } from './canvas-color.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { invalidInput, unsupportedOperation } from './errors.ts'
-import { type PixelBlock, type PixelFormat, pixelStorage } from './pixel.ts'
+import { invalidInput, rejectInput, rejectOperation } from './errors.ts'
+import {
+  type PixelBlock,
+  type PixelFormat,
+  pixelStorage,
+  pixelView,
+  shortPixelRows,
+} from './pixel.ts'
 
 export const rawFormats = [
   'gray8',
@@ -43,7 +49,7 @@ export const isConvertiblePixelFormat = (format: PixelFormat): format is Convert
 
 const validateBackground = (value: string): void => {
   if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
-    throw invalidInput('Pixel conversion background must be #RRGGBB')
+    rejectInput('Pixel conversion background must be #RRGGBB')
   }
 }
 
@@ -51,7 +57,7 @@ export const validateConvertPixelFormatOptions = (
   options: Readonly<ConvertPixelFormatOptions>,
 ): void => {
   if (!isConvertiblePixelFormat(options.format)) {
-    throw invalidInput(`Pixel conversion output format ${options.format} is unsupported`)
+    rejectInput(`Pixel conversion output format ${options.format} is unsupported`)
   }
   if (
     options.range !== undefined &&
@@ -59,13 +65,13 @@ export const validateConvertPixelFormatOptions = (
       !Number.isFinite(options.range.maximum) ||
       options.range.minimum >= options.range.maximum)
   ) {
-    throw invalidInput('Pixel conversion range must contain increasing finite endpoints')
+    rejectInput('Pixel conversion range must contain increasing finite endpoints')
   }
   if (
     options.alpha !== undefined &&
     (!Number.isFinite(options.alpha) || options.alpha < 0 || options.alpha > 1)
   ) {
-    throw invalidInput('Pixel conversion alpha must be from 0 through 1')
+    rejectInput('Pixel conversion alpha must be from 0 through 1')
   }
   if (options.alphaRemoval?.mode === 'background')
     validateBackground(options.alphaRemoval.background)
@@ -99,11 +105,24 @@ export const convertedPixelColorSemantics = (
   outputFormat: PixelFormat,
 ): PixelColorSemantics | undefined => {
   if (semantics?.alpha === 'premultiplied') {
-    throw unsupportedOperation(
-      'Pixel format conversion does not support explicitly premultiplied alpha input',
-    )
+    rejectOperation('Pixel format conversion does not support explicitly premultiplied alpha input')
   }
   return formatColorSemantics(semantics, outputFormat)
+}
+
+// Replace the next red byte with opaque alpha. Read just three bytes
+// for the final pixel so the word reads never cross a row boundary.
+const expandRgbRow = (
+  rgb: DataView,
+  rgba: DataView,
+  start: number,
+  bytes: number,
+  dst: number,
+): void => {
+  const last = start + bytes - 3
+  for (let i = start; i < last; i += 3, dst += 4) rgba.setUint32(dst, rgb.getUint32(i) | 255)
+  rgba.setUint16(dst, rgb.getUint16(last))
+  rgba.setUint16(dst + 2, (rgb.getUint8(last + 2) << 8) | 255)
 }
 
 export const convertPixelBlocks = async function* (
@@ -112,35 +131,36 @@ export const convertPixelBlocks = async function* (
   options: Readonly<ConvertPixelFormatOptions>,
   abort: Readonly<AbortOptions> = {},
   sampleBitDepths?: readonly number[],
-  byteAlpha = false,
+  byteAlpha: boolean | Uint8Array = false,
   canvasColor?: PixelColorSemantics,
   observed?: { transparent: boolean },
 ): AsyncGenerator<PixelBlock> {
   validateConvertPixelFormatOptions(options)
   if (!isConvertiblePixelFormat(inputFormat)) {
-    throw unsupportedOperation(`Pixel conversion does not support ${inputFormat} input`)
+    rejectOperation(`Pixel conversion does not support ${inputFormat} input`)
   }
+  const destination = typeof byteAlpha === 'object' ? byteAlpha : undefined
   const input = pixelStorage(inputFormat)
   const output = pixelStorage(options.format)
   const inputFloat = input.sampleType === 'floating-point'
   const outputFloat = output.sampleType === 'floating-point'
   if (outputFloat) {
-    throw unsupportedOperation('Pixel conversion does not currently produce float output')
+    rejectOperation('Pixel conversion does not currently produce float output')
   }
   if (inputFloat && options.range === undefined) {
-    throw invalidInput('Float pixel conversion requires an explicit finite range')
+    rejectInput('Float pixel conversion requires an explicit finite range')
   }
   if (!inputFloat && options.range !== undefined) {
-    throw invalidInput('Pixel conversion range is only supported for float input')
+    rejectInput('Pixel conversion range is only supported for float input')
   }
   if (input.channels > 1 && output.channels === 1) {
-    throw unsupportedOperation('RGB to grayscale conversion requires an explicit color conversion')
+    rejectOperation('RGB to grayscale conversion requires an explicit color conversion')
   }
   if (input.channels < output.channels && output.channels === 4 && options.alpha === undefined) {
-    throw invalidInput('Adding an alpha channel requires an explicit normalized alpha value')
+    rejectInput('Adding an alpha channel requires an explicit normalized alpha value')
   }
   if (input.channels === 4 && output.channels < 4 && options.alphaRemoval === undefined) {
-    throw invalidInput('Removing alpha requires an explicit background or discard policy')
+    rejectInput('Removing alpha requires an explicit background or discard policy')
   }
   const inputMaximum = inputFloat ? 1 : sampleMaximum(inputFormat)
   const inputMaxima = new Float64Array(input.channels)
@@ -168,8 +188,7 @@ export const convertPixelBlocks = async function* (
       if (
         block.format !== inputFormat ||
         block.height < 1 ||
-        block.stride < inputRowBytes ||
-        block.data.byteLength < block.stride * (block.height - 1) + inputRowBytes
+        shortPixelRows(block, inputRowBytes)
       ) {
         throw invalidInput('Pixel conversion received an invalid pixel block')
       }
@@ -180,15 +199,32 @@ export const convertPixelBlocks = async function* (
         byteAlpha || observed ? Math.max(1, Math.floor(65536 / stride)) : block.height
       for (let firstRow = 0; firstRow < block.height; firstRow += capacity) {
         const height = Math.min(capacity, block.height - firstRow)
-        const data = new Uint8Array(stride * height)
+        const offset = (block.y + firstRow) * stride
+        const data =
+          destination?.subarray(offset, offset + stride * height) ?? new Uint8Array(stride * height)
 
         if (byteAlpha) {
           // Full-range byte formats only. The executor skips identity conversions.
           const source = block.data
           const alpha = Math.round((options.alpha ?? 1) * 255)
+          const expand =
+            destination &&
+            inputFormat === 'rgb8' &&
+            options.format === 'rgba8' &&
+            alpha === 255 &&
+            !backgroundValues &&
+            block.width > 0 &&
+            data.length === stride * height
+          const rgb = expand && pixelView(source)
+          const rgba = expand && pixelView(data)
           for (let y = 0, dst = 0; y < height; y++) {
             throwIfAborted(abort.signal)
             const start = (y + firstRow) * block.stride
+            if (rgb && rgba) {
+              expandRgbRow(rgb, rgba, start, inputRowBytes, dst)
+              dst += stride
+              continue
+            }
             for (let i = start; i < start + inputRowBytes; i += inputBytesPerPixel) {
               if (inputBytesPerPixel === 1) {
                 const v = Number(source[i])
@@ -211,7 +247,7 @@ export const convertPixelBlocks = async function* (
             }
           }
         } else {
-          const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+          const view = pixelView(block.data)
           for (let row = 0; row < height; row += 1) {
             throwIfAborted(abort.signal)
             for (let x = 0; x < block.width; x += 1) {

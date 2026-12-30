@@ -8,6 +8,7 @@ import type {
   PreservedMetadata,
 } from '../codec.ts'
 import { invalidInput } from '../errors.ts'
+import { clearPadding } from '../execution-plan-contract.ts'
 import { type ImageLimits, validateImageDimensions } from '../limits.ts'
 import type { ImageSink } from '../sink.ts'
 import type { ImageSource } from '../source.ts'
@@ -103,7 +104,9 @@ export const createWebpEncoder = async (
     request.metadata,
     kernel,
     lowMemory,
-    effort === 6,
+    effort ?? 4,
+    0,
+    !!options && typeof options === 'object' && clearPadding in options,
   )
 }
 

@@ -1601,6 +1601,83 @@ describe('Rust/WASM JPEG accelerator', () => {
     }
   })
 
+  it('checks both JPEG writers at every quality, including SIMD rounding near a half', async () => {
+    const width = 33
+    const height = 23
+    const photo = await decodeInput(
+      jpegCodec,
+      await readFile(new URL('../examples/migrations/playground/sample.jpg', import.meta.url)),
+      { x: 640, y: 400, width, height },
+    )
+    const screen = Uint8Array.from(photo, (_, index) => {
+      const pixel = Math.floor(index / 3)
+      return pixel % width < 13 || Math.floor(pixel / width) % 6 === 0
+        ? 255
+        : ([41, 89, 157][index % 3] ?? 0)
+    })
+    const gray = Uint8Array.from({ length: width * height }, (_, i) => (i % 8 === 0 ? 136 : 128))
+    const scalar = await instantiateArtifact(scalarEncoderArtifactUrl)
+    const simd = await instantiateArtifact(simdEncoderArtifactUrl)
+    const writer = (loaders: Parameters<typeof createWasmJpegAcceleratorWithLoaders>[0]) =>
+      createWasmJpegAcceleratorWithLoaders(loaders, { minimumEncodePixels: 1 }).accelerate(
+        jpegCodec,
+      )
+    const exact = writer({ encoder: async () => scalar })
+    const fast = writer({ simdEncoder: async () => simd })
+    const coefficients = async (bytes: Uint8Array) => {
+      const jpeg = await parseJpegCoefficientImage(
+        new MemorySource(bytes),
+        defaultImageLimits,
+        65536,
+      )
+      if (!jpeg) throw new Error('Missing JPEG coefficients')
+      return jpeg.components.flatMap((component) => Array.from(component.coefficients))
+    }
+    for (const [data, format, chromaSubsampling] of [
+      [photo, 'rgb8', '420'],
+      [photo, 'rgb8', '444'],
+      [screen, 'rgb8', '420'],
+      [screen, 'rgb8', '444'],
+      [gray, 'gray8', '444'],
+    ] as const) {
+      const encode = async (codec: ImageCodec, quality: number) => {
+        const sink = new Uint8ArraySink()
+        const encoder = await codec.createEncoder?.(sink, {
+          width,
+          height,
+          pixelFormat: format,
+          options: { quality, chromaSubsampling },
+        })
+        if (!encoder) throw new Error('Missing JPEG encoder')
+        await encoder.write({
+          data,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          format,
+          stride: width * (format === 'gray8' ? 1 : 3),
+        })
+        await encoder.finish()
+        return sink.toUint8Array()
+      }
+      for (let quality = 1; quality <= 100; quality++) {
+        const reference = await encode(jpegCodec, quality)
+        expect(Buffer.from(await encode(exact, quality)).equals(reference)).toBe(true)
+        const encoded = await encode(fast, quality)
+        if (Buffer.from(encoded).equals(reference)) continue
+        // SIMD computes the AAN transform in binary32. Rechecking ties in
+        // binary64 cannot recover bits already lost before quantization.
+        const a = await coefficients(reference)
+        const b = await coefficients(encoded)
+        expect(a.length).toBe(b.length)
+        expect(a.every((value, i) => Math.abs(value - (b[i] ?? NaN)) <= 1)).toBe(true)
+      }
+    }
+    for (const instance of [scalar, simd])
+      expect(numberExport(instance, 'jpeg_encoder_output_length')()).toBeGreaterThan(0)
+  })
+
   it.each([
     // The DC product rounds to +/-0.5 in binary32 for all three divisors.
     // In binary64 its magnitude falls below, exactly on, or above that tie.

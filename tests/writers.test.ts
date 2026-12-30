@@ -24,6 +24,7 @@ import { type ImageSink, Uint8ArraySink } from '../src/sink.ts'
 import { MemorySource } from '../src/source.ts'
 import { webSink } from '../src/streams.ts'
 import { mapEntries, zipEntries } from '../src/writers/entries.ts'
+import { isGeographicEpsg } from '../src/writers/epsg-geographic.ts'
 import { folderEntries } from '../src/writers/folder.ts'
 import { createEntryWriter, createSampleWriter, writeTiles } from '../src/writers/index.ts'
 import { fraction } from '../src/writers/tiff-file.ts'
@@ -89,6 +90,20 @@ async function planeOf(
 }
 
 describe('writers that keep values', () => {
+  it('separates EPSG ranges at a gap and includes the last range', () => {
+    expect([3818, 3819, 3821, 3822, 3823, 4326, 3857, 20046, 20047].map(isGeographicEpsg)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+    ])
+  })
+
   // rasterio, tifffile, zarr and ome-types read these exact bytes: tests/writers-oracle/read.py.
   it.each(cases)('$name has the bytes that other software read back', async (item) => {
     const files = await writeCase(item)

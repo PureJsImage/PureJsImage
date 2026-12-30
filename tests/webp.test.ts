@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-
 import { webpCodec } from '../src/codecs/webp.ts'
+import { boundedWebpInput } from '../src/codecs/webp-input.ts'
 import { defaultImageLimits } from '../src/limits.ts'
 import { MemorySource } from '../src/source.ts'
 import { channelSwappingRgbProfile } from './icc-fixtures.ts'
@@ -120,6 +120,146 @@ const expectPixelClose = (
 }
 
 describe('WebP codec', () => {
+  it('matches libwebp across flat blocks and filtered edges', async () => {
+    const width = 113
+    const height = 79
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const x = Math.floor(i / 3) % width
+      return x < 64 ? 126 + (x >> 4) : (i * 71) & 255
+    })
+    const file = await sharp(data, { raw: { width, height, channels: 3 } })
+      .webp({ quality: 65 })
+      .toBuffer()
+    const expected = await sharp(file).ensureAlpha().raw().toBuffer()
+    const result = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(result.data).equals(expected)).toBe(true)
+  })
+
+  it('matches libwebp on small horizontal and vertical steps across VP8 blocks', async () => {
+    const width = 97
+    const height = 65
+    const data = Buffer.alloc(width * height * 3)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 3
+        data[i] = 80 + (x >> 2) + (y >> 4)
+        data[i + 1] = 120 + (y >> 2) - (x >> 4)
+        data[i + 2] = (x + y) % 23 === 0 ? 250 : 90
+      }
+    }
+    const input = await sharp(data, { raw: { width, height, channels: 3 } })
+      .webp({ quality: 42 })
+      .toBuffer()
+    const actual = await (await Image.open(input)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data).equals(await sharp(input).ensureAlpha().raw().toBuffer())).toBe(
+      true,
+    )
+  })
+
+  it('bounds still VP8, VP8L and alpha input and keeps the decoder limits', async () => {
+    for (const data of [lossy, lossless, lossyRawAlpha, lossyCompressedAlpha]) {
+      const { decoder, bytes } = await boundedWebpInput(data, defaultImageLimits)
+      expect(bytes).toBeGreaterThan(data.byteLength)
+      const rows: Uint8Array[] = []
+      for await (const block of decoder.decode()) rows.push(Uint8Array.from(block.data))
+      expect(Buffer.concat(rows).equals(await sharp(data).ensureAlpha().raw().toBuffer())).toBe(
+        true,
+      )
+    }
+    await expect(
+      boundedWebpInput(lossy, { ...defaultImageLimits, maxWidth: 1 }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const plan = await boundedWebpInput(lossless, { ...defaultImageLimits, maxWebpHuffmanBytes: 1 })
+    await expect(plan.decoder.decode()[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    const extended = Uint8Array.from(lossyRawAlpha)
+    extended[20] = 0x12
+    await expect(boundedWebpInput(extended, defaultImageLimits)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  })
+
+  it('stops short RGB runs at each change of prefix group and at the row end', async () => {
+    // 17 by 5 pixels. Alternating 4 by 4 tiles use different red codes.
+    const file = Buffer.from(
+      'UklGRlAAAABXRUJQVlA4TEMAAAAvEAABEIQDBBSgAP0vgKoH+L/A/gFT2lyAA/x/QP+AKW0uAKozVjgXjI5axRyiOmOFc8HoqFXMIaozVjgXjI5axRwCAA==',
+      'base64',
+    )
+    const expected = await sharp(file).ensureAlpha().raw().toBuffer()
+    const { decoder } = await boundedWebpInput(file, defaultImageLimits)
+    let rows = 0
+    for await (const block of decoder.decode()) {
+      expect(Buffer.from(block.data)).toEqual(expected.subarray(rows * 68, (rows + 1) * 68))
+      rows++
+    }
+    expect(rows).toBe(5)
+  })
+
+  // Signed color multipliers, changing prefix groups and a one-pixel final tile.
+  it.each([
+    [
+      7,
+      'UklGRmAAAABXRUJQVlA4TFMAAAAvEAABEB10tfld6X8BAj0oQAH6XwDCAQIKUID+F0DVA/xfYP+AKW0uwAH+P6B/wJQ2FwDVGSucC0ZHrWIOUZ2xwrlgdNQq5hDVGSucC0ZHrWIOAQA=',
+    ],
+    [
+      12,
+      'UklGRmAAAABXRUJQVlA4TFMAAAAvEAABEB10tfld6X8BAmUoQAH6XwDCAQIKUID+F0DVA/xfYP+AKW0uwAH+P6B/wJQ2FwDVGSucC0ZHrWIOUZ2xwrlgdNQq5hDVGSucC0ZHrWIOAQA=',
+    ],
+    [
+      13,
+      'UklGRmAAAABXRUJQVlA4TFMAAAAvEAABEB10tfld6X8BAm0oQAH6XwDCAQIKUID+F0DVA/xfYP+AKW0uwAH+P6B/wJQ2FwDVGSucC0ZHrWIOUZ2xwrlgdNQq5hDVGSucC0ZHrWIOAQA=',
+    ],
+  ])('restores packed channels with predictor %i', async (_, encoded) => {
+    const file = Buffer.from(encoded, 'base64')
+    const expected = await sharp(file).ensureAlpha().raw().toBuffer()
+    const actual = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data)).toEqual(expected)
+  })
+
+  it('uses restored signed red before adding green to both channels', async () => {
+    // Color multipliers 43, -85 and -7, followed by inverse subtract green.
+    const file = Buffer.from(
+      'UklGRlgAAABXRUJQVlA4TEsAAAAvEAABEB10tfld6X8BCAcIKEAB+l8AVQ/wf4H9A6a0uQAH+P+A/gFT2lwAVGescC4YHbWKOUR1xgrngtFRq5hDVGescC4YHbWKOQQA',
+      'base64',
+    )
+    const actual = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
+  })
+
+  it('updates the two-entry WebP cache between short RGB codes', async () => {
+    // Codes 0, 1, 280 and 281 are all two bits long. Include an empty cache hit.
+    const file = Buffer.from(
+      'UklGRjwAAABXRUJQVlA4TC8AAAAvEMAAEAaBAMF/ewAP0L9Afv8LAEKn7E2G5yCNyidkzQ5nqA1Cp+xNhucgjconZAA=',
+      'base64',
+    )
+    const actual = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(actual.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
+  })
+
+  it('decodes packed RGB literals and checks the last VP8L code against the chunk end', async () => {
+    const width = 37
+    const height = 19
+    let seed = 4347
+    const pixels = Buffer.alloc(width * height * 3)
+    for (let i = 0; i < pixels.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      pixels[i] = seed >>> 24
+    }
+    const file = await sharp(pixels, { raw: { width, height, channels: 3 } })
+      .webp({ lossless: true })
+      .toBuffer()
+    const result = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+    expect(Buffer.from(result.data)).toEqual(await sharp(file).ensureAlpha().raw().toBuffer())
+
+    const offset = webpChunkOffset(file, 'VP8L')
+    const length = file.readUInt32LE(offset + 4) - 1
+    const payload = file.subarray(offset + 8, offset + 8 + length)
+    const cut = Buffer.concat([file.subarray(0, offset), riffChunk('VP8L', payload)])
+    cut.writeUInt32LE(cut.length - 8, 4)
+    await expect((await Image.open(cut)).toRaw()).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
   // Both 3x2 fixtures use a constant spatial map selecting group 1. Each of
   // groups 0 and 1 has a two-symbol green tree, with four singleton trees.
   it.each([
@@ -175,6 +315,13 @@ describe('WebP codec', () => {
     await expect(raw.toRaw()).resolves.toMatchObject({ width: 3, height: 2 })
   })
 
+  it('reports opaque rows only for VP8 without an alpha chunk', async () => {
+    for (const input of [lossy, lossyRawAlpha, lossyCompressedAlpha, lossless]) {
+      const decoder = await webpCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+      expect(decoder?.opaqueRgba8).toBe(input === lossy)
+    }
+  })
+
   it('releases lossy macroblock rows and lossless scanlines as decoding advances', async () => {
     const lossyDecoder = await webpCodec.createDecoder?.(
       new MemorySource(lossy),
@@ -196,6 +343,31 @@ describe('WebP codec', () => {
       losslessRows += block.height
     }
     expect(losslessRows).toBe(193)
+  })
+
+  it('reuses released VP8L rows without overwriting a retained row', async () => {
+    const { decoder } = await boundedWebpInput(lossless, defaultImageLimits)
+    const rows = decoder.decode({ x: 3, y: 2, width: 23, height: 4 })[Symbol.asyncIterator]()
+    const next = async () => {
+      const row = await rows.next()
+      if (row.done) throw new Error('Missing WebP row')
+      return row.value
+    }
+    const first = await next()
+    first.release?.()
+    const retained = await next()
+    expect(retained.data.buffer).toBe(first.data.buffer)
+    const saved = retained.data.slice()
+    first.release?.()
+    const third = await next()
+    expect(third.data.buffer).not.toBe(retained.data.buffer)
+    third.release?.()
+    const fourth = await next()
+    expect(fourth.data.buffer).toBe(third.data.buffer)
+    expect(retained.data).toEqual(saved)
+    retained.release?.()
+    fourth.release?.()
+    expect((await rows.next()).done).toBe(true)
   })
 
   it('converts an ICCP RGB profile to sRGB and preserves alpha', async () => {
@@ -572,11 +744,12 @@ describe('WebP codec', () => {
   })
 
   it.each([
+    { input: lossless, region: { x: 3, y: 1, width: 17, height: 2 } },
     { input: lossy, region: { x: 0, y: 14, width: 32, height: 7 } },
     { input: lossy, region: { x: 5, y: 14, width: 19, height: 7 } },
     { input: lossyRawAlpha, region: { x: 1, y: 1, width: 2, height: 1 } },
     { input: lossyCompressedAlpha, region: { x: 3, y: 15, width: 11, height: 3 } },
-  ])('emits exact RGBA rows for a lossy region %#', async ({ input, region }) => {
+  ])('emits exact RGBA rows for a WebP region %#', async ({ input, region }) => {
     const full = PNG.sync.read(await (await Image.open(input)).png().toBuffer())
     const decoder = await webpCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
     if (!decoder) throw new Error('WebP decoder is unavailable')

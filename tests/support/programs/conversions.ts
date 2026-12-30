@@ -279,7 +279,10 @@ async function samePicture(
     if (!(white > black)) return [...problems, `the values ${black} to ${white} are not a range`]
     wanted = wanted.map((v) => Math.max(0, Math.min(255, ((v - black) / (white - black)) * 255)))
   }
-  const [signed, size] = allowed[output]
+  const [average, size] = allowed[output]
+  // Lossy WebP cannot store 36 of the 256 gray levels. A 16-bit gray of 117.3
+  // is stored as 116, and a single pixel cannot average that.
+  const signed = output === 'webp' && item.size === 'one pixel' ? 1.5 : average
   let [sum, total] = [0, 0]
   for (const [i, want] of wanted.entries()) {
     const error = (got[i] ?? 0) - want

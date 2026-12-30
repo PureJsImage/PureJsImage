@@ -66,6 +66,9 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
       )
     const { data, damage } = await read(codec, half, 'partial')
     const rows = damage?.rows ?? 0
+    await expect(read(codec, half, true)).rejects.toMatchObject({
+      details: { suggested: { tolerantDecoding: 'partial' }, rows, height: 64 },
+    })
     expect(rows).toBeGreaterThan(8)
     expect(rows).toBeLessThan(48)
     expect(rows % 8).toBe(0)
@@ -154,6 +157,13 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
     await expect(read(codec, bytes, true)).rejects.toThrow(
       'Set "tolerantDecoding" to "partial" to open the picture without its color profile.',
     )
+    await expect(read(codec, bytes, true)).rejects.toMatchObject({
+      details: { suggested: { tolerantDecoding: 'partial' } },
+    })
+    const start = (positions(bytes, 0xda)[0] ?? 0) + 20
+    await expect(read(codec, bytes.subarray(0, start), true)).rejects.toThrow(
+      /^JPEG entropy data is truncated$/u,
+    )
     const { data, damage } = await read(codec, bytes, 'partial')
     expect(data).toEqual(good)
     expect(damage?.message).toBe(
@@ -167,6 +177,9 @@ describe.each(decoders)('a damaged JPEG in %s', (_, codec) => {
 
   it('refuses a file without a single readable row', async () => {
     const start = (positions(whole, 0xda)[0] ?? 0) + 20
+    await expect(read(codec, whole.subarray(0, start), true)).rejects.not.toHaveProperty(
+      'details.suggested',
+    )
     await expect(read(codec, whole.subarray(0, start), 'partial')).rejects.toThrow(
       /^JPEG entropy data is truncated$/u,
     )

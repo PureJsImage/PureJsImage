@@ -41,6 +41,7 @@ import {
 import { problems, problemUrl } from '../docs-astro/src/data/troubleshooting/index.ts'
 import { syntheticAnimatedGif, syntheticPhotoPng } from '../tests/helpers/animated-fixtures.ts'
 import { textFontFixture } from '../tests/text-font-fixture.ts'
+import { guidePrograms } from './package-guides.ts'
 
 const root = resolve(import.meta.dirname, '..')
 if (!existsSync(join(root, 'dist/index.js'))) throw new Error('Run npm run build first')
@@ -142,6 +143,55 @@ try {
       if (!statSync(join(cwd, name)).size) throw new Error(`${label} wrote an empty ${name}`)
     return { cwd, stdout: result.stdout, stderr: result.stderr }
   }
+  const uploads = readFileSync(join(root, 'docs/uploads.md'), 'utf8')
+  const [handler] = guidePrograms('uploads', uploads)
+  if (!handler) throw new Error('Missing upload example')
+  inputs.set('geyser.jpg', readFileSync(join(root, 'benchmark/agent-tasks/inputs/geyser.jpg')))
+  inputs.set('retry.gif', syntheticAnimatedGif())
+  const uploadResult = run(
+    handler.name,
+    `${handler.code}
+import assert from 'node:assert/strict'
+await assert.rejects(upload('retry.gif'), {
+  code: 'UNSUPPORTED_OPERATION'
+})
+const retry = await upload('retry.gif', true)
+for (const file of Object.values(retry)) {
+  assert.equal(file.source.kind, 'animation')
+  assert.ok(file.checks.some(check => check.name === 'decodes' && check.ok))
+}`,
+    true,
+  )
+  const [ordinary, stream, fast] = guidePrograms(
+    'image-memory',
+    readFileSync(join(root, 'docs/image-memory.md'), 'utf8'),
+  )
+  if (!ordinary || !stream || !fast) throw new Error('Missing memory guide example')
+  const streamed = run(stream.name, stream.code, true)
+  if (streamed.stdout.trim() !== '800 533') throw new Error(streamed.stdout)
+  const baseline = run(ordinary.name, ordinary.code, true)
+  const accelerated = run(fast.name, fast.code, true)
+  const jpeg = readFileSync(join(baseline.cwd, 'ordinary.jpg'))
+  if (!jpeg.equals(readFileSync(join(accelerated.cwd, 'fast.jpg'))))
+    throw new Error('Unexpected accelerated JPEG bytes')
+  const svg = guidePrograms('convert', readFileSync(join(root, 'docs/convert.md'), 'utf8')).find(
+    (program) => program.code.includes('rasterizeSvg'),
+  )
+  if (!svg || run(svg.name, svg.code, true).stdout.trim() !== '8')
+    throw new Error('Expected an 8 pixel wide rasterized SVG')
+  inputs.delete('geyser.jpg')
+  inputs.delete('retry.gif')
+  const [picture] = guidePrograms(
+    'main-picture',
+    readFileSync(join(root, 'docs/main-picture.md'), 'utf8'),
+  )
+  if (!picture) throw new Error('Missing frame example')
+  inputs.set('logo.png', readFileSync(join(root, 'tests/fixtures/apng/valid/rgba_8bit.png')))
+  const still = run(picture.name, picture.code, true)
+  inputs.delete('logo.png')
+  if (still.stdout.trim() !== '4 4') throw new Error(`Unexpected frame size: ${still.stdout}`)
+  if (uploadResult.stdout.trim() !== 'thumb 320 213 true\ncard 800 533 true\npage 1600 1067 true')
+    throw new Error(`Unexpected upload results: ${uploadResult.stdout}`)
   // The GSF examples, including the unreleased readScientificValue() page, read this scan.
   inputs.set(
     'hela-z.gsf',

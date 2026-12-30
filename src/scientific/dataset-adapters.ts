@@ -218,27 +218,106 @@ const channelMetadata = (channel: RasterChannelInfo): ScientificMetadataObject =
   Object.freeze({ samplesPerPixel: channel.samplesPerPixel, ...channelEntry(channel) })
 
 const legacyMetadata = (dataset: MultidimensionalRasterDataset): ScientificMetadataObject => {
-  const compatibility: ScientificMetadataObject = Object.freeze({
+  const compatibility: Record<string, ScientificMetadataValue> = {
     schemaVersion: 1,
     dimensionOrder: dataset.dimensionOrder,
     channels: Object.freeze(dataset.channels.map(channelMetadata)),
     ...(dataset.metadata === undefined ? {} : { sourceMetadata: stringMetadata(dataset.metadata) }),
-    ...(dataset.physicalSizeX === undefined
-      ? {}
-      : { physicalSizeX: physicalMetadata(dataset.physicalSizeX) }),
-    ...(dataset.physicalSizeY === undefined
-      ? {}
-      : { physicalSizeY: physicalMetadata(dataset.physicalSizeY) }),
-    ...(dataset.physicalSizeZ === undefined
-      ? {}
-      : { physicalSizeZ: physicalMetadata(dataset.physicalSizeZ) }),
-    ...(dataset.originX === undefined ? {} : { originX: physicalMetadata(dataset.originX) }),
-    ...(dataset.originY === undefined ? {} : { originY: physicalMetadata(dataset.originY) }),
-    ...(dataset.originZ === undefined ? {} : { originZ: physicalMetadata(dataset.originZ) }),
-  })
+  }
+  for (const name of [
+    'physicalSizeX',
+    'physicalSizeY',
+    'physicalSizeZ',
+    'originX',
+    'originY',
+    'originZ',
+  ] as const) {
+    if (dataset[name] !== undefined) compatibility[name] = physicalMetadata(dataset[name])
+  }
   return Object.freeze({
-    [legacyMetadataKey]: compatibility,
+    [legacyMetadataKey]: Object.freeze(compatibility),
   })
+}
+
+function fixedShape(source: MultidimensionalRasterDataset) {
+  const sizeX = positiveDimension(source.sizeX, 'Fixed-axis sizeX')
+  const sizeY = positiveDimension(source.sizeY, 'Fixed-axis sizeY')
+  const sizeZ = positiveDimension(source.sizeZ, 'Fixed-axis sizeZ')
+  positiveDimension(source.sizeC, 'Fixed-axis sizeC')
+  const sizeT = positiveDimension(source.sizeT, 'Fixed-axis sizeT')
+  const model = channelModel(source)
+  return { sizeX, sizeY, sizeZ, sizeT, model }
+}
+
+function surfaceAxes(
+  source: MultidimensionalRasterDataset,
+  sizeX: number,
+  sizeY: number,
+  evidence: MultidimensionalRasterAdapterOptions['calibrationEvidence'],
+): ScientificAxisDescriptor[] {
+  return [
+    calibratedAxis(xAxisId, 'X', sizeX, source.physicalSizeX, source.originX, evidence?.x),
+    calibratedAxis(yAxisId, 'Y', sizeY, source.physicalSizeY, source.originY, evidence?.y),
+  ]
+}
+
+function xyRequest(
+  descriptor: NormalizedScientificDatasetDescriptor,
+  request: Readonly<ScientificPlaneReadRequest>,
+) {
+  const normalized = normalizeScientificPlaneReadRequest(descriptor, request)
+  if (normalized.displayAxes[0] !== xAxisId || normalized.displayAxes[1] !== yAxisId) {
+    throw unsupportedOperation('The fixed-axis adapter can display only the x/y plane')
+  }
+  return normalized
+}
+
+// A GSF field always has one scalar sample, two calibrated axes and one level.
+// Keep the same descriptor and request checks without the XYZCT adapter.
+export function surfaceDataset(
+  source: import('./formats/gsf.ts').GsfDataset,
+  options: Pick<MultidimensionalRasterAdapterOptions, 'calibrationEvidence'>,
+): ScientificDataset {
+  const { sizeX, sizeY } = fixedShape(source)
+  const unit = source.channels[0]?.unit
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: surfaceAxes(source, sizeX, sizeY, options.calibrationEvidence),
+    sampleType: source.sampleType,
+    components: [{ id: 'value', kind: 'scalar', ...(unit === undefined ? {} : { unit }) }],
+    metadata: legacyMetadata(source),
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [[xAxisId, yAxisId]] },
+    },
+  })
+  const counts = storageCounter()
+  return {
+    descriptor,
+    // The row layout lets a job read whole bands. Without it, a job reads far more often.
+    storage: { counts, plane: async () => source.storage?.({ z: 0, c: 0, t: 0 }) },
+    async *readPlane(request) {
+      const normalized = xyRequest(descriptor, request)
+      const legacyRequest: RasterPlaneRequest = {
+        z: 0,
+        c: 0,
+        t: 0,
+        resolutionLevel: 0,
+        counter: counts,
+        x: normalized.x,
+        y: normalized.y,
+        width: normalized.width,
+        height: normalized.height,
+        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
+      }
+      throwIfAborted(normalized.signal)
+      for await (const block of source.readPlane(legacyRequest)) {
+        throwIfAborted(normalized.signal)
+        yield block
+      }
+    },
+  }
 }
 
 class FixedAxisScientificDataset implements ScientificDataset {
@@ -253,32 +332,10 @@ class FixedAxisScientificDataset implements ScientificDataset {
     options: Readonly<MultidimensionalRasterAdapterOptions>,
   ) {
     this.source = source
-    const sizeX = positiveDimension(source.sizeX, 'Fixed-axis sizeX')
-    const sizeY = positiveDimension(source.sizeY, 'Fixed-axis sizeY')
-    const sizeZ = positiveDimension(source.sizeZ, 'Fixed-axis sizeZ')
-    positiveDimension(source.sizeC, 'Fixed-axis sizeC')
-    const sizeT = positiveDimension(source.sizeT, 'Fixed-axis sizeT')
-    const model = channelModel(source)
+    const { sizeX, sizeY, sizeZ, sizeT, model } = fixedShape(source)
     this.#samplesPerPixel = model.samplesPerPixel
     const semanticSingletonAxes = new Set(options.semanticSingletonAxes)
-    const axes: ScientificAxisDescriptor[] = [
-      calibratedAxis(
-        xAxisId,
-        'X',
-        sizeX,
-        source.physicalSizeX,
-        source.originX,
-        options.calibrationEvidence?.x,
-      ),
-      calibratedAxis(
-        yAxisId,
-        'Y',
-        sizeY,
-        source.physicalSizeY,
-        source.originY,
-        options.calibrationEvidence?.y,
-      ),
-    ]
+    const axes = surfaceAxes(source, sizeX, sizeY, options.calibrationEvidence)
     if (sizeZ > 1 || semanticSingletonAxes.has(zAxisId)) {
       axes.push(
         calibratedAxis(
@@ -366,10 +423,7 @@ class FixedAxisScientificDataset implements ScientificDataset {
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
-    const normalized = normalizeScientificPlaneReadRequest(this.descriptor, request)
-    if (normalized.displayAxes[0] !== xAxisId || normalized.displayAxes[1] !== yAxisId) {
-      throw unsupportedOperation('The fixed-axis adapter can display only the x/y plane')
-    }
+    const normalized = xyRequest(this.descriptor, request)
     const legacyRequest: RasterPlaneRequest = {
       ...this.#selection(normalized),
       ...(this.storage ? { counter: this.#counts } : {}),

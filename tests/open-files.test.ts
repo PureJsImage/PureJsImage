@@ -39,3 +39,35 @@ it('releases the input bytes of closed PDF pages and image views', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, ['--expose-gc', program])
   expect(stdout.trim()).toBe('')
 })
+
+it('releases the tables of a very wide resize', async () => {
+  const program = `
+    const { createImageLibrary } = await import(${JSON.stringify(new URL('../src/index.ts', import.meta.url).href)})
+    const { pngCodec } = await import(${JSON.stringify(new URL('../src/codecs/png.ts', import.meta.url).href)})
+    const images = createImageLibrary([pngCodec])
+    const resize = (from, to) =>
+      images
+        .fromRaw(new Uint8Array(from).fill(9), { width: from, height: 1, format: 'gray8' })
+        .resize({ width: to, height: 1, fit: 'fill' })
+        .png()
+        .toBuffer()
+    const held = async () => {
+      for (let i = 0; i < 5; i++) {
+        gc()
+        await new Promise((done) => setTimeout(done, 10))
+      }
+      return process.memoryUsage().arrayBuffers
+    }
+    for (let i = 0; i < 3; i++) await resize(300, 200)
+    const before = await held()
+    await resize(99_999, 67_999)
+    console.log((await held()) - before)`
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    '--expose-gc',
+    '--input-type=module',
+    '-e',
+    program,
+  ])
+  // The two tables of this row need more than 7 MB.
+  expect(Number(stdout)).toBeLessThan(1_000_000)
+})

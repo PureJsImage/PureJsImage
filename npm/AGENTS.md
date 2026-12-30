@@ -18,7 +18,7 @@ GWY, GSF, X3P, SUR, OPD, PLUX and [more](docs/index.md#scientific-formats).
 | [Read many files](docs/evidence.md) | `collectFolder` from `purejsimage/collect` |
 | [Find a copy or crop](docs/find-copies.md) | `locate`, `findCopies` from `purejsimage` |
 | [Compare files](docs/compare.md) | `findChanges` from `purejsimage/changes` |
-| [Resize](docs/convert.md) | `convert` from `purejsimage` |
+| [Resize](docs/convert.md), [uploads](docs/uploads.md) | `convert`, `convertMany` |
 | [Edit pixels or EXIF](docs/convert.md) | `createImageLibrary` from `purejsimage` |
 | [Measure objects](docs/blocks.md) | `openImage` from `purejsimage` |
 
@@ -49,7 +49,7 @@ On refusal before writing, retry once if `details.alternatives`
 offers `sink` with `sameOutput: true`. Otherwise stop, report `details.required` or the reason and ask.
 Ask before reducing size or quality. See `npx purejsimage convert --help`.
 
-- Request results together to read once. `runMany` takes a folder.
+- `runMany` takes a folder.
 - Browsers take File, Blob, Uint8Array or URL.
 - `convert` turns photos upright and never enlarges. `changes` lists what the new file lost. TIFF
   and NPY keep measured values.

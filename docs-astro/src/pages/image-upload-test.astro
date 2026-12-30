@@ -1,0 +1,123 @@
+---
+import { quickAnswer, uploadExamples } from '../data/upload/examples.ts'
+import SiteLayout from '../layouts/SiteLayout.astro'
+import { exampleCode } from '../scripts/upload-worker/program.ts'
+import { defaults, hosts } from '../scripts/upload-worker/settings.ts'
+import { highlightTypeScript } from '../utils/highlight-typescript.ts'
+import '../styles/upload.css'
+
+const title = 'Image upload test for JavaScript | PureJsImage'
+const description =
+  'Test an image upload in your browser. Check rotation, color and GPS removal, download verified web sizes and estimate memory for Workers and Lambda.'
+const canonical = 'https://purejsimage.com/image-upload-test/'
+---
+<SiteLayout {title} {description} {canonical} openGraph={{title: "What happens when you upload this?", description, url:canonical, image:"https://purejsimage.com/assets/upload-test.jpg", imageAlt:"A sideways photo of a geyser and its upright web copy", imageWidth:1200, imageHeight:630}} current="image-upload-test/" markdownPath="/image-upload-test.md" analytics={false} noReferrer>
+  <main id="main" class="container upload">
+    <script type="application/ld+json" is:inline set:html={JSON.stringify({'@context':'https://schema.org','@type':'WebApplication',name:'Image upload test for JavaScript',image:'https://purejsimage.com/assets/upload-test.jpg',url:canonical,description,operatingSystem:'Web browser',browserRequirements:'A modern browser with JavaScript and Web Workers',applicationCategory:'DeveloperApplication',isAccessibleForFree:true})}/>
+    <div class="start">
+    <header id="intro">
+      <p class="section-label">Image upload test</p>
+      <h1>What happens when someone uploads this?</h1>
+    </header>
+    <div id="drop" hidden>
+      <strong>Drop a picture here</strong><span>or</span>
+      <label class="action">Choose a file<input id="pick" type="file"/></label>
+      <span>Up to 32 MiB · Static SVG up to 1 MiB</span>
+    </div>
+    <section id="quick"><h2>Quick Answer</h2> <p>{quickAnswer}</p></section></div>
+    <noscript><p>Enable JavaScript to test pictures. You can still read the table and browser code.</p></noscript>
+    <p id="resultStatus" class="visually-hidden" role="status" aria-atomic="true"></p>
+    <div id="progress" hidden><strong id="status"></strong><button id="cancel">Cancel</button></div>
+    <section id="gate" hidden class="box">
+      <h2 tabindex="-1">Open this HEIC picture?</h2>
+      <img hidden id="heicPreview" width="288" height="180" alt="Galaxy in the HEIC example"/>
+      <p>HEIC is experimental and read only. HEIC files often carry HEVC data, which patents may cover. The MIT license of this package grants no third-party patent rights. Users and distributors, including commercial products and services, must evaluate their own licensing obligations.</p>
+      <button class="action" id="allow">Load the experimental HEIC reader</button> <button id="decline">All examples</button>
+    </section>
+    <p id="failure" role="alert"></p>
+    <section id="report" hidden>
+      <div class="line"><h2 tabindex="-1" id="heading" aria-describedby="finding"></h2><button id="back">All examples</button></div>
+      <p id="answer"></p><p id="finding"></p>
+      <button hidden class="action" id="recover">Show the part that can be read</button>
+      <div id="pair" class="pair">
+        <figure><figcaption><span id="step"></span> <span id="method"></span></figcaption><div class="view" id="before"></div></figure>
+        <figure><figcaption id="afterTitle">Your web copy</figcaption><div class="view" id="after"></div></figure>
+        <input id="slider" type="range" aria-label="Compare pictures" min="0" max="100" value="50" hidden/>
+      </div>
+      <section class="box" id="inside">
+        <h3>Inside this file</h3>
+        <div id="embedded"></div>
+        <div id="strip"></div>
+        <div id="legend"></div>
+        <p id="facts"></p>
+        <div id="summary"><section><h3>Kept in the largest copy</h3><ul id="kept"></ul></section><section><h3>Left out</h3><ul id="lost"></ul></section></div>
+        <details><summary>Exact sizes and changes</summary><ul id="exact"></ul></details>
+        <details id="credit"><summary>Source and licence</summary><p></p></details>
+      </section>
+    </section>
+    <section id="settings" hidden class="box">
+      <h2>Your files</h2>
+      <form id="controls">
+        <label>Format<select name="format"><option value="webp">WebP</option><option value="jpeg">JPEG</option><option value="avif">AVIF</option></select></label>
+        <label for="level">Quality <span id="quality" aria-hidden="true">{defaults.quality}</span><input id="level" name="quality" type="range" min="1" max="100" value={defaults.quality}/></label>
+        <label>Metadata<select name="metadata"><option value="none">None</option><option value="basic">Basic: camera, time, credit</option></select></label>
+        <label>Memory for all copies<select name="limit"><option value="0">No set limit</option>{[1,8,32,128,256,512].map(n=><option value={n}>{n} MiB</option>)}</select></label>
+        <label id="pages" hidden>Page<select name="page"></select></label>
+      </form>
+      <p>Up to 320, 800 and 1600 pixels wide. <span id="widthNote"></span></p>
+      <div id="outputs"></div>
+      <p id="written" hidden></p>
+      <details id="checked" hidden><summary></summary><ul id="checks"></ul></details>
+      <section id="memory" aria-labelledby="fit"><h3 id="fit">Will it fit?</h3><p id="plan"></p><div id="bars"></div>
+      <p id="boundNote">The bound covers library buffers, copies and checks. Sample budgets exclude input, previews, runtime and app.</p></section>
+    </section>
+    <section id="gallery">
+      <h2>Try an example</h2>
+      <div class="samples">
+        {uploadExamples.map(e => (
+          <button data-id={e.id} data-format={e.facts.format} data-url={e.url} data-name={e.name} data-type={e.type} data-bytes={e.bytes} disabled>
+            <span class="flip">
+              <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}-before.webp`} alt="" />
+              <img loading="lazy" width="288" height="180" src={`/demo-data/upload/thumbs/${e.id}.webp`} alt="" />
+            </span>
+            <strong>{e.title}</strong>
+            <span>{e.special}</span>
+          </button>
+        ))}
+      </div>
+      <details>
+        <summary>Credits and changes</summary>
+        {uploadExamples.map(e => (
+          <p id={'source-'+e.id}>
+            <strong>{e.title}</strong> · <a href={e.source}>{e.credit}</a> · {e.licence}. {e.changes}
+          </p>
+        ))}
+      </details>
+    </section>
+    <section class="box" id="use">
+      <div class="line"><h2>Use these settings</h2><button hidden id="share">Copy page link</button></div>
+      <p id="shareNote" role="status"></p>
+      <p>Requires a version after 0.33.0. Run <code>npm install purejsimage</code>.</p>
+      <p>Colors use sRGB. Choose None to remove camera tags. Basic can keep names and credits. Check before sharing.</p>
+      <div hidden id="runtimes" class="line"><div id="hosts" role="group" aria-label="Runtime">{hosts.map(host=><button aria-pressed={host==='Browser'}>{host}</button>)}</div><button id="copy" aria-live="polite">Copy code</button></div>
+      <p hidden id="targetNote"></p>
+      <pre tabindex="0" aria-label="Upload code"><code id="snippet" set:html={highlightTypeScript(exampleCode(defaults,'Browser'))}></code></pre>
+    </section>
+    <section id="more">
+
+      <table>
+        <caption>What can an upload change?</caption>
+        <thead><tr><th>File</th><th>What goes wrong</th><th>What to do</th></tr></thead>
+        <tbody>{uploadExamples.map(e=><tr>
+          <th scope="row"><a href={`?example=${e.id}`}>{e.title}</a></th>
+          <td>{e.risk}</td><td>{e.remedy}</td>
+        </tr>)}</tbody>
+      </table>
+      <p><a href="/guides/uploads/">Upload guide</a> · <a href="/guides/react-image-upload/">React upload guide</a> · <a href="/guides/image-memory/">Memory limits</a> · <a href="/convert/">Image converter</a> · <a href="/image-upload-test.md">Markdown</a></p>
+    </section>
+  </main>
+  <script>
+    import { startUpload } from '../scripts/upload-worker/page.ts'
+    startUpload()
+  </script>
+</SiteLayout>

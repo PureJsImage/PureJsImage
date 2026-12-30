@@ -1,5 +1,5 @@
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
-import { createPureJsImageSrgbIcc } from '../hdr/srgb-icc.ts'
+import { createPureJsImageSrgbIcc } from '../srgb-icc.ts'
 import { xmpOrientation } from '../xmp-orientation.ts'
 import { inspectIccProfile } from './icc.ts'
 import { assembleJpegIccProfile, type JpegIccChunk, parseJpegIccChunk } from './jpeg-metadata.ts'

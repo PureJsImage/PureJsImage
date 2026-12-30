@@ -1708,7 +1708,7 @@ describe('PNG resize memory', () => {
     expect(result).toEqual(await portable.convert(bytes, size))
   })
 
-  it('reserves header reads before opening metadata and declines compressed profiles', async () => {
+  it('reserves header reads before opening metadata and includes compressed profiles', async () => {
     const bytesIn = specializedPng(4, 4, 8, 6, new Uint8Array(68), undefined, [
       pngChunk('tEXt', Buffer.concat([Buffer.from('Title\0'), Buffer.alloc(40_000, 65)])),
     ])
@@ -1729,9 +1729,12 @@ describe('PNG resize memory', () => {
         pngChunk('iCCP', displayP3IccChunk()),
       ]),
     )
+    await expect(pngWorkingMemory({ codec: pngCodec, source }, reserve(524288))).rejects.toThrow(
+      'Header limit',
+    )
     expect(
-      (await pngWorkingMemory({ codec: pngCodec, source }, reserve(2 ** 22))).reason,
-    ).toContain('profile')
+      (await pngWorkingMemory({ codec: pngCodec, source }, reserve(2 ** 28))).reason,
+    ).toBeUndefined()
   })
 
   it('averages premultiplied samples and counts collection only when requested', async () => {
@@ -1790,23 +1793,12 @@ describe('PNG resize memory', () => {
 
   it('refuses a bound for other PNG layouts and repeated encodes', async () => {
     const png = rgbaPng(4, 4)
-    const interlaced = Buffer.from(png)
-    interlaced[28] = 1
-    interlaced.writeUInt32BE(crc32(interlaced.subarray(12, 29)), 29)
     const animated = await readFile(
       new URL('./fixtures/apng/valid/2frame_simple.png', import.meta.url),
     )
     const cases = [
-      [interlaced, 'Interlaced'],
       [animated, 'Animated'],
-      [specializedPng(2, 1, 16, 2, new Uint8Array(13)), '16-bit'],
       [specializedPng(2, 1, 16, 0, new Uint8Array(5)), '16-bit'],
-      [
-        specializedPng(2, 1, 8, 2, new Uint8Array(7), undefined, [
-          pngChunk('iCCP', displayP3IccChunk()),
-        ]),
-        'profile',
-      ],
     ] as const
     for (const [bytes, reason] of cases) {
       const maxManagedBytes = 8 * 1024 * 1024

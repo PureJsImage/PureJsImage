@@ -197,8 +197,7 @@ describe('streaming resize', () => {
     expect(releases).toBe(1)
   })
 
-  it('preserves Lanczos rounding and contain padding on decoder-guaranteed opaque RGBA', async () => {
-    const width = 41
+  it.each([41, 54])('preserves opaque Lanczos rounding and padding at width %i', async (width) => {
     const height = 27
     const data = Uint8Array.from({ length: width * height * 4 }, (_, i) =>
       i % 4 === 3 ? 255 : (i * 97 + (i >>> 5) * 113) & 255,
@@ -212,7 +211,7 @@ describe('streaming resize', () => {
         height,
         'rgba8',
         {
-          width: 22,
+          width: width === 54 ? 30 : 22,
           height: 19,
           fit: 'contain',
           background: '#20408070',
@@ -226,6 +225,31 @@ describe('streaming resize', () => {
       return output
     }
     expect(await resized(true)).toEqual(await resized(false))
+  })
+
+  it.each([256, 512])('rounds full opaque boxes of width %i across blocks', async (width) => {
+    const row = new Uint8Array(width * 4).fill(255)
+    for (let x = 0; x < width; x++) {
+      row[x * 4 + 1] = x & 1
+      row[x * 4 + 2] = 128
+    }
+    async function* input(): AsyncGenerator<PixelBlock> {
+      for (let y = 0; y < 2; y++) {
+        yield { x: 0, y, width, height: 1, stride: width * 4, format: 'rgba8', data: row }
+      }
+    }
+    const resize = createResizeTransform(
+      width,
+      2,
+      'rgba8',
+      { width: 1, height: 1, fit: 'fill' },
+      undefined,
+      undefined,
+      true,
+    )
+    const output: number[] = []
+    for await (const block of resize.apply(input())) output.push(...block.data)
+    expect(output).toEqual([255, 1, 128, 255])
   })
 
   it('includes the wide Lanczos footprints beside an exact sample', async () => {
@@ -755,4 +779,25 @@ describe('streaming resize', () => {
       message: 'Resize received 4 of 8 rows',
     })
   })
+})
+
+it('keeps the bilinear half-size rounding for partial coverage', async () => {
+  const source = Uint8Array.from({ length: 38 * 12 * 4 }, (_, i) => i * 13 + (i >> 2) * 31)
+  const out = await Image.fromRaw(source, { width: 38, height: 12, format: 'rgba8' })
+    .resize({ width: 19, height: 6, kernel: 'bilinear', fit: 'fill' })
+    .toRaw()
+  // The two passes in 0.33.0 round to Float32 before removing premultiplication.
+  expect(createHash('sha256').update(out.data).digest('hex')).toBe(
+    '998d359b0c7c7adf21db17c02b4d76273b2874f157e7ca7a5a8e52e37b12a1f8',
+  )
+})
+
+it('rounds unequal vertical bilinear weights before the second tap', async () => {
+  const raw = Uint8Array.from({ length: 17 * 23 * 4 }, (_, i) => i * 37 + (i >>> 1))
+  const out = await Image.fromRaw(raw, { width: 17, height: 23, format: 'rgba8' })
+    .resize({ width: 13, height: 17, fit: 'fill', kernel: 'bilinear' })
+    .toRaw()
+  expect(createHash('sha256').update(out.data).digest('hex')).toBe(
+    'ab557e6db377a30ad932fa0dc847825e73ceed08d3f8c3ef03e8dd2511d43cb3',
+  )
 })

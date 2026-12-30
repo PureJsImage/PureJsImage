@@ -610,19 +610,22 @@ const predictSquare = (plane: Plane, offset: number, size: number, mode: number)
     }
     dc = (dc + size) >> (size === 16 ? 5 : size === 8 ? 4 : 3)
   }
-  const topLeft = plane.data[offset - plane.stride - 1] ?? 0
-  for (let y = 0; y < size; y += 1) {
-    const left = plane.data[offset - 1 + y * plane.stride] ?? 0
-    for (let x = 0; x < size; x += 1) {
-      const above = plane.data[offset - plane.stride + x] ?? 0
-      plane.data[offset + y * plane.stride + x] =
-        mode === VERTICAL
-          ? above
-          : mode === HORIZONTAL
-            ? left
-            : mode === TRUE_MOTION
-              ? clampByte(left + above - topLeft)
-              : dc
+  const { data, stride } = plane
+  const top = offset - stride
+  if (mode === TRUE_MOTION) {
+    const corner = data[top - 1] ?? 0
+    for (let y = 0; y < size; y++, offset += stride) {
+      const diff = (data[offset - 1] ?? 0) - corner
+      for (let x = 0; x < size; x++) data[offset + x] = clampByte(diff + (data[top + x] ?? 0))
+    }
+  } else if (mode === VERTICAL) {
+    for (let y = 0; y < size; y++, offset += stride)
+      for (let x = 0; x < size; x++) data[offset + x] = data[top + x] ?? 0
+  } else {
+    for (let y = 0; y < size; y++, offset += stride) {
+      const value = mode === DC ? dc : (data[offset - 1] ?? 0)
+      for (let x = offset; x < offset + size; x += 4)
+        data[x] = data[x + 1] = data[x + 2] = data[x + 3] = value
     }
   }
 }
@@ -982,14 +985,17 @@ const reconstruct = (
     if (rightEdge) {
       yPlane.data.fill(yPlane.data[aboveRight - 1] ?? 127, aboveRight, aboveRight + 4)
     }
-    for (const y of [3, 7, 11]) {
+    for (let y = 3; y <= 11; y += 4) {
       yPlane.data.copyWithin(yOffset + y * yPlane.stride + 16, aboveRight, aboveRight + 4)
     }
     for (let index = 0; index < 16; index += 1) {
       const offset = yOffset + (index >> 2) * 4 * yPlane.stride + (index & 3) * 4
       predictBlock(yPlane, offset, block.modes[index] ?? 0)
-      addResidual(yPlane, offset, coefficients, index, residualEnds, inverseDctTemporary)
+      if (residualEnds[index])
+        addResidual(yPlane, offset, coefficients, index, residualEnds, inverseDctTemporary)
     }
+  } else if (!block.hasCoefficients) {
+    predictSquare(yPlane, yOffset, 16, block.yMode)
   } else {
     walsh(coefficients, 24 * 16, walshTemporary, walshOutput)
     predictSquare(yPlane, yOffset, 16, block.yMode)
@@ -1007,6 +1013,7 @@ const reconstruct = (
   }
   predictSquare(uPlane, uOffset, 8, block.uvMode)
   predictSquare(vPlane, vOffset, 8, block.uvMode)
+  if (!block.hasCoefficients) return
   for (let index = 0; index < 4; index += 1) {
     const local = (index >> 1) * 4 * uPlane.stride + (index & 1) * 4
     addResidual(
@@ -1085,24 +1092,26 @@ const filterNormalEdge = (
     const p0 = data[pixel - step] ?? 0
     const q0 = data[pixel] ?? 0
     const q1 = data[pixel + step] ?? 0
-    if (p0 === q0 && p1 === q1) continue
-    if (Math.abs(p0 - q0) * 2 + (Math.abs(p1 - q1) >> 1) > simpleLimit) continue
-    const p3 = data[pixel - 4 * step] ?? 0
+    const delta = q0 - p0
+    if (delta === 0 && p1 === q1) continue
+    const inner = Math.max(Math.abs(p1 - p0), Math.abs(q1 - q0))
+    if (inner > interiorLimit || Math.abs(delta) * 2 + (Math.abs(p1 - q1) >> 1) > simpleLimit)
+      continue
+    const highVariance = inner > varianceThreshold
+    // At an internal edge without high variance, a change of one
+    // rounds to zero for both inner taps and therefore the outer pair.
+    if (!macroblockEdge && !highVariance && Math.abs(delta) <= 1) continue
     const p2 = data[pixel - 3 * step] ?? 0
     const q2 = data[pixel + 2 * step] ?? 0
-    const q3 = data[pixel + 3 * step] ?? 0
     if (
-      Math.abs(p3 - p2) > interiorLimit ||
-      Math.abs(p2 - p1) > interiorLimit ||
-      Math.abs(p1 - p0) > interiorLimit ||
-      Math.abs(q0 - q1) > interiorLimit ||
-      Math.abs(q1 - q2) > interiorLimit ||
-      Math.abs(q2 - q3) > interiorLimit
-    ) {
+      Math.max(
+        Math.abs(p2 - p1),
+        Math.abs(q1 - q2),
+        Math.abs((data[pixel - 4 * step] ?? 0) - p2),
+        Math.abs(q2 - (data[pixel + 3 * step] ?? 0)),
+      ) > interiorLimit
+    )
       continue
-    }
-    const highVariance =
-      Math.abs(p1 - p0) > varianceThreshold || Math.abs(q1 - q0) > varianceThreshold
     if (macroblockEdge && !highVariance) {
       const weight = saturateInt8(saturateInt8(p1 - q1) + 3 * (q0 - p0))
       const adjust27 = (27 * weight + 63) >> 7
@@ -1117,14 +1126,13 @@ const filterNormalEdge = (
       continue
     }
     let adjustment = 3 * (q0 - p0)
-    const outerTaps = highVariance || macroblockEdge
-    if (outerTaps) adjustment += saturateInt8(p1 - q1)
+    if (highVariance) adjustment += saturateInt8(p1 - q1)
     adjustment = saturateInt8(adjustment)
     const first = Math.min(127, adjustment + 4) >> 3
     const second = Math.min(127, adjustment + 3) >> 3
     data[pixel - step] = clampByte(p0 + second)
     data[pixel] = clampByte(q0 - first)
-    if (!outerTaps) {
+    if (!highVariance) {
       const outer = (first + 1) >> 1
       data[pixel - 2 * step] = clampByte(p1 + outer)
       data[pixel + step] = clampByte(q1 - outer)

@@ -11,7 +11,14 @@ import type { PixelColorSemantics } from './color.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from './errors.ts'
 import type { ResizeKernel, ResizeOptions } from './pipeline.ts'
 import { calculateResizeDimensions, scaledDimension } from './pipeline.ts'
-import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelStorage } from './pixel.ts'
+import {
+  checkOrderedRows,
+  type PixelBlock,
+  type PixelFormat,
+  pixelBytesPerPixel,
+  pixelStorage,
+  pixelView,
+} from './pixel.ts'
 
 /** Samples for output x occupy [offsets[x], offsets[x + 1]) in both tables. */
 interface AxisCoefficients {
@@ -80,10 +87,11 @@ export interface ResizeTransform {
 const missingRow = () => invalidInput('Resize source row is unavailable')
 const endedEarly = (row: number) => truncatedInput(`Resize input ended before row ${row}`)
 const emptyAxis = () => invalidInput('Resize vertical coefficients are empty')
-const unordered = () => invalidInput('Resize requires ordered, full-width pixel blocks')
 const outputBlockRows = 32
 const coefficientCache = new Map<string, AxisCoefficients>()
 const maximumCachedAxes = 16
+// Each sample needs 12 bytes. Later resizes seldom use the table of a very long axis again.
+const maximumCachedSamples = 90_000
 
 const channels = (format: PixelFormat): number => eightBitChannels(format, 'Resize')
 
@@ -233,15 +241,17 @@ const coefficients = (
   outputStart: number,
   outputSize: number,
   kernel: ResizeKernel,
+  cache = coefficientCache,
 ): AxisCoefficients => {
   const key = `${sourceSize}:${scaledSize}:${outputStart}:${outputSize}:${kernel}`
-  const cached = coefficientCache.get(key)
+  const cached = cache.get(key)
   if (cached) return cached
   const created = calculateAxis(sourceSize, scaledSize, outputStart, outputSize, kernel)
-  coefficientCache.set(key, created)
-  if (coefficientCache.size > maximumCachedAxes) {
-    const oldest = coefficientCache.keys().next().value
-    if (oldest !== undefined) coefficientCache.delete(oldest)
+  if (cache === coefficientCache && created.indices.length > maximumCachedSamples) return created
+  cache.set(key, created)
+  if (cache.size > maximumCachedAxes) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
   }
   return created
 }
@@ -276,72 +286,42 @@ export const resizePlan = (
       : undefined
   const kernel = options.kernel ?? 'lanczos3'
 
+  const { width: canvasWidth, height: canvasHeight } = output
+  let scaledWidth = canvasWidth
+  let scaledHeight = canvasHeight
   if (fit === 'contain') {
-    const requestedWidth = output.width
-    const requestedHeight = output.height
-    const scale = Math.min(requestedWidth / width, requestedHeight / height)
+    const scale = Math.min(canvasWidth / width, canvasHeight / height)
     const boundedScale =
       options.withoutEnlargement ||
       (options.withoutReduction &&
         (Number(options.width) < width || Number(options.height) < height))
         ? Math.min(1, scale)
         : scale
-    const scaledWidth = scaledDimension(width, boundedScale)
-    const scaledHeight = scaledDimension(height, boundedScale)
-    return {
-      canvasWidth: requestedWidth,
-      canvasHeight: requestedHeight,
-      scaledWidth,
-      scaledHeight,
-      cropX: 0,
-      cropY: 0,
-      contentWidth: scaledWidth,
-      contentHeight: scaledHeight,
-      padX: positionOffset(requestedWidth, scaledWidth, options.position, true),
-      padY: positionOffset(requestedHeight, scaledHeight, options.position, false),
-      background: canvasBackground(options.background, color, deep),
-      kernel,
-    }
-  }
-
-  if (fit === 'cover') {
-    const requestedWidth = output.width
-    const requestedHeight = output.height
+    scaledWidth = scaledDimension(width, boundedScale)
+    scaledHeight = scaledDimension(height, boundedScale)
+  } else if (fit === 'cover') {
     const scale = Math.max(
       options.withoutReduction ? 1 : 0,
-      requestedWidth / width,
-      requestedHeight / height,
+      canvasWidth / width,
+      canvasHeight / height,
     )
-    const scaledWidth = Math.max(requestedWidth, scaledDimension(width, scale))
-    const scaledHeight = Math.max(requestedHeight, scaledDimension(height, scale))
-    return {
-      canvasWidth: requestedWidth,
-      canvasHeight: requestedHeight,
-      scaledWidth,
-      scaledHeight,
-      cropX: positionOffset(scaledWidth, requestedWidth, options.position, true),
-      cropY: positionOffset(scaledHeight, requestedHeight, options.position, false),
-      contentWidth: requestedWidth,
-      contentHeight: requestedHeight,
-      padX: 0,
-      padY: 0,
-      background: undefined,
-      kernel,
-    }
+    scaledWidth = Math.max(canvasWidth, scaledDimension(width, scale))
+    scaledHeight = Math.max(canvasHeight, scaledDimension(height, scale))
   }
-
+  const contain = fit === 'contain'
   return {
-    canvasWidth: output.width,
-    canvasHeight: output.height,
-    scaledWidth: output.width,
-    scaledHeight: output.height,
-    cropX: 0,
-    cropY: 0,
-    contentWidth: output.width,
-    contentHeight: output.height,
-    padX: 0,
-    padY: 0,
-    background: undefined,
+    canvasWidth,
+    canvasHeight,
+    scaledWidth,
+    scaledHeight,
+    cropX: fit === 'cover' ? positionOffset(scaledWidth, canvasWidth, options.position, true) : 0,
+    cropY:
+      fit === 'cover' ? positionOffset(scaledHeight, canvasHeight, options.position, false) : 0,
+    contentWidth: contain ? scaledWidth : canvasWidth,
+    contentHeight: contain ? scaledHeight : canvasHeight,
+    padX: contain ? positionOffset(canvasWidth, scaledWidth, options.position, true) : 0,
+    padY: contain ? positionOffset(canvasHeight, scaledHeight, options.position, false) : 0,
+    background: contain ? canvasBackground(options.background, color, deep) : undefined,
     kernel,
   }
 }
@@ -582,7 +562,7 @@ const horizontalRgba16: NativeHorizontalKernel = (source, outputWidth, axis, out
 }
 
 const horizontalGrayF32: NativeHorizontalKernel = (source, outputWidth, axis, output): void => {
-  const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const view = pixelView(source)
   for (let x = 0; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
@@ -595,7 +575,7 @@ const horizontalGrayF32: NativeHorizontalKernel = (source, outputWidth, axis, ou
 }
 
 const horizontalRgbF32: NativeHorizontalKernel = (source, outputWidth, axis, output): void => {
-  const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const view = pixelView(source)
   for (let x = 0; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
@@ -617,7 +597,7 @@ const horizontalRgbF32: NativeHorizontalKernel = (source, outputWidth, axis, out
 }
 
 const horizontalRgbaF32: NativeHorizontalKernel = (source, outputWidth, axis, output): void => {
-  const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const view = pixelView(source)
   for (let x = 0; x < outputWidth; x += 1) {
     const first = axis.offsets[x] ?? 0
     const last = axis.offsets[x + 1] ?? first
@@ -691,28 +671,6 @@ const resizeSamples = (format: PixelFormat, depths?: readonly number[]): ResizeS
     : 2 ** (depths?.[3] ?? pixelStorage(format).bytesPerSample * 8) - 1,
 })
 
-function checkRows(
-  block: PixelBlock,
-  width: number,
-  height: number,
-  expectedY: number,
-  format: PixelFormat,
-  rowBytes: number,
-) {
-  if (
-    block.x !== 0 ||
-    block.y !== expectedY ||
-    block.width !== width ||
-    block.height < 1 ||
-    block.y + block.height > height ||
-    block.format !== format ||
-    block.stride < rowBytes ||
-    block.data.byteLength < block.stride * (block.height - 1) + rowBytes
-  ) {
-    throw unordered()
-  }
-}
-
 function checkHeight(actual: number, expected: number) {
   if (actual !== expected) throw truncatedInput(`Resize received ${actual} of ${expected} rows`)
 }
@@ -729,7 +687,7 @@ const resizeRows = async function* (
   let expectedY = 0
   for await (const block of blocks) {
     try {
-      checkRows(block, width, height, expectedY, format, rowBytes)
+      checkOrderedRows('Resize', block, width, expectedY, format, rowBytes, height)
       if (samples) {
         samples.displayRanges = block.displayRanges
         samples.colorSemantics = block.colorSemantics
@@ -794,7 +752,7 @@ const writeNativeContent = (
   const sourceDescriptor = pixelStorage(sourceFormat)
   const outputDescriptor = pixelStorage(outputFormat)
   if (sourceFormat === 'rgbaf32') {
-    const view = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    const view = pixelView(output)
     for (let x = 0; x < width; x += 1) {
       const alpha = source[x * 4 + 3] ?? 0
       const factor = alpha > 0 ? 1 / alpha : 0
@@ -805,7 +763,7 @@ const writeNativeContent = (
     return
   }
   if (sourceDescriptor.sampleType === 'floating-point') {
-    const view = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    const view = pixelView(output)
     for (let index = 0; index < width * sourceDescriptor.channels; index += 1) {
       view.setFloat32(outputOffset + index * 4, source[index] ?? Number.NaN, false)
     }
@@ -849,6 +807,7 @@ const resizedNativeBlocks = async function* (
   outputFormat: PixelFormat,
   transfer: 'srgb' | 'linear' | undefined,
   sampleBitDepths?: readonly number[],
+  cache?: Map<string, AxisCoefficients>,
 ): AsyncGenerator<PixelBlock> {
   const horizontal = coefficients(
     sourceWidth,
@@ -856,6 +815,7 @@ const resizedNativeBlocks = async function* (
     plan.cropX,
     plan.contentWidth,
     plan.kernel,
+    cache,
   )
   const vertical = coefficients(
     sourceHeight,
@@ -863,6 +823,7 @@ const resizedNativeBlocks = async function* (
     plan.cropY,
     plan.contentHeight,
     plan.kernel,
+    cache,
   )
   const samples = resizeSamples(sourceFormat, sampleBitDepths)
   const sourceRows = resizeRows(input, sourceWidth, sourceHeight, sourceFormat, samples)[
@@ -1080,6 +1041,7 @@ const accumulateBoxRow = (
   format: PixelFormat,
   factorX: number,
   sums: Float64Array,
+  opaque: boolean,
 ): void => {
   let i = 0
   if (format === 'gray8') {
@@ -1109,7 +1071,26 @@ const accumulateBoxRow = (
     }
     return
   }
-  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const pixels = pixelView(source)
+  // Each 16-bit lane can hold 256 samples without carrying into the next.
+  if (opaque) {
+    for (let j = 0; j < sums.length; j += 4) {
+      let rb = 0
+      let green = 0
+      const end = i + factorX * 4
+      while (i < end) {
+        const pixel = pixels.getUint32(i, true)
+        rb += pixel & 0xff00ff
+        green += (pixel >>> 8) & 255
+        i += 4
+      }
+      sums[j] = (sums[j] ?? 0) + (rb & 65535)
+      sums[j + 1] = (sums[j + 1] ?? 0) + green
+      sums[j + 2] = (sums[j + 2] ?? 0) + (rb >>> 16)
+      sums[j + 3] = (sums[j + 3] ?? 0) + factorX * 255
+    }
+    return
+  }
   for (let outputOffset = 0; outputOffset < sums.length; outputOffset += 4) {
     const last = i + factorX * 4
     let redAlpha = 0
@@ -1135,12 +1116,12 @@ const accumulateBoxRow = (
 // Keep byte() for weighted colors. Adding 0.5 can round a value just below 0.5 up to 1.
 const writeBoxRow = (
   sums: Float64Array | Uint32Array,
-  format: PixelFormat,
+  weighted: boolean,
   area: number,
   output: Uint8Array,
   outputOffset: number,
 ): void => {
-  if (format !== 'rgba8') {
+  if (!weighted) {
     for (let i = 0; i < sums.length; i++) output[outputOffset + i] = (sums[i] ?? 0) / area + 0.5
     return
   }
@@ -1162,6 +1143,7 @@ const boxShrinkBlocks = async function* (
   format: PixelFormat,
   factorX: number,
   factorY: number,
+  opaque: boolean,
   accelerator?: ImageResizeAccelerator,
 ): AsyncGenerator<PixelBlock> {
   // boxShrinkFactor selects only exact divisors, so all groups are full.
@@ -1201,7 +1183,7 @@ const boxShrinkBlocks = async function* (
   try {
     for await (const inputBlock of input) {
       try {
-        checkRows(inputBlock, sourceWidth, sourceHeight, sourceY, format, rowBytes)
+        checkOrderedRows('Resize', inputBlock, sourceWidth, sourceY, format, rowBytes, sourceHeight)
         for (let row = 0; row < inputBlock.height; row += 1) {
           if (directPairs && rowsInGroup === 0 && row + 1 < inputBlock.height) {
             directPairs(inputBlock, row, block, blockHeight * outputStride)
@@ -1226,7 +1208,7 @@ const boxShrinkBlocks = async function* (
                 if (factorX === 2) accumulateBoxRowRgb8x2(source, sums)
                 else accumulateBoxRowRgb8x4(source, sums)
               } else {
-                accumulateBoxRow(source, format, factorX, sums)
+                accumulateBoxRow(source, format, factorX, sums, opaque)
               }
             }
             sourceY += 1
@@ -1242,7 +1224,13 @@ const boxShrinkBlocks = async function* (
               }
             }
             if (!box) {
-              writeBoxRow(sums, format, factorX * rowsInGroup, block, blockHeight * outputStride)
+              writeBoxRow(
+                sums,
+                format === 'rgba8' && !opaque,
+                factorX * rowsInGroup,
+                block,
+                blockHeight * outputStride,
+              )
             }
             rowsInGroup = 0
           }
@@ -1425,8 +1413,8 @@ const filterRow = (
   }
   const { bounds, changed, source: previous, filtered } = reuse
   if (previous && filtered) {
-    const view = new DataView(source.buffer, source.byteOffset, source.byteLength)
-    const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
+    const view = pixelView(source)
+    const previousView = pixelView(previous)
     const writeColumns = (start: number, stop: number, equal: boolean): void => {
       if (!equal) kernel(source, start, stop, axis, output)
       else if (filtered !== output) {
@@ -1510,7 +1498,7 @@ const horizontalRgbKernel =
         output[offset + 5] = blueB
       }
     }
-    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output, 3)
+    if (x < stop) horizontalIndexedRgb(source, x, stop, axis, output)
   }
 
 const horizontalIndexedRgb = (
@@ -1519,7 +1507,6 @@ const horizontalIndexedRgb = (
   stop: number,
   axis: AxisCoefficients,
   output: Float32Array,
-  stride: 3 | 4,
 ): void => {
   for (let x = start; x < stop; x += 1) {
     const first = axis.offsets[x] ?? 0
@@ -1528,48 +1515,7 @@ const horizontalIndexedRgb = (
     let green = 0
     let blue = 0
     for (let sampleIndex = first; sampleIndex < last; sampleIndex += 1) {
-      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * stride
-      const weight = axis.weights[sampleIndex] ?? 0
-      red += (source[sourceOffset] ?? 0) * weight
-      green += (source[sourceOffset + 1] ?? 0) * weight
-      blue += (source[sourceOffset + 2] ?? 0) * weight
-    }
-    const outputOffset = x * stride
-    output[outputOffset] = red
-    output[outputOffset + 1] = green
-    output[outputOffset + 2] = blue
-  }
-}
-
-const hasContiguousSamples = (axis: AxisCoefficients): boolean => {
-  for (let x = 1; x < axis.offsets.length; x += 1) {
-    const end = axis.offsets[x] ?? 0
-    for (let k = (axis.offsets[x - 1] ?? 0) + 1; k < end; k += 1) {
-      if (axis.indices[k] !== (axis.indices[k - 1] ?? 0) + 1) return false
-    }
-  }
-  return true
-}
-
-// The plan has verified that each filter interval addresses adjacent RGBA pixels.
-const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
-  for (let x = start; x < stop; x += 1) {
-    const first = axis.offsets[x] ?? 0
-    const last = axis.offsets[x + 1] ?? first
-    let red = 0
-    let green = 0
-    let blue = 0
-    let sourceOffset = (axis.indices[first] ?? 0) * 4
-    let sampleIndex = first
-    for (; sampleIndex + 1 < last; sampleIndex += 2) {
-      const a = axis.weights[sampleIndex] ?? 0
-      const b = axis.weights[sampleIndex + 1] ?? 0
-      red = red + (source[sourceOffset] ?? 0) * a + (source[sourceOffset + 4] ?? 0) * b
-      green = green + (source[sourceOffset + 1] ?? 0) * a + (source[sourceOffset + 5] ?? 0) * b
-      blue = blue + (source[sourceOffset + 2] ?? 0) * a + (source[sourceOffset + 6] ?? 0) * b
-      sourceOffset += 8
-    }
-    if (sampleIndex < last) {
+      const sourceOffset = (axis.indices[sampleIndex] ?? 0) * 3
       const weight = axis.weights[sampleIndex] ?? 0
       red += (source[sourceOffset] ?? 0) * weight
       green += (source[sourceOffset + 1] ?? 0) * weight
@@ -1579,6 +1525,32 @@ const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output
     output[outputOffset] = red
     output[outputOffset + 1] = green
     output[outputOffset + 2] = blue
+  }
+}
+
+// Only read alpha when deciding whether the source row is opaque. Load
+// all three colors together, even when zero weights leave gaps in a window.
+const horizontalOpaqueRgb: HorizontalKernel = (source, start, stop, axis, output): void => {
+  const pixels = pixelView(source)
+  const { indices, weights, offsets } = axis
+  const step = output.length / (offsets.length - 1)
+  let target = start * step
+  let tap = offsets[start] ?? 0
+  for (let x = start; x < stop; x++, target += step) {
+    const end = offsets[x + 1] ?? 0
+    let red = 0
+    let green = 0
+    let blue = 0
+    for (; tap < end; tap++) {
+      const pixel = pixels.getUint32((indices[tap] ?? 0) * 4, true)
+      const weight = weights[tap] ?? 0
+      red += (pixel & 255) * weight
+      green += ((pixel >>> 8) & 255) * weight
+      blue += ((pixel >>> 16) & 255) * weight
+    }
+    output[target] = red
+    output[target + 1] = green
+    output[target + 2] = blue
   }
 }
 
@@ -1695,7 +1667,7 @@ const writeRgbaSingles = (
 }
 
 const horizontalOpaqueRgba: HorizontalKernel = (source, start, stop, axis, output): void => {
-  horizontalIndexedRgb(source, start, stop, axis, output, 4)
+  horizontalOpaqueRgb(source, start, stop, axis, output)
   for (let alpha = start * 4 + 3; alpha < stop * 4; alpha += 4) output[alpha] = 255
 }
 
@@ -1729,7 +1701,7 @@ const filterRgbaRow = (
   }
   setRgbaFilterRange(source, outputWidth, axis, row)
   const pairs = filterPairs()
-  const pixels = new DataView(source.buffer, source.byteOffset, source.byteLength)
+  const pixels = pixelView(source)
   const kernel: HorizontalKernel = (_source, start, stop, _axis, output) => {
     // A vertical group reads the union of its rows, so clear the transparent edges too.
     output.fill(0, start * 4, stop * 4)
@@ -1821,6 +1793,21 @@ const accumulateVertical = (
   weights: Float64Array,
   first: number,
 ): void => {
+  // A two-tap filter can write both contributions in one pass. Round
+  // the first product exactly as storing it in the Float32 row would.
+  if (rows.length === 2) {
+    const a = rows[0],
+      b = rows[1]
+    if (!a || !b) throw missingRow()
+    if (a.start <= start && b.start <= start && a.end >= end && b.end >= end) {
+      const wa = weights[first] ?? 0,
+        wb = weights[first + 1] ?? 0
+      for (let i = start; i < end; i++) {
+        accumulated[i] = Math.fround((a.data[i] ?? 0) * wa) + (b.data[i] ?? 0) * wb
+      }
+      return
+    }
+  }
   accumulated.fill(0, start, end)
   let tap = 0
   for (; tap + 2 < rows.length; tap += 3) {
@@ -1971,6 +1958,21 @@ const writeOpaqueContent = (
   }
 }
 
+// Each source pair has equal weights. Keep the horizontal Float32 rounding
+// before the two rows are combined, including for partially covered pixels.
+const halfRgbaRow = (source: Uint8Array, row: Float32Array): void => {
+  for (let i = 0, j = 0; i < source.length; i += 8, j += 4) {
+    const a = source[i + 3] ?? 0
+    const b = source[i + 7] ?? 0
+    const left = (a / 255) * 0.5
+    const right = (b / 255) * 0.5
+    row[j] = (source[i] ?? 0) * left + (source[i + 4] ?? 0) * right
+    row[j + 1] = (source[i + 1] ?? 0) * left + (source[i + 5] ?? 0) * right
+    row[j + 2] = (source[i + 2] ?? 0) * left + (source[i + 6] ?? 0) * right
+    row[j + 3] = (a + b) * 0.5
+  }
+}
+
 const resizedBlocks = async function* (
   input: AsyncIterable<PixelBlock>,
   sourceWidth: number,
@@ -1980,6 +1982,7 @@ const resizedBlocks = async function* (
   outputFormat: PixelFormat,
   opaqueRgba8: boolean,
   accelerator?: ImageResizeAccelerator,
+  cache?: Map<string, AxisCoefficients>,
 ): AsyncGenerator<PixelBlock> {
   const horizontal = coefficients(
     sourceWidth,
@@ -1987,6 +1990,7 @@ const resizedBlocks = async function* (
     plan.cropX,
     plan.contentWidth,
     plan.kernel,
+    cache,
   )
   const vertical = coefficients(
     sourceHeight,
@@ -1994,9 +1998,9 @@ const resizedBlocks = async function* (
     plan.cropY,
     plan.contentHeight,
     plan.kernel,
+    cache,
   )
-  const contiguousOpaque = opaqueRgba8 && hasContiguousSamples(horizontal)
-  const sourceChannels = contiguousOpaque ? 3 : channels(sourceFormat)
+  const sourceChannels = opaqueRgba8 ? 3 : channels(sourceFormat)
   const requiredSourceRows = new Uint8Array(sourceHeight)
   for (const sourceRow of vertical.indices) requiredSourceRows[sourceRow] = 1
   const ringCapacity = verticalRingCapacity(vertical, plan.contentHeight)
@@ -2014,7 +2018,7 @@ const resizedBlocks = async function* (
         sourceWidth,
         format: sourceFormat,
         outputChannels: outputFormat === 'rgba8' ? 4 : 3,
-        opaque: contiguousOpaque,
+        opaque: opaqueRgba8,
         horizontal,
         capacity: ringCapacity,
       })
@@ -2027,7 +2031,7 @@ const resizedBlocks = async function* (
   // Nearest, bilinear and identity axes read too few rows to gain from this.
   const reuse: RowReuse | undefined =
     vertical.weights.length > 2 * plan.contentHeight &&
-    (contiguousOpaque || sourceChannels === outputChannels)
+    (opaqueRgba8 || sourceChannels === outputChannels)
       ? {
           bounds: groupSourceBounds(horizontal, plan.contentWidth),
           changed: new Uint32Array(Math.ceil(plan.contentWidth / groupWidth)).fill(sourceHeight),
@@ -2049,7 +2053,7 @@ const resizedBlocks = async function* (
             ? pairedFilters(horizontal, plan.contentWidth)
             : null,
         )
-      : contiguousOpaque
+      : opaqueRgba8
         ? horizontalOpaqueRgb
         : horizontalGray8
   let rgbaPairs: PairedFilters | null | undefined
@@ -2062,6 +2066,11 @@ const resizedBlocks = async function* (
   const blockCapacity = Math.min(outputBlockRows, plan.canvasHeight)
   let block = new Uint8Array(outputStride * blockCapacity)
   const accumulated = new Float32Array(plan.contentWidth * sourceChannels)
+  const half =
+    plan.kernel === 'bilinear' &&
+    sourceWidth === plan.contentWidth * 2 &&
+    plan.contentWidth === plan.scaledWidth &&
+    sourceHeight === plan.scaledHeight * 2
   const filteredRow = (tap: number): FilteredRow => {
     const y = vertical.indices[tap]
     if (y === undefined) throw missingRow()
@@ -2097,7 +2106,7 @@ const resizedBlocks = async function* (
       vertical.weights,
       first,
     )
-    if (contiguousOpaque)
+    if (opaqueRgba8)
       writeOpaqueContent(accumulated, block, offset, startX, endX, vertical, first, last)
     else writeContent(accumulated, sourceFormat, block, offset, startX, endX, outputFormat)
   }
@@ -2151,16 +2160,18 @@ const resizedBlocks = async function* (
             }
             if (session) {
               // The accelerator filtered this row.
-            } else if (sourceFormat === 'rgba8' && !contiguousOpaque) {
-              filterRgbaRow(
-                next.value,
-                loadedRows,
-                plan.contentWidth,
-                horizontal,
-                resizedRow,
-                reuse,
-                filterPairs,
-              )
+            } else if (sourceFormat === 'rgba8' && !opaqueRgba8) {
+              if (half) halfRgbaRow(next.value, resizedRow.data)
+              else
+                filterRgbaRow(
+                  next.value,
+                  loadedRows,
+                  plan.contentWidth,
+                  horizontal,
+                  resizedRow,
+                  reuse,
+                  filterPairs,
+                )
             } else {
               filterRow(
                 next.value,
@@ -2298,6 +2309,7 @@ export const createResizeTransform = (
   sampleBitDepths?: readonly number[],
   opaqueRgba8 = false,
   accelerator?: ImageResizeAccelerator,
+  cache?: Map<string, AxisCoefficients>,
 ): ResizeTransform => {
   const plan = resizePlan(width, height, options, colorSemantics, nativeResizeFormat(pixelFormat))
   const format = resultFormat(pixelFormat, plan.background)
@@ -2324,10 +2336,12 @@ export const createResizeTransform = (
           format,
           transfer,
           sampleBitDepths,
+          cache,
         ),
     }
   }
   channels(pixelFormat)
+  const opaque = opaqueRgba8 && pixelFormat === 'rgba8'
   const factorX = boxShrinkFactor(width, plan.scaledWidth, plan.kernel)
   const factorY = boxShrinkFactor(height, plan.scaledHeight, plan.kernel)
   const resizedWidth = width / factorX
@@ -2348,7 +2362,16 @@ export const createResizeTransform = (
       const shrunk =
         factorX === 1 && factorY === 1
           ? blocks
-          : boxShrinkBlocks(blocks, width, height, pixelFormat, factorX, factorY, accelerator)
+          : boxShrinkBlocks(
+              blocks,
+              width,
+              height,
+              pixelFormat,
+              factorX,
+              factorY,
+              !accelerator && opaque && factorX <= 256,
+              accelerator,
+            )
       if (shrinkCompletesPlan) return shrunk
       return resizedBlocks(
         shrunk,
@@ -2357,8 +2380,9 @@ export const createResizeTransform = (
         pixelFormat,
         plan,
         format,
-        opaqueRgba8 && pixelFormat === 'rgba8',
+        opaque,
         accelerator,
+        cache,
       )
     },
   }

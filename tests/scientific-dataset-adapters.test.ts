@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { RasterBlock, RasterSampleType } from '../src/raster.ts'
 import type {
-  MultidimensionalRasterDataset,
-  RasterChannelInfo,
-  RasterPlaneRequest,
-} from '../src/scientific/legacy-dataset.ts'
-import type {
   ScientificDataset,
   ScientificDatasetDescriptor,
   ScientificPlaneReadRequest,
 } from '../src/scientific/dataset.ts'
 import { normalizeScientificDatasetDescriptor } from '../src/scientific/dataset.ts'
 import {
+  surfaceDataset,
   toMultidimensionalRasterDataset,
   toScientificDataset,
 } from '../src/scientific/dataset-adapters.ts'
+import { encodeGsf, openGsf } from '../src/scientific/formats/gsf.ts'
+import type {
+  MultidimensionalRasterDataset,
+  RasterChannelInfo,
+  RasterPlaneRequest,
+} from '../src/scientific/legacy-dataset.ts'
 
 const collect = async (blocks: AsyncIterable<RasterBlock>): Promise<readonly RasterBlock[]> => {
   const output: RasterBlock[] = []
@@ -82,6 +84,41 @@ const blockFixture = (
   })
 
 describe('fixed-axis to labeled-axis adapter', () => {
+  it('keeps the descriptor and cropped plane of a calibrated GSF surface', async () => {
+    const field = await openGsf(
+      encodeGsf({
+        width: 3,
+        height: 2,
+        values: [1, 2, 3, 4, 5, 6],
+        xyUnit: 'm',
+        xReal: 6,
+        xOffset: -2,
+        valueUnit: 'V',
+        title: 'Height',
+      }),
+    )
+    const options = {
+      calibrationEvidence: {
+        x: { kind: 'derived' as const, resourceId: 'primary', locator: 'XReal', formula: 'pixel' },
+      },
+    }
+    const expected = toScientificDataset(field, options)
+    const surface = surfaceDataset(field, options)
+    expect(surface.descriptor).toStrictEqual(expected.descriptor)
+    const region: ScientificPlaneReadRequest = {
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x: 1,
+      width: 2,
+    }
+    expect(await collect(surface.readPlane(region))).toStrictEqual(
+      await collect(expected.readPlane(region)),
+    )
+    await expect(collect(surface.readPlane({ ...region, width: 3 }))).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+  })
+
   it.each([
     {
       name: 'uint8 interleaved',

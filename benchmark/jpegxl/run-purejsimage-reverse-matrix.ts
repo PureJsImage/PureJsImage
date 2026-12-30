@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 
 import { jpegxlCodec } from '../../src/codecs/jpegxl.ts'
-import { createPureJsImageSrgbIcc } from '../../src/hdr/srgb-icc.ts'
+import { createPureJsImageSrgbIcc } from '../../src/srgb-icc.ts'
 import { transcodeJpegToJpegXl } from '../../src/jpegxl.ts'
 import { defaultImageLimits } from '../../src/limits.ts'
 import { MemorySource } from '../../src/source.ts'

@@ -1,6 +1,6 @@
 import { invalidInput } from './errors.ts'
 import type { CropOptions } from './pipeline.ts'
-import { type PixelBlock, type PixelFormat, pixelBytesPerPixel } from './pixel.ts'
+import { checkOrderedRows, type PixelBlock, type PixelFormat, pixelBytesPerPixel } from './pixel.ts'
 
 const croppedBlocks = async function* (
   input: AsyncIterable<PixelBlock>,
@@ -17,17 +17,7 @@ const croppedBlocks = async function* (
 
   for await (const block of input) {
     try {
-      if (
-        block.x !== 0 ||
-        block.y !== expectedY ||
-        block.width !== sourceWidth ||
-        block.height < 1 ||
-        block.format !== format ||
-        block.stride < sourceStride ||
-        block.data.byteLength < block.stride * (block.height - 1) + sourceStride
-      ) {
-        throw invalidInput('Crop requires ordered, full-width pixel blocks')
-      }
+      checkOrderedRows('Crop', block, sourceWidth, expectedY, format, sourceStride)
       const firstRow = Math.max(crop.y, block.y)
       const lastRow = Math.min(crop.y + crop.height, block.y + block.height)
       if (firstRow < lastRow) {

@@ -1,7 +1,7 @@
 import type { PixelColorSemantics } from './color.ts'
 import type { ImageError } from './errors.ts'
 import { orderedBlocks, temporaryStorageError, transfer } from './geometry-storage.ts'
-import { type PixelBlock, type PixelFormat, pixelBytesPerPixel } from './pixel.ts'
+import { type PixelBlock, type PixelFormat, pixelBytesPerPixel, pixelView } from './pixel.ts'
 import type { ImageRuntime, TemporaryStore } from './runtime.ts'
 
 export type ExifOrientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
@@ -69,8 +69,8 @@ const copyRgbTile = (
   width: number,
   height: number,
 ): void => {
-  const input = new DataView(pixels.buffer, pixels.byteOffset, pixels.byteLength)
-  const output = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const input = pixelView(pixels)
+  const output = pixelView(data)
   for (let row = 0; row < height; row += 1) {
     let source = first + row * stepY
     let target = targetStart + row * outputStride
@@ -109,6 +109,22 @@ const copyPixels = (
 ): void => {
   if (bytes === 3) {
     copyRgbTile(source, target, first, stepX, stepY, targetStart, stride, width, height)
+    return
+  }
+  // The target strip is tightly packed. Source rows may have padding or an unaligned view.
+  if (bytes === 4 && ((source.byteOffset | first | stepX | stepY) & 3) === 0) {
+    const pixels = new Uint32Array(
+      source.buffer,
+      source.byteOffset,
+      Math.floor(source.byteLength / 4),
+    )
+    const words = new Uint32Array(target.buffer, target.byteOffset, target.byteLength / 4)
+    const step = stepX / 4
+    for (let y = 0; y < height; y++) {
+      let input = (first + y * stepY) / 4
+      let output = (targetStart + y * stride) / 4
+      for (let x = 0; x < width; x++, input += step) words[output++] = pixels[input] ?? 0
+    }
     return
   }
   for (let y = 0; y < height; y += 1) {

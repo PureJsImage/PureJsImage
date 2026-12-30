@@ -8,8 +8,9 @@
   Sharp finished in 143 ms and PureJsImage took 635 ms.
 - Moving the thumbnail to a Web Worker reduced the median longest gap
   in the page timer from 243.2 to 4.4 ms. The JPEG was identical.
-- WebP effort 6 saved about 7% on Tundra at the same visual score.
-  Sharp and jSquash still wrote smaller files on Tundra and the logo.
+- At a visual score of 70, our default WebP files were smaller than Sharp's
+  on four of six pictures. At 80 they were 2% to 6% larger on all five
+  pictures that reach it.
 
 [Raw Node trials](../results/public/ordinary-jobs.json) ·
 [Browser trials](../results/public/browser-thumbnail.json) ·
@@ -150,16 +151,28 @@ compared directly with Node process RSS.
 
 Estimated bytes at SSIMULACRA2 70, except for the line pattern at 55.
 No tested setting reached 70 on the lines. Smaller files are better at
-each stated score. Low uses `lowMemory: true`.
+each stated score. Low uses `lowMemory: true`. We measured on December 29,
+2026, with Node.js 26.15.1 on an Intel Core i7-10700.
 
 | Input | Default | Default low | Effort 6 | Effort 6 low | Sharp | jSquash |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tundra | 122,599 | 122,665 | 114,296 | 114,363 | 110,615 | 110,615 |
-| Old Faithful | 57,994 | 57,994 | 52,760 | 52,760 | 52,734 | 52,734 |
-| Portrait | 124,672 | 124,674 | 113,352 | 113,352 | 119,376 | 119,376 |
-| Transparent logo | 7,554 | 7,611 | 7,190 | 7,248 | 5,947 | 5,945 |
-| Workbench text | 20,652 | 20,658 | 19,962 | 19,968 | 20,780 | 20,780 |
-| Thin lines at 55 | 3,997 | 4,064 | 3,263 | 3,331 | 4,010 | 4,010 |
+| Tundra | 117,141 | 117,207 | 114,044 | 114,111 | 110,615 | 110,615 |
+| Old Faithful | 51,173 | 51,173 | 50,253 | 50,253 | 52,734 | 52,734 |
+| Portrait | 111,037 | 111,039 | 111,734 | 111,736 | 119,376 | 119,376 |
+| Transparent logo | 5,672 | 5,730 | below 5,552 | below 5,610 | 5,947 | 5,945 |
+| Workbench text | 21,017 | 21,023 | 19,922 | 19,928 | 20,780 | 20,780 |
+| Thin lines at 55 | 3,652 | 3,720 | 3,621 | 3,687 | 4,010 | 4,010 |
+
+The logo at effort 6 already scores 70 at quality 20, the lowest setting
+we tried. At a score of 80 Sharp writes the smallest files:
+
+| Input | Default | Effort 6 | Sharp |
+| --- | ---: | ---: | ---: |
+| Tundra | 164,939 | 162,255 | 156,308 |
+| Old Faithful | 83,836 | 82,947 | 82,526 |
+| Portrait | 187,752 | 185,263 | 181,943 |
+| Transparent logo | 6,668 | 6,464 | 6,304 |
+| Workbench text | 27,182 | 26,859 | 25,958 |
 
 Each encoder gets the same RGBA pixels. We warm once at quality 80 and
 measure three encodes at each of 20, 40, 50, 60, 75, 80, 90, 95 and 100.
@@ -175,12 +188,12 @@ same numeric setting. The visual scores at that setting can differ.
 
 | Input | Default | Default low | Effort 6 | Effort 6 low | Sharp | jSquash |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tundra | 49.3 / 131 | 49.4 / 128 | 54.1 / 128 | 57.0 / 123 | 61.0 / 127 | 120.1 / 123 |
-| Old Faithful | 115.6 / 122 | 37.0 / 120 | 37.8 / 122 | 38.7 / 118 | 83.8 / 117 | 90.7 / 119 |
-| Portrait | 54.9 / 139 | 58.3 / 128 | 57.2 / 132 | 57.6 / 127 | 77.4 / 126 | 173.2 / 119 |
-| Transparent logo | 7.7 / 119 | 7.6 / 118 | 7.4 / 116 | 7.3 / 118 | 18.4 / 109 | 26.8 / 121 |
-| Workbench text | 18.0 / 115 | 17.5 / 114 | 19.1 / 117 | 18.3 / 116 | 23.4 / 105 | 51.1 / 112 |
-| Thin lines | 6.9 / 115 | 6.2 / 114 | 5.8 / 113 | 6.3 / 115 | 9.6 / 98 | 19.8 / 108 |
+| Tundra | 54.1 / 126 | 56.0 / 136 | 134.4 / 138 | 134.6 / 131 | 53.8 / 119 | 111.1 / 112 |
+| Old Faithful | 40.1 / 127 | 40.0 / 119 | 88.1 / 125 | 88.0 / 122 | 40.9 / 112 | 87.0 / 108 |
+| Portrait | 68.4 / 145 | 70.7 / 128 | 152.5 / 142 | 152.7 / 132 | 72.4 / 121 | 158.8 / 116 |
+| Transparent logo | 11.0 / 117 | 10.7 / 114 | 19.8 / 114 | 19.6 / 112 | 19.2 / 101 | 26.7 / 112 |
+| Workbench text | 18.4 / 117 | 18.6 / 114 | 41.1 / 128 | 41.9 / 126 | 22.1 / 99 | 44.8 / 104 |
+| Thin lines | 7.0 / 112 | 7.3 / 107 | 13.5 / 109 | 15.1 / 108 | 8.7 / 91 | 17.8 / 98 |
 
 The raw report records all timings, output hashes and the process RSS
 high-water mark through each setting. Each image and encoder starts in

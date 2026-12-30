@@ -34,7 +34,7 @@ const sections = getHeadings().filter((heading) => heading.depth === 2)
       <Fragment set:html={intro} />
       <p>Download <a download="photo.mjs" href={`data:text/javascript;charset=utf-8,${encodeURIComponent(example.code)}`}>photo.mjs</a> and <a download="geyser.jpg" href={photo}>geyser.jpg</a>. Run <code>node photo.mjs</code> in their folder.</p>
       <p>For this photo, compare <a href="/benchmarks/memory/#lambda">warm times and peak memory on AWS Lambda</a> before choosing a function size.</p>
-      <Fragment set:html={rest} />
+      <Fragment set:html={rest.replace('href="uploads.md"', 'href="/guides/uploads/"')} />
     </article>
   </main>
 </SiteLayout>

@@ -43,7 +43,6 @@ export type WasmWebpKernelOperation =
   | 'vp8-row'
   | 'vp8-filter'
   | 'vp8-coefficients'
-  | 'vp8-rgb-to-yuv420'
   | 'vp8-yuv-to-rgba'
   | 'vp8l-entropy'
   | 'vp8l-forward-color'
@@ -184,10 +183,6 @@ const createKernel = (
     'webp_vp8_coefficients',
   )
   const vp8ToRgba = numberFunction(instance.exports.webp_vp8_yuv_to_rgba, 'webp_vp8_yuv_to_rgba')
-  const vp8RgbToYuv420 = numberFunction(
-    instance.exports.webp_vp8_rgb_to_yuv420,
-    'webp_vp8_rgb_to_yuv420',
-  )
   const inversePredictor = numberFunction(
     instance.exports.webp_vp8l_inverse_predictor,
     'webp_vp8l_inverse_predictor',
@@ -742,67 +737,6 @@ const createKernel = (
           return false
         }
         result = bytes.slice(outputRegion.pointer, outputRegion.pointer + outputBytes)
-        return true
-      })
-      return succeeded ? result : undefined
-    },
-    vp8RgbToYuv420(
-      input: Uint8Array,
-      stride: number,
-      width: number,
-      height: number,
-      channels: 1 | 3 | 4,
-      startY: number,
-    ) {
-      let result: ReturnType<WebpKernel['vp8RgbToYuv420']>
-      const succeeded = attempt('vp8-rgb-to-yuv420', () => {
-        const pixels = width * height
-        const chromaWidth = Math.ceil(width / 2)
-        const chromaStartY = startY >> 1
-        const chromaRows = ((startY + height - 1) >> 1) - chromaStartY + 1
-        const chromaElements = chromaWidth * chromaRows
-        const alphaBytes = channels === 4 ? pixels : 1
-        const [inputRegion, yRegion, uRegion, vRegion, alphaRegion] = layout([
-          input.byteLength,
-          pixels,
-          chromaElements * 2,
-          chromaElements * 2,
-          alphaBytes,
-        ])
-        if (!inputRegion || !yRegion || !uRegion || !vRegion || !alphaRegion) return false
-        new Uint8Array(memory.buffer).set(input, inputRegion.pointer)
-        if (
-          vp8RgbToYuv420(
-            inputRegion.pointer,
-            input.byteLength,
-            stride,
-            yRegion.pointer,
-            pixels,
-            uRegion.pointer,
-            chromaElements,
-            vRegion.pointer,
-            chromaElements,
-            channels === 4 ? alphaRegion.pointer : 0,
-            channels === 4 ? pixels : 0,
-            width,
-            height,
-            channels,
-            startY,
-          ) !== 0
-        ) {
-          return false
-        }
-        result = {
-          alpha:
-            channels === 4
-              ? Uint8Array.from(new Uint8Array(memory.buffer, alphaRegion.pointer, pixels))
-              : undefined,
-          chromaRows,
-          chromaStartY,
-          u: Uint16Array.from(new Uint16Array(memory.buffer, uRegion.pointer, chromaElements)),
-          v: Uint16Array.from(new Uint16Array(memory.buffer, vRegion.pointer, chromaElements)),
-          y: Uint8Array.from(new Uint8Array(memory.buffer, yRegion.pointer, pixels)),
-        }
         return true
       })
       return succeeded ? result : undefined

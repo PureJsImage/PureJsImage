@@ -135,7 +135,7 @@ async function* webpParts(reader: SourceReader, size: number): AsyncGenerator<Pa
   }
 }
 
-const containers: Readonly<
+export const containers: Readonly<
   Record<string, ((reader: SourceReader, size: number) => AsyncGenerator<Part>) | undefined>
 > = { jpeg: jpegParts, png: pngParts, webp: webpParts }
 
@@ -170,7 +170,7 @@ async function readParts(
 }
 
 // These have no place for EXIF, ICC or XMP.
-const plain = ['netpbm', 'qoi', 'hdr']
+const plain = ['netpbm', 'qoi', 'hdr', 'raw']
 
 /** What the file says it holds, from its header blocks. */
 export async function heldMetadata(

@@ -5734,6 +5734,71 @@ const writeAv1Rgba420Row = (
   }
 }
 
+const writeDeep420ToBytes = (
+  frame: Av1DecodedFrame,
+  region: Av1PixelRegion,
+  rgba: DataView,
+  sourceY: number,
+  target: number,
+  midpoint: number,
+  yBias: number,
+  yRange: number,
+  uvRange: number,
+  redChroma: number,
+  redGreenChroma: number,
+  blueGreenChroma: number,
+  blueChroma: number,
+): void => {
+  const yOrigin = frame.yOrigin ?? 0
+  const chromaYOrigin = frame.chromaYOrigin ?? 0
+  const yPlane = frame.y
+  const uPlane = frame.u
+  const vPlane = frame.v
+  const yStride = frame.yStride
+  const chromaStride = frame.chromaStride
+  const chromaWidth = frame.chromaWidth
+  const chromaHeight = frame.chromaHeight
+  const endX = region.x + region.width
+  const lumaRow = (sourceY - yOrigin) * yStride
+  const top = (sourceY - 1) >> 1
+  const topRow = (Math.max(0, top) - chromaYOrigin) * chromaStride
+  const bottomRow = (Math.min(chromaHeight - 1, top + 1) - chromaYOrigin) * chromaStride
+  const bottomWeight = (sourceY & 1) === 1 ? 1 : 3
+  const topWeight = 4 - bottomWeight
+  const first = Math.max(0, (region.x - 1) >> 1)
+  // The 16-bit weighted sums for U and V fit in separate halfwords,
+  // so both channels can share each multiply.
+  let left = 0
+  let next =
+    ((uPlane[topRow + first] ?? midpoint) | ((vPlane[topRow + first] ?? midpoint) << 16)) *
+      topWeight +
+    ((uPlane[bottomRow + first] ?? midpoint) | ((vPlane[bottomRow + first] ?? midpoint) << 16)) *
+      bottomWeight
+  for (let sourceX = region.x; sourceX < endX; sourceX++) {
+    // Adjacent luma samples share a pair of vertical chroma sums.
+    if (sourceX === region.x || (sourceX & 1) !== 0) {
+      left = next
+      const right = Math.min((sourceX + 1) >> 1, chromaWidth - 1)
+      next =
+        ((uPlane[topRow + right] ?? midpoint) | ((vPlane[topRow + right] ?? midpoint) << 16)) *
+          topWeight +
+        ((uPlane[bottomRow + right] ?? midpoint) |
+          ((vPlane[bottomRow + right] ?? midpoint) << 16)) *
+          bottomWeight
+    }
+    const rightWeight = (sourceX & 1) === 1 ? 1 : 3
+    const chroma = Math.imul(left, 4 - rightWeight) + Math.imul(next, rightWeight)
+    const cb = ((chroma & 65535) / 16 - midpoint) / uvRange
+    const cr = ((chroma >>> 16) / 16 - midpoint) / uvRange
+    const y = ((yPlane[lumaRow + sourceX] ?? 0) - yBias) / yRange
+    const red = clampByte((y + redChroma * cr) * 255)
+    const green = clampByte((y - redGreenChroma * cr - blueGreenChroma * cb) * 255)
+    const blue = clampByte((y + blueChroma * cb) * 255)
+    rgba.setUint32(target, 0xff000000 | (blue << 16) | (green << 8) | red, true)
+    target += 4
+  }
+}
+
 export const av1ToRgbaRegion = (
   sequence: Av1SequenceHeader,
   frame: Av1DecodedFrame,
@@ -6050,6 +6115,33 @@ export const av1ToRgbaRegion = (
         region.y + row,
         offset + row * stride,
         color.fullRange,
+        redChroma,
+        redGreenChroma,
+        blueGreenChroma,
+        blueChroma,
+      )
+    }
+    return output
+  }
+  if (
+    sequence.chromaSubsampling === '420' &&
+    scaleDenominator === 1 &&
+    sequence.bitDepth > 8 &&
+    !toneMap &&
+    color.matrixCoefficients !== 10
+  ) {
+    const rgba = new DataView(output.buffer, output.byteOffset, output.byteLength)
+    for (let row = 0; row < region.height; row++) {
+      writeDeep420ToBytes(
+        frame,
+        region,
+        rgba,
+        region.y + row,
+        offset + row * stride,
+        sampleMidpoint,
+        color.fullRange ? 0 : limitedLumaMinimum,
+        color.fullRange ? sampleMaximum : limitedLumaRange,
+        color.fullRange ? sampleMaximum : limitedChromaRange,
         redChroma,
         redGreenChroma,
         blueGreenChroma,

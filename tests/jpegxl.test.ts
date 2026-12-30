@@ -1452,3 +1452,33 @@ describe('JPEG XL probing and lossless Modular decoding', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 })
+
+it('keeps odd JPEG XL borders and cross-group crops byte exact', async () => {
+  const image = await Image.open(
+    readFileSync(
+      'benchmark/fixtures/jpegxl/generated-vardct-v0.12.0/rgb8-distance1-multi-group-odd.jxl',
+    ),
+  )
+  const whole = await image.toRaw({ format: 'rgba8' })
+  const edge = await image
+    .crop({ x: 251, y: 253, width: 262, height: 132 })
+    .toRaw({ format: 'rgba8' })
+  // Pinned to the 0.33.0 decoder, including the last row and column.
+  expect(createHash('sha256').update(whole.data).digest('hex')).toBe(
+    'c106ae9ee9f9f79e36450982dcd962ce158d56789dc3f2034caf9ddfce5291df',
+  )
+  expect(createHash('sha256').update(edge.data).digest('hex')).toBe(
+    '746f2901d34e3d93389ab1fbd7a06c4d38365fe7590a6b42e1352b110d83bcc7',
+  )
+})
+
+it('keeps the 0.33.0 color and alpha bytes across JPEG XL filter rows', async () => {
+  const image = await Image.open(
+    readFileSync('benchmark/fixtures/jpegxl/generated-vardct-v0.12.0/rgba8-distance1-alpha.jxl'),
+  )
+  const { data, format } = await image.toRaw()
+  expect(format).toBe('rgba8')
+  expect(createHash('sha256').update(data).digest('hex')).toBe(
+    '0965131be0656c565633ce6cee3d6b27e0c7be98acf11b82213eeab091517992',
+  )
+})

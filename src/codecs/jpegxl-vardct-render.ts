@@ -1345,8 +1345,12 @@ const applyDefaultGaborish = (
   stride: number,
   width: number,
   height: number,
-  scratch = new Float32Array(stride * height),
+  scratch = new Float32Array(stride * Math.min(2, height)),
 ): void => {
+  // The next row still needs the original samples from this row.
+  // Delay the write by one row and reuse the two output rows across channels.
+  const even = scratch.subarray(0, width)
+  const odd = scratch.subarray(stride, stride + width)
   for (let channel = 0; channel < planes.length; channel++) {
     const plane = planes[channel]
     if (!plane) throw invalidJpegXlInput('gaborish plane is missing')
@@ -1356,76 +1360,36 @@ const applyDefaultGaborish = (
     const centerWeight = normalization
     const adjacentWeight = adjacent * normalization
     const diagonalWeight = diagonal * normalization
-    for (let y = 1; y < height - 1; y += 1) {
+    for (let y = 0; y < height; y++) {
       const row = y * stride
-      const top = row - stride
-      const bottom = row + stride
-      for (let x = 1; x < width - 1; x += 1) {
-        const index = row + x
-        scratch[index] =
-          (plane[index] ?? 0) * centerWeight +
-          ((plane[index - 1] ?? 0) +
-            (plane[index + 1] ?? 0) +
-            (plane[top + x] ?? 0) +
-            (plane[bottom + x] ?? 0)) *
-            adjacentWeight +
-          ((plane[top + x - 1] ?? 0) +
-            (plane[top + x + 1] ?? 0) +
-            (plane[bottom + x - 1] ?? 0) +
-            (plane[bottom + x + 1] ?? 0)) *
-            diagonalWeight
+      const top = y === 0 ? row : row - stride
+      const bottom = y === height - 1 ? row : row + stride
+      const output = y % 2 === 0 ? even : odd
+      let left = plane[row] ?? 0
+      let center = left
+      let topLeft = plane[top] ?? 0
+      let above = topLeft
+      let bottomLeft = plane[bottom] ?? 0
+      let below = bottomLeft
+      for (let x = 0; x < width; x++) {
+        const next = Math.min(x + 1, width - 1)
+        const right = plane[row + next] ?? 0
+        const topRight = plane[top + next] ?? 0
+        const bottomRight = plane[bottom + next] ?? 0
+        output[x] =
+          center * centerWeight +
+          (left + right + above + below) * adjacentWeight +
+          (topLeft + topRight + bottomLeft + bottomRight) * diagonalWeight
+        left = center
+        center = right
+        topLeft = above
+        above = topRight
+        bottomLeft = below
+        below = bottomRight
       }
+      if (y > 0) plane.set(y % 2 === 0 ? odd : even, row - stride)
+      if (y === height - 1) plane.set(output, row)
     }
-    for (let y = 0; y < height; y += 1) {
-      if (y !== 0 && y !== height - 1 && width > 2) {
-        const row = y * stride
-        const top = row - stride
-        const bottom = row + stride
-        scratch[row] =
-          (plane[row] ?? 0) * centerWeight +
-          ((plane[row] ?? 0) + (plane[row + 1] ?? 0) + (plane[top] ?? 0) + (plane[bottom] ?? 0)) *
-            adjacentWeight +
-          ((plane[top] ?? 0) +
-            (plane[top + 1] ?? 0) +
-            (plane[bottom] ?? 0) +
-            (plane[bottom + 1] ?? 0)) *
-            diagonalWeight
-        const right = row + width - 1
-        scratch[right] =
-          (plane[right] ?? 0) * centerWeight +
-          ((plane[right - 1] ?? 0) +
-            (plane[right] ?? 0) +
-            (plane[top + width - 1] ?? 0) +
-            (plane[bottom + width - 1] ?? 0)) *
-            adjacentWeight +
-          ((plane[top + width - 2] ?? 0) +
-            (plane[top + width - 1] ?? 0) +
-            (plane[bottom + width - 2] ?? 0) +
-            (plane[bottom + width - 1] ?? 0)) *
-            diagonalWeight
-        continue
-      }
-      const topY = y === 0 ? 0 : y - 1
-      const bottomY = y === height - 1 ? height - 1 : y + 1
-      for (let x = 0; x < width; x += 1) {
-        const leftX = x === 0 ? 0 : x - 1
-        const rightX = x === width - 1 ? width - 1 : x + 1
-        const index = y * stride + x
-        scratch[index] =
-          (plane[index] ?? 0) * centerWeight +
-          ((plane[y * stride + leftX] ?? 0) +
-            (plane[y * stride + rightX] ?? 0) +
-            (plane[topY * stride + x] ?? 0) +
-            (plane[bottomY * stride + x] ?? 0)) *
-            adjacentWeight +
-          ((plane[topY * stride + leftX] ?? 0) +
-            (plane[topY * stride + rightX] ?? 0) +
-            (plane[bottomY * stride + leftX] ?? 0) +
-            (plane[bottomY * stride + rightX] ?? 0)) *
-            diagonalWeight
-      }
-    }
-    plane.set(scratch.subarray(0, stride * height))
   }
 }
 
@@ -1541,6 +1505,10 @@ const applyDefaultEpfStage1InteriorRow = (
   const output0 = output[0]
   const output1 = output[1]
   const output2 = output[2]
+  const above = ((y - 1) & 3) * stride
+  const current = (y & 3) * stride
+  const below = ((y + 1) & 3) * stride
+  const previous = ((y - 2) & 3) * stride
   const row = y * stride
   const blockRow = (blockRowOffset + (y >>> 3)) * blockWidth
   const yBorder = (y & 7) === 0 || (y & 7) === 7
@@ -1560,30 +1528,31 @@ const applyDefaultEpfStage1InteriorRow = (
     }
     const xBorder = (x & 7) === 0 || (x & 7) === 7
     const scaledInverseSigma = inverseSigma * 1.65 * (yBorder || xBorder ? 2 / 3 : 1)
-    const left = centerIndex - 1
-    const right = centerIndex + 1
-    const top = centerIndex - stride
-    const bottom = centerIndex + stride
+    const at = current + x
+    const left = at - 1
+    const right = at + 1
+    const top = above + x
+    const bottom = below + x
     const sadLeft =
       (horizontalDifferences[left] ?? 0) +
       (horizontalDifferences[left - 1] ?? 0) +
       (horizontalDifferences[top - 1] ?? 0) +
-      (horizontalDifferences[centerIndex] ?? 0) +
+      (horizontalDifferences[at] ?? 0) +
       (horizontalDifferences[bottom - 1] ?? 0)
     const sadTop =
       (verticalDifferences[top] ?? 0) +
       (verticalDifferences[top - 1] ?? 0) +
-      (verticalDifferences[top - stride] ?? 0) +
+      (verticalDifferences[previous + x] ?? 0) +
       (verticalDifferences[top + 1] ?? 0) +
-      (verticalDifferences[centerIndex] ?? 0)
+      (verticalDifferences[at] ?? 0)
     const sadRight =
-      (horizontalDifferences[centerIndex] ?? 0) +
+      (horizontalDifferences[at] ?? 0) +
       (horizontalDifferences[left] ?? 0) +
       (horizontalDifferences[top] ?? 0) +
       (horizontalDifferences[right] ?? 0) +
       (horizontalDifferences[bottom] ?? 0)
     const sadBottom =
-      (verticalDifferences[centerIndex] ?? 0) +
+      (verticalDifferences[at] ?? 0) +
       (verticalDifferences[left] ?? 0) +
       (verticalDifferences[top] ?? 0) +
       (verticalDifferences[right] ?? 0) +
@@ -1631,45 +1600,13 @@ const applyDefaultEpfStage1 = (
 ): void => {
   const horizontalDifferences = differences[0]
   const verticalDifferences = differences[1]
-  const requiredLength = stride * height
-  if (
-    horizontalDifferences.length < requiredLength ||
-    verticalDifferences.length < requiredLength
-  ) {
+  // The interior reads differences for rows y - 2 through y + 1.
+  // The edge pixels use the source planes directly.
+  const requiredLength = stride * Math.min(height, 4)
+  if (horizontalDifferences.length < requiredLength || verticalDifferences.length < requiredLength)
     throw invalidJpegXlInput('EPF difference scratch is too small')
-  }
-  const plane0 = planes[0]
-  const plane1 = planes[1]
-  const plane2 = planes[2]
-  for (let y = 0; y < height - 1; y += 1) {
-    const row = y * stride
-    for (let x = 0; x < width - 1; x += 1) {
-      const index = row + x
-      const right = index + 1
-      const bottom = index + stride
-      horizontalDifferences[index] =
-        Math.abs((plane0[index] ?? 0) - (plane0[right] ?? 0)) * 40 +
-        Math.abs((plane1[index] ?? 0) - (plane1[right] ?? 0)) * 5 +
-        Math.abs((plane2[index] ?? 0) - (plane2[right] ?? 0)) * 3.5
-      verticalDifferences[index] =
-        Math.abs((plane0[index] ?? 0) - (plane0[bottom] ?? 0)) * 40 +
-        Math.abs((plane1[index] ?? 0) - (plane1[bottom] ?? 0)) * 5 +
-        Math.abs((plane2[index] ?? 0) - (plane2[bottom] ?? 0)) * 3.5
-    }
-    const last = row + width - 1
-    verticalDifferences[last] =
-      Math.abs((plane0[last] ?? 0) - (plane0[last + stride] ?? 0)) * 40 +
-      Math.abs((plane1[last] ?? 0) - (plane1[last + stride] ?? 0)) * 5 +
-      Math.abs((plane2[last] ?? 0) - (plane2[last + stride] ?? 0)) * 3.5
-  }
-  const lastRow = (height - 1) * stride
-  for (let x = 0; x < width - 1; x += 1) {
-    const index = lastRow + x
-    horizontalDifferences[index] =
-      Math.abs((plane0[index] ?? 0) - (plane0[index + 1] ?? 0)) * 40 +
-      Math.abs((plane1[index] ?? 0) - (plane1[index + 1] ?? 0)) * 5 +
-      Math.abs((plane2[index] ?? 0) - (plane2[index + 1] ?? 0)) * 3.5
-  }
+  const [plane0, plane1, plane2] = planes
+  let nextRow = 0
   for (let y = 0; y < height; y += 1) {
     if (y < 2 || y >= height - 2) {
       const imageY = blockRowOffset * 8 + y
@@ -1682,6 +1619,25 @@ const applyDefaultEpfStage1 = (
       }
     }
     if (y >= 2 && y < height - 2 && width > 4) {
+      for (; nextRow <= y + 1; nextRow++) {
+        const row = nextRow * stride
+        const target = (nextRow & 3) * stride
+        // The last column of vertical differences is outside the interior stencil.
+        for (let x = 0; x < width - 1; x++) {
+          const i = row + x
+          const a = plane0[i] ?? 0
+          const b = plane1[i] ?? 0
+          const c = plane2[i] ?? 0
+          horizontalDifferences[target + x] =
+            Math.abs(a - (plane0[i + 1] ?? 0)) * 40 +
+            Math.abs(b - (plane1[i + 1] ?? 0)) * 5 +
+            Math.abs(c - (plane2[i + 1] ?? 0)) * 3.5
+          verticalDifferences[target + x] =
+            Math.abs(a - (plane0[i + stride] ?? 0)) * 40 +
+            Math.abs(b - (plane1[i + stride] ?? 0)) * 5 +
+            Math.abs(c - (plane2[i + stride] ?? 0)) * 3.5
+        }
+      }
       applyDefaultEpfStage1InteriorRow(
         planes,
         output,
@@ -2240,7 +2196,10 @@ const applyDefaultEpfStage = (
       inverseSigmas,
       blockRowOffset,
       output,
-      stage1Differences ?? [new Float32Array(stride * height), new Float32Array(stride * height)],
+      stage1Differences ?? [
+        new Float32Array(stride * Math.min(height, 4)),
+        new Float32Array(stride * Math.min(height, 4)),
+      ],
       imageHeight,
     )
   } else if (stage === 2) {
@@ -4660,6 +4619,7 @@ const decodeJpegXlDct8Steps = function* (
     }
   }
   if (frame.gaborish) {
+    // Preserve the existing maxDecodedBytes threshold even with row scratch.
     const scratch = memory.retain('jpegxl-vardct-gaborish-scratch', paddedWidth * codedHeight * 4)
     applyDefaultGaborish(frame, planes, paddedWidth, codedWidth, codedHeight)
     scratch.release()
@@ -5127,21 +5087,11 @@ const decodeJpegXlDct8Steps = function* (
   } else if (colorUpsampling === 1 && alphaUpsampling === 1) {
     if (!alphaPlane) throw invalidJpegXlInput('VarDCT alpha plane is missing')
     for (let y = 0; y < frame.height; y += 1) {
-      let outputIndex = y * frame.width * 4
-      let planeIndex = y * paddedWidth
+      const offset = y * frame.width * 4
+      writeSrgbRow(planes, y * paddedWidth, output, offset, frame.width, 4, opsin)
       let alphaIndex = y * codedWidth
       for (let x = 0; x < frame.width; x += 1) {
-        writeRgb(
-          output,
-          outputIndex,
-          planes[0][planeIndex] ?? 0,
-          planes[1][planeIndex] ?? 0,
-          planes[2][planeIndex] ?? 0,
-          opsin,
-        )
-        output[outputIndex + 3] = Math.max(0, Math.min(255, alphaPlane[alphaIndex] ?? 0))
-        outputIndex += 4
-        planeIndex += 1
+        output[offset + x * 4 + 3] = Math.max(0, Math.min(255, alphaPlane[alphaIndex] ?? 0))
         alphaIndex += 1
       }
     }

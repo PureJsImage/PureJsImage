@@ -1,7 +1,8 @@
 import type { AbortOptions } from './abort.ts'
 import { throwIfAborted } from './abort.ts'
+import type { ImageMetadata } from './codec.ts'
 import type { PixelColorSemantics } from './color.ts'
-import { invalidInput } from './errors.ts'
+import { rejectInput } from './errors.ts'
 import { halfFloat } from './float16.ts'
 
 const formats = [
@@ -54,6 +55,35 @@ export interface PixelBlock {
 export const isByteColorFormat = (format: PixelFormat): format is 'gray8' | 'rgb8' | 'rgba8' =>
   format === 'gray8' || format === 'rgb8' || format === 'rgba8'
 
+export const pixelView = (data: Uint8Array): DataView =>
+  new DataView(data.buffer, data.byteOffset, data.byteLength)
+
+export const shortPixelRows = (block: PixelBlock, rowBytes: number): boolean =>
+  block.stride < rowBytes || block.data.byteLength < block.stride * (block.height - 1) + rowBytes
+
+export function checkOrderedRows(
+  label: string,
+  block: PixelBlock,
+  width: number,
+  expectedY: number,
+  format: PixelFormat,
+  rowBytes: number,
+  height?: number,
+  strict = false,
+): void {
+  if (
+    block.x !== 0 ||
+    block.y !== expectedY ||
+    block.width !== width ||
+    (strict && (!Number.isSafeInteger(block.height) || !Number.isSafeInteger(block.stride))) ||
+    block.height < 1 ||
+    (height !== undefined && block.y + block.height > height) ||
+    block.format !== format ||
+    shortPixelRows(block, rowBytes)
+  )
+    rejectInput(`${label} requires ordered, full-width pixel blocks`)
+}
+
 /** A view can end at its last pixel, without the padding between rows. */
 export const hasCompleteRows = (
   block: PixelBlock,
@@ -87,7 +117,7 @@ export async function* orderedPixelBlocks(
         !Number.isSafeInteger(block.stride) ||
         !hasCompleteRows(block, format, rowBytes)
       ) {
-        throw invalidInput('Expected complete, ordered pixel rows')
+        rejectInput('Expected complete, ordered pixel rows')
       }
     } catch (error) {
       block.release?.()
@@ -96,7 +126,7 @@ export async function* orderedPixelBlocks(
     y += block.height
     yield block
   }
-  if (y !== height) throw invalidInput('Incomplete pixel rows')
+  if (y !== height) rejectInput('Incomplete pixel rows')
 }
 
 export interface PixelStorageDescriptor {
@@ -139,7 +169,7 @@ const descriptors = new Map<PixelFormat, PixelStorageDescriptor>()
 export function pixelStorage(format: PixelFormat): PixelStorageDescriptor {
   const cached = descriptors.get(format)
   if (cached) return cached
-  if (!formats.includes(format)) throw invalidInput('Unknown pixel format')
+  if (!formats.includes(format)) rejectInput('Unknown pixel format')
   const descriptor = describeStorage(format)
   descriptors.set(format, descriptor)
   return descriptor
@@ -148,7 +178,7 @@ export function pixelStorage(format: PixelFormat): PixelStorageDescriptor {
 export const pixelBytesPerPixel = (format: PixelFormat): number => {
   const descriptor = pixelStorage(format)
   if (descriptor.layout !== 'interleaved') {
-    throw invalidInput(`${format} does not have a fixed interleaved bytes-per-pixel value`)
+    rejectInput(`${format} does not have a fixed interleaved bytes-per-pixel value`)
   }
   return descriptor.channels * descriptor.bytesPerSample
 }
@@ -235,31 +265,45 @@ const xyzDisplayByte = (value: number): number => {
   return Math.floor(256 * Math.sqrt(value))
 }
 
-const normalizeYF32Blocks = async function* (
+const normalizeCieBlocks = async function* (
+  format: 'yf32' | 'xyzf32',
   blocks: AsyncIterable<PixelBlock>,
   options: Readonly<AbortOptions>,
 ): AsyncGenerator<PixelBlock> {
-  const bytesPerPixel = 4
+  const xyz = format === 'xyzf32'
+  const bytesPerPixel = xyz ? 12 : 4
   for await (const block of blocks) {
     throwIfAborted(options.signal)
     const rowBytes = block.width * bytesPerPixel
-    if (!hasCompleteRows(block, 'yf32', rowBytes) || block.displayRanges !== undefined) {
+    if (!hasCompleteRows(block, format, rowBytes) || block.displayRanges !== undefined) {
       block.release?.()
-      throw invalidInput('CIE Y normalization received an invalid pixel block')
+      rejectInput(`${xyz ? 'XYZ' : 'CIE Y'} normalization received an invalid pixel block`)
     }
-    const outputStride = block.width
+    const outputStride = xyz ? block.width * 3 : block.width
     const output = new Uint8Array(outputStride * block.height)
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    const view = pixelView(block.data)
     for (let row = 0; row < block.height; row += 1) {
       throwIfAborted(options.signal)
       let source = row * block.stride
       let target = row * outputStride
       const end = source + rowBytes
-      while (source < end) {
-        output[target] = xyzDisplayByte(view.getFloat32(source, false))
-        source += bytesPerPixel
-        target += 1
-      }
+      if (!xyz)
+        while (source < end) {
+          output[target] = xyzDisplayByte(view.getFloat32(source, false))
+          source += bytesPerPixel
+          target += 1
+        }
+      else
+        while (source < end) {
+          const x = view.getFloat32(source, false)
+          const y = view.getFloat32(source + 4, false)
+          const z = view.getFloat32(source + 8, false)
+          output[target] = xyzDisplayByte(2.69 * x - 1.276 * y - 0.414 * z)
+          output[target + 1] = xyzDisplayByte(-1.022 * x + 1.978 * y + 0.044 * z)
+          output[target + 2] = xyzDisplayByte(0.061 * x - 0.224 * y + 1.163 * z)
+          source += bytesPerPixel
+          target += 3
+        }
     }
     block.release?.()
     yield {
@@ -268,51 +312,7 @@ const normalizeYF32Blocks = async function* (
       width: block.width,
       height: block.height,
       stride: outputStride,
-      format: 'gray8',
-      data: output,
-    }
-  }
-}
-
-const normalizeXyzF32Blocks = async function* (
-  blocks: AsyncIterable<PixelBlock>,
-  options: Readonly<AbortOptions>,
-): AsyncGenerator<PixelBlock> {
-  const bytesPerPixel = 12
-  for await (const block of blocks) {
-    throwIfAborted(options.signal)
-    const rowBytes = block.width * bytesPerPixel
-    if (!hasCompleteRows(block, 'xyzf32', rowBytes) || block.displayRanges !== undefined) {
-      block.release?.()
-      throw invalidInput('XYZ normalization received an invalid pixel block')
-    }
-    const outputStride = block.width * 3
-    const output = new Uint8Array(outputStride * block.height)
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    for (let row = 0; row < block.height; row += 1) {
-      throwIfAborted(options.signal)
-      let source = row * block.stride
-      let target = row * outputStride
-      const end = source + rowBytes
-      while (source < end) {
-        const x = view.getFloat32(source, false)
-        const y = view.getFloat32(source + 4, false)
-        const z = view.getFloat32(source + 8, false)
-        output[target] = xyzDisplayByte(2.69 * x - 1.276 * y - 0.414 * z)
-        output[target + 1] = xyzDisplayByte(-1.022 * x + 1.978 * y + 0.044 * z)
-        output[target + 2] = xyzDisplayByte(0.061 * x - 0.224 * y + 1.163 * z)
-        source += bytesPerPixel
-        target += 3
-      }
-    }
-    block.release?.()
-    yield {
-      x: block.x,
-      y: block.y,
-      width: block.width,
-      height: block.height,
-      stride: outputStride,
-      format: 'rgb8',
+      format: xyz ? 'rgb8' : 'gray8',
       data: output,
     }
   }
@@ -343,19 +343,15 @@ export const normalizePixelBlocks = async function* (
     yield* blocks
     return
   }
-  if (format === 'yf32') {
-    yield* normalizeYF32Blocks(blocks, options)
-    return
-  }
-  if (format === 'xyzf32') {
-    yield* normalizeXyzF32Blocks(blocks, options)
+  if (format === 'yf32' || format === 'xyzf32') {
+    yield* normalizeCieBlocks(format, blocks, options)
     return
   }
   const numeric = pixelStorage(format)
   if (numeric.layout === 'planar' || format === 'rgb8' || format === 'rgba8')
-    throw invalidInput(`Normalization does not support ${format} pixels`)
+    rejectInput(`Normalization does not support ${format} pixels`)
   if (invalidDisplayRanges(options.displayRanges, numeric.channels)) {
-    throw invalidInput('Numeric normalization display ranges are invalid')
+    rejectInput('Numeric normalization display ranges are invalid')
   }
   const sourceRowBytes = (width: number): number =>
     width * numeric.channels * numeric.bytesPerSample
@@ -380,11 +376,11 @@ export const normalizePixelBlocks = async function* (
       invalidDisplayRanges(block.displayRanges, numeric.channels)
     ) {
       block.release?.()
-      throw invalidInput('Numeric normalization received an invalid pixel block')
+      rejectInput('Numeric normalization received an invalid pixel block')
     }
     const outputStride = block.width * numeric.channels
     const output = new Uint8Array(outputStride * block.height)
-    const sourceView = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+    const sourceView = pixelView(block.data)
     for (let row = 0; row < block.height; row += 1) {
       throwIfAborted(options.signal)
       let source = row * block.stride
@@ -455,7 +451,7 @@ export async function* filterPixelRows(
   })
   const rowAt = (y: number) => {
     const row = ring[Math.min(height - 1, Math.max(0, y)) % ring.length]
-    if (!row) throw invalidInput('Missing source row')
+    if (!row) rejectInput('Missing source row')
     return row
   }
   const capacity = Math.min(height, 16, Math.max(1, Math.floor(65536 / outputStride)))
@@ -515,3 +511,11 @@ export async function* filterPixelRows(
     }
   }
 }
+
+/** Bits of the stored samples. BMP, ICO and TGA give the bits of a whole pixel instead. */
+export const storedBits = ({
+  format,
+  bitDepth = 8,
+  channelBitDepths = [],
+}: Pick<ImageMetadata, 'format' | 'bitDepth' | 'channelBitDepths'>) =>
+  ['bmp', 'ico', 'tga'].includes(format) ? 8 : Math.max(bitDepth, ...channelBitDepths)

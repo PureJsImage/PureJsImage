@@ -176,13 +176,17 @@ const diagnosticsSince = (
     .length,
 })
 
-const requireSuccessfulOperations = (label: string, diagnostics: Diagnostics): void => {
+const requireSuccessfulOperations = (
+  label: string,
+  diagnostics: Diagnostics,
+  minimum = 1,
+): void => {
   if (diagnostics.failedOperations.length > 0) {
     throw new Error(
       `${label} had failed WASM operations: ${diagnostics.failedOperations.join(', ')}`,
     )
   }
-  if (diagnostics.successfulOperations < 1) {
+  if (diagnostics.successfulOperations < minimum) {
     throw new Error(`${label} did not execute a WebP WASM kernel`)
   }
 }
@@ -291,7 +295,10 @@ export const validateWebpWasm = async (options: WorkerOptions): Promise<WorkerRe
         startLoaderCalls,
         startOperations,
       )
-      requireSuccessfulOperations(lossless ? 'lossless encode' : 'lossy encode', diagnostics)
+      // Lossy writing shares the TypeScript color and block steps. The module only
+      // helps with some alpha planes, so an opaque picture may never call it.
+      if (lossless) requireSuccessfulOperations('lossless encode', diagnostics)
+      else requireSuccessfulOperations('lossy encode', diagnostics, 0)
       if (!equalBytes(actual, expected)) {
         throw new Error(
           `${lossless ? 'Lossless' : 'Lossy'} encoded bytes differ from the reference`,

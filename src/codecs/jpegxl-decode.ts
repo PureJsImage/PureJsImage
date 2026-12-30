@@ -2696,7 +2696,21 @@ function* decodeModularPlaneSteps(
     const layout = program.channelLayouts[channel]
     if (!layout) throw invalidJpegXlInput('channel layout is missing')
     properties[0] = channel - firstChannel
-    const singleLeaf = fixedPerChannel ? treeLeaf(program.nodes, properties) : undefined
+    let singleLeaf = fixedPerChannel ? treeLeaf(program.nodes, properties) : undefined
+    // Other groups can use adaptive predictors even when this plane has a
+    // fixed leaf. Keep the full walk for trees that charge a branch budget.
+    if (!fixedPerChannel && !leafDepths) {
+      let node = program.nodes[0]
+      for (
+        let depth = 0;
+        depth < averageTreeDepthLimit && node?.kind === 'branch' && node.property <= 1;
+        depth++
+      ) {
+        const value = node.property === 0 ? channel - firstChannel : program.groupId
+        node = program.nodes[value > node.split ? node.greater : node.lessOrEqual]
+      }
+      if (node?.kind === 'leaf') singleLeaf = node
+    }
     const weightedPredictor = (singleLeaf ? singleLeaf.predictor === 6 : usesWeightedPrediction)
       ? new JpegXlWeightedPredictor(layout.width, program.weightedPredictor)
       : undefined
@@ -2726,6 +2740,13 @@ function* decodeModularPlaneSteps(
       let previousGradient = 0
       const row = y * layout.width
       const previous = row - layout.width
+      if (singleLeaf?.predictor === 0) {
+        for (let x = 0; x < layout.width; x++) {
+          const residual = unpackSigned(symbols.readHybridUint(singleLeaf.context, reader))
+          plane[row + x] = reconstructSample(singleLeaf, 0, residual)
+        }
+        continue
+      }
       // The clamped gradient needs only the left, top, and top-left samples.
       if (singleLeaf?.predictor === 5) {
         let left = y > 0 ? (plane[previous] ?? 0) : 0

@@ -1,8 +1,7 @@
-import { resolveMeasurementLimits } from '../analysis/measurements/source.ts'
+import { measurementLimits } from '../analysis/measurements/source.ts'
 import { type ImageCodec, sourceFacts } from '../codec.ts'
 import { ImageError, limitExceeded } from '../errors.ts'
-import { checkKeys } from '../input-keys.ts'
-import { limitNames } from '../limit-names.ts'
+import { checkKeys, limitNames } from '../input-keys.ts'
 import { canvasLimits, defaultImageLimits, resolveLimits } from '../limits.ts'
 import { positiveInteger, recordValue } from '../scientific/input-values.ts'
 import type { PhotoMetadata } from './discover.ts'
@@ -28,7 +27,7 @@ export function inspectionLimits(value: unknown): Limits {
   const working = positiveInteger(maxWorkingBytes, 'maxWorkingBytes')
   if (working > 1024 * mib) throw limitExceeded('maxWorkingBytes cannot exceed 1 GiB')
   return Object.freeze({
-    ...resolveMeasurementLimits({
+    ...measurementLimits({
       maxMetadataBytes: 64 * mib,
       maxMetadataReads: 16384,
       maxExecutionBytes: 512 * mib,

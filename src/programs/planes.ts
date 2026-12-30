@@ -15,6 +15,8 @@ export const sampleTypes: Readonly<Record<SampleFormat, string>> = {
 }
 
 export const needsMissingTag = (format: SampleFormat) => sampleTypes[format] === tagged
+/** The reader that opens a written file. A cloud optimized file is a TIFF with a fixed layout. */
+export const sampleReader = (format: SampleFormat) => (format === 'cog' ? 'tiff' : format)
 
 /** Suggest a writer for a familiar file extension. Only the exact format key is accepted. */
 export function sampleFormatHint(value: string) {

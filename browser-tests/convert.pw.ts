@@ -1,5 +1,6 @@
 declare const library: typeof import('../src/browser.ts')
 
+import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { build } from 'esbuild'
@@ -8,7 +9,8 @@ import { openImage } from '../src/blocks/node.ts'
 import { readNpy, readTiff } from '../tests/support/programs/read-values.ts'
 
 async function serve(page: Page, address: string): Promise<() => number> {
-  const { outputFiles } = await build({
+  const { outputFiles, metafile } = await build({
+    metafile: true,
     entryPoints: ['src/convert/index.ts'],
     platform: 'browser',
     format: 'esm',
@@ -18,6 +20,9 @@ async function serve(page: Page, address: string): Promise<() => number> {
     outdir: 'convert',
     write: false,
   })
+  expect(
+    Object.keys(metafile.inputs).filter((path) => /\/(heif|heic|hevc)[./-]/u.test(path)),
+  ).toEqual([])
   const scripts = new Map(outputFiles.map((file) => [basename(file.path), file.text]))
   let loaded = 0
   await page.route('**/convert/*.js', (route) => {
@@ -48,7 +53,7 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
       const api: typeof import('purejsimage/convert') = await import(path)
       const file = new File([Uint8Array.from(data)], 'photo.jpg', { type: 'image/jpeg' })
       const one = await api.convert(file, { format: 'webp', width: 50, maxBytes: 2000 })
-      const again = await api.convert(file, one.recipe)
+      const again = await api.convert(file, one.recipe, { verify: true })
       const { small, square } = await api.convertMany(file, {
         small: { format: 'png', width: 20 },
         square: { format: 'jpeg', width: 40, height: 40, fit: 'cover' },
@@ -57,6 +62,8 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
       const png = await api.convert(small.bytes, { accept })
       const jpeg = await api.convert(square.bytes, { accept })
       const plan = await api.explainConvert(file, { format: 'webp', width: 50 })
+      const mislabeled = new Blob([Uint8Array.from(data)], { type: 'image/png' })
+      const fromBlob = await api.explainConvert(mislabeled, { format: 'webp', width: 50 })
       let refusal: unknown
       try {
         await api.convert(file, { format: 'png', width: 20, maxBase64Bytes: 5 })
@@ -91,9 +98,11 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
         refusal,
         encoded: btoa(String.fromCharCode(...small.bytes)).length,
         changes: one.changes.map(({ code }) => code),
+        checkedRows: again.checks?.find((check) => check.name === 'decodes')?.actual,
         same: one.bytes.join() === again.bytes.join(),
         many: [small.width, small.height, square.width, square.height],
         plan: [plan.width, plan.height],
+        fromBlob: [fromBlob.width, fromBlob.height],
         wrong,
       }
     },
@@ -105,8 +114,10 @@ test('converts local photos and offers a choice in a browser', async ({ baseURL,
     colors: ['red', 'blue'],
     within: true,
     same: true,
+    checkedRows: 80,
     many: [20, 32, 40, 40],
     plan: [50, 80],
+    fromBlob: [50, 80],
   })
   expect(result.changes).toContain('TURNED')
   expect(result.refusal).toEqual({
@@ -282,7 +293,7 @@ test('keeps unchanged pixels opaque between filled frames', async ({ baseURL, pa
   }
 })
 
-test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
+async function loadLibrary(page: Page) {
   const { outputFiles } = await build({
     entryPoints: ['src/browser.ts'],
     platform: 'browser',
@@ -292,6 +303,50 @@ test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
     write: false,
   })
   await page.addScriptTag({ content: outputFiles[0]?.text ?? '' })
+}
+
+test('replays deep and color-managed photos and padded values', async ({ page }) => {
+  await loadLibrary(page)
+  const jxl = readFileSync('benchmark/fixtures/jpegxl/conformance-alpha-nonpremultiplied.jxl')
+  const photo = await sharp({ create: { width: 8, height: 4, channels: 3, background: '#399922' } })
+    .withIccProfile('p3')
+    .png()
+    .toBuffer()
+  const gray = await sharp(photo).toColourspace('grey16').png().toBuffer()
+  const results = await page.evaluate(
+    async ([jxl, photo, gray]) => {
+      const png = { format: 'png', width: 6 } as const
+      const box = { ...png, height: 5, fit: 'contain', background: '#abc123' } as const
+      const done = []
+      for (const [data, recipe] of [
+        [jxl, box],
+        [photo, png],
+        [gray, { ...box, palette: 'viridis' }],
+      ] as const) {
+        const input = Uint8Array.from(data)
+        const out = await library.convert(input, recipe)
+        if (!out.program) throw Error('Missing program')
+        const { picture } = await library.run(input, out.program).results()
+        if (!picture?.bytes) throw Error('Missing picture')
+        const bytes = picture.bytes
+        done.push({
+          depth: bytes[24],
+          same: bytes.length === out.bytes.length && bytes.every((v, i) => v === out.bytes[i]),
+        })
+      }
+      return done
+    },
+    [Array.from(jxl), Array.from(photo), Array.from(gray)] as const,
+  )
+  expect(results).toEqual([
+    { depth: 16, same: true },
+    { depth: 8, same: true },
+    { depth: 8, same: true },
+  ])
+})
+
+test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
+  await loadLibrary(page)
   const input = await sharp(Uint16Array.of(1000, 51000, 700, 32768), {
     raw: { width: 1, height: 1, channels: 4 },
   })
@@ -316,4 +371,71 @@ test('replays a 16-bit PNG program with a byte limit', async ({ page }) => {
   expect([...new Uint16Array(output.buffer, output.byteOffset, output.length / 2)]).toEqual([
     500, 25500, 350,
   ])
+})
+
+test('describes a mislabeled File without exposing its name', async ({ page, baseURL }) => {
+  await serve(page, new URL('/describe.html', baseURL).href)
+  const bytes = await sharp({ create: { width: 6, height: 4, channels: 3, background: 'red' } })
+    .withMetadata({ orientation: 6 })
+    .jpeg()
+    .toBuffer()
+  const result = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/convert') = await import(path)
+      const file = new File([Uint8Array.from(data)], 'private.png', { type: 'image/png' })
+      const converted = await api.convert(file, { format: 'png' }, { describe: true })
+      return {
+        source: converted.source,
+        codes: converted.changes.map((c) => c.code),
+        report: converted.report,
+      }
+    },
+    { path: '/convert/index.js', data: Array.from(bytes) },
+  )
+  expect(result.source).toMatchObject({
+    format: 'jpeg',
+    width: 4,
+    height: 6,
+    declared: { nameMatches: false, mimeTypeMatches: false },
+  })
+  expect(result.codes).toContain('TYPE_MISMATCH')
+  expect(JSON.stringify(result)).not.toContain('private')
+})
+
+test('keeps the camera preview beside a padded output', async ({ page, baseURL }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const same = await page.evaluate(
+    async ({ path, data }) => {
+      const api: typeof import('purejsimage/convert') = await import(path)
+      const input = Uint8Array.from(data)
+      const recipe = { format: 'png', width: 4 } as const
+      const alone = await api.convert(input, recipe)
+      const { small } = await api.convertMany(input, {
+        small: recipe,
+        padded: { format: 'png', width: 18, height: 14, fit: 'contain' },
+      })
+      return small.bytes.join() === alone.bytes.join()
+    },
+    { path: '/convert/index.js', data: [...readFileSync('tests/fixtures/dng/preview.dng')] },
+  )
+  expect(same).toBe(true)
+})
+
+test('converts canvas ImageData with straight alpha', async ({ baseURL, page }) => {
+  await serve(page, new URL('/convert.html', baseURL).href)
+  const result = await page.evaluate(async (path) => {
+    const api: typeof import('purejsimage/convert') = await import(path)
+    const context = document.createElement('canvas').getContext('2d')
+    if (!context) throw Error('No canvas')
+    context.fillStyle = 'rgba(255,0,0,0.5)'
+    context.fillRect(0, 0, 1, 1)
+    const pixels = context.getImageData(0, 0, 2, 1)
+    const original = Array.from(pixels.data)
+    const output = await api.convert(pixels, { format: 'png' }, { verify: true })
+    return { original, after: Array.from(pixels.data), bytes: Array.from(output.bytes) }
+  }, '/convert/index.js')
+  expect(result.after).toEqual(result.original)
+  expect(Array.from(await sharp(Buffer.from(result.bytes)).raw().toBuffer())).toEqual(
+    result.original,
+  )
 })

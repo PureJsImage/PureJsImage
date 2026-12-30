@@ -14,9 +14,11 @@ export type Av1SquareSize = 4 | 8 | 16 | 32
 // Orthonormal forward basis. Across AV1 square sizes the row shift and
 // dequantization divisor give the same 8x scale for quantized coefficients.
 const cosineBasis = (size: number): Float64Array =>
-  Float64Array.from({ length: size * size }, (_, i) => {
-    const frequency = Math.floor(i / size)
-    const sample = i % size
+  // Only the first half of each basis row is used. Pack four successive
+  // frequencies together in the order read by the inner loop.
+  Float64Array.from({ length: (size * size) / 2 }, (_, i) => {
+    const frequency = Math.floor(i / (2 * size)) * 4 + (i & 3)
+    const sample = (i >> 2) % (size >> 1)
     return (
       Math.sqrt((frequency === 0 ? 1 : 2) / size) *
       Math.cos((Math.PI / size) * (sample + 0.5) * frequency)
@@ -58,7 +60,7 @@ const forwardPass = (
       }
       // All supported sizes are multiples of four. Reuse each sample pair
       // across four frequencies, preserving the accumulation order.
-      for (let k = 0; k < size; k += 4) {
+      for (let k = 0, j = 0; k < size; k += 4) {
         let a = 0,
           b = 0,
           c = 0,
@@ -70,10 +72,10 @@ const forwardPass = (
         for (let i = 0; i < half; i++) {
           const sum = sums[i] ?? 0,
             difference = differences[i] ?? 0
-          a += sum * (basis[first + i] ?? 0)
-          b += difference * (basis[second + i] ?? 0)
-          c += sum * (basis[third + i] ?? 0)
-          d += difference * (basis[fourth + i] ?? 0)
+          a += sum * (basis[j++] ?? 0)
+          b += difference * (basis[j++] ?? 0)
+          c += sum * (basis[j++] ?? 0)
+          d += difference * (basis[j++] ?? 0)
         }
         output[first + row] = a
         output[second + row] = b
@@ -81,11 +83,23 @@ const forwardPass = (
         output[fourth + row] = d
       }
     } else {
-      for (let k = 0; k < size; k++) {
+      for (let k = 0; k < size; k += 4) {
         const startK = k * size
-        let sum = 0
-        for (let i = 0; i < size; i++) sum += (input[start + i] ?? 0) * (basis[startK + i] ?? 0)
-        output[startK + row] = sum
+        let a = 0,
+          b = 0,
+          c = 0,
+          d = 0
+        for (let i = 0; i < size; i++) {
+          const sample = input[start + i] ?? 0
+          a += sample * (basis[startK + i] ?? 0)
+          b += sample * (basis[startK + size + i] ?? 0)
+          c += sample * (basis[startK + 2 * size + i] ?? 0)
+          d += sample * (basis[startK + 3 * size + i] ?? 0)
+        }
+        output[startK + row] = a
+        output[startK + size + row] = b
+        output[startK + 2 * size + row] = c
+        output[startK + 3 * size + row] = d
       }
     }
   }

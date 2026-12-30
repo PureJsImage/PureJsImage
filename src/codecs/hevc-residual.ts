@@ -78,10 +78,14 @@ const scanTypeFor = (log2Size: number, component: number, intraMode: number): He
 const decodeTruncatedUnary = (
   decoder: CabacSource,
   maximum: number,
-  contextForBin: (binIndex: number) => HevcCabacContext,
+  group: readonly HevcCabacContext[],
+  offset: number,
+  shift: number,
 ): number => {
   for (let value = 0; value < maximum; value += 1) {
-    if (decoder.decodeDecision(contextForBin(value)) === 0) return value
+    const context = group[(value >> shift) + offset]
+    if (!context) throw invalidInput('HEVC last coordinate context is missing')
+    if (decoder.decodeDecision(context) === 0) return value
   }
   return maximum
 }
@@ -115,56 +119,18 @@ const decodeRemainingLevel = (decoder: CabacSource, riceParameter: number): numb
   return (4 << riceParameter) + decodeExpGolombBypass(decoder, riceParameter + 1)
 }
 
-const significantContext = (
-  component: number,
-  log2Size: number,
-  scanType: HevcScanType,
-  x: number,
-  y: number,
-  codedSubBlocks: Uint8Array,
-  subBlockSize: number,
-): number => {
-  if (log2Size === 2) {
-    const map = [0, 1, 4, 5, 2, 3, 4, 5, 6, 6, 8, 8, 7, 7, 8, 8] as const
-    return (component === 0 ? 0 : 27) + (map[y * 4 + x] ?? 0)
-  }
-  if (x + y === 0) return component === 0 ? 0 : 27
-  const subX = x >>> 2
-  const subY = y >>> 2
-  const right = subX + 1 < subBlockSize ? (codedSubBlocks[subY * subBlockSize + subX + 1] ?? 0) : 0
-  const below =
-    subY + 1 < subBlockSize ? (codedSubBlocks[(subY + 1) * subBlockSize + subX] ?? 0) : 0
-  const previous = right + (below << 1)
-  const localX = x & 3
-  const localY = y & 3
-  let context =
-    previous === 0
-      ? localX + localY === 0
-        ? 2
-        : localX + localY < 3
-          ? 1
-          : 0
-      : previous === 1
-        ? localY === 0
-          ? 2
-          : localY === 1
-            ? 1
-            : 0
-        : previous === 2
-          ? localX === 0
-            ? 2
-            : localX === 1
-              ? 1
-              : 0
-          : 2
-  if (component === 0) {
-    if (subX + subY > 0) context += 3
-    context += log2Size === 3 ? (scanType === 0 ? 9 : 15) : 21
-    return context
-  }
-  context += log2Size === 3 ? 9 : 12
-  return 27 + context
-}
+// Index the significance contexts in scan order. In larger transforms
+// the right and lower neighbours select one pattern for the whole group.
+const contextPatterns = SCANS[2]?.map(({ positions }) => {
+  const small = [0, 1, 4, 5, 2, 3, 4, 5, 6, 6, 8, 8, 7, 7, 8, 8]
+  return [
+    positions.map(({ x, y }) => (x + y === 0 ? 2 : x + y < 3 ? 1 : 0)),
+    positions.map(({ y }) => Math.max(0, 2 - y)),
+    positions.map(({ x }) => Math.max(0, 2 - x)),
+    positions.map(() => 2),
+    positions.map(({ x, y }) => small[y * 4 + x] ?? 0),
+  ]
+})
 
 export interface HevcResidualOptions {
   readonly component: 0 | 1 | 2
@@ -209,16 +175,22 @@ export const decodeHevcResidual = (
     ) === 1
   const scanType = scanTypeFor(log2Size, component, intraMode)
   const prefixMaximum = log2Size * 2 - 1
-  const lastXPrefix = decodeTruncatedUnary(decoder, prefixMaximum, (binIndex) => {
-    const offset = component === 0 ? 3 * (log2Size - 2) + ((log2Size - 1) >> 2) : 15
-    const shift = component === 0 ? (log2Size + 1) >> 2 : log2Size - 2
-    return contexts.context(contexts.lastSignificantX, (binIndex >> shift) + offset, 'last X')
-  })
-  const lastYPrefix = decodeTruncatedUnary(decoder, prefixMaximum, (binIndex) => {
-    const offset = component === 0 ? 3 * (log2Size - 2) + ((log2Size - 1) >> 2) : 15
-    const shift = component === 0 ? (log2Size + 1) >> 2 : log2Size - 2
-    return contexts.context(contexts.lastSignificantY, (binIndex >> shift) + offset, 'last Y')
-  })
+  const offset = component === 0 ? 3 * (log2Size - 2) + ((log2Size - 1) >> 2) : 15
+  const shift = component === 0 ? (log2Size + 1) >> 2 : log2Size - 2
+  const lastXPrefix = decodeTruncatedUnary(
+    decoder,
+    prefixMaximum,
+    contexts.lastSignificantX,
+    offset,
+    shift,
+  )
+  const lastYPrefix = decodeTruncatedUnary(
+    decoder,
+    prefixMaximum,
+    contexts.lastSignificantY,
+    offset,
+    shift,
+  )
   let lastX = lastSignificantCoordinate(lastXPrefix, decoder)
   let lastY = lastSignificantCoordinate(lastYPrefix, decoder)
   if (scanType === 2) [lastX, lastY] = [lastY, lastX]
@@ -247,14 +219,19 @@ export const decodeHevcResidual = (
   let previousGreaterContext = 1
   let previousGreaterFlag = 0
 
+  const dcContext = component === 0 ? 0 : 27
+  let groupBase = dcContext
+  if (log2Size === 3) groupBase += scanType === 0 || component !== 0 ? 9 : 15
+  else if (log2Size > 3) groupBase += component === 0 ? 21 : 12
+  const patterns = contextPatterns?.[scanType]
   for (let subIndex = lastSubBlock; subIndex >= 0; subIndex -= 1) {
     const sub = subBlockScan[subIndex]
     if (!sub) throw invalidInput('HEVC coefficient sub-block scan is invalid')
     const subOffset = sub.y * subBlockSize + sub.x
     let inferDc = false
+    const right = sub.x + 1 < subBlockSize ? (codedSubBlocks[subOffset + 1] ?? 0) : 0
+    const below = sub.y + 1 < subBlockSize ? (codedSubBlocks[subOffset + subBlockSize] ?? 0) : 0
     if (subIndex < lastSubBlock && subIndex > 0) {
-      const right = sub.x + 1 < subBlockSize ? (codedSubBlocks[subOffset + 1] ?? 0) : 0
-      const below = sub.y + 1 < subBlockSize ? (codedSubBlocks[subOffset + subBlockSize] ?? 0) : 0
       const contextIndex = (component === 0 ? 0 : 2) + Math.min(right + below, 1)
       codedSubBlocks[subOffset] = decoder.decodeDecision(
         contexts.context(contexts.codedSubBlock, contextIndex, 'coded sub-block'),
@@ -265,30 +242,18 @@ export const decodeHevcResidual = (
     const start = subIndex === lastSubBlock ? lastScanPosition - 1 : 15
     if (subIndex === lastSubBlock) significantPositions[significantCount++] = lastScanPosition
     if (codedSubBlocks[subOffset] === 1) {
+      const pattern = patterns?.[log2Size === 2 ? 4 : right + 2 * below]
+      if (!pattern) throw invalidInput('HEVC significance pattern is missing')
+      const startContext = groupBase + (component === 0 && subIndex > 0 ? 3 : 0)
       for (let position = start; position >= 0; position -= 1) {
-        const local = coefficientScan[position]
-        if (!local) throw invalidInput('HEVC coefficient scan position is missing')
-        const x = sub.x * 4 + local.x
-        const y = sub.y * 4 + local.y
         let significant = position === 0 && inferDc
-        if (position > 0 || !inferDc) {
-          const contextIndex = significantContext(
-            component,
-            log2Size,
-            scanType,
-            x,
-            y,
-            codedSubBlocks,
-            subBlockSize,
-          )
-          significant =
-            decoder.decodeDecision(
-              contexts.context(
-                contexts.significantCoefficient,
-                contextIndex,
-                'significant coefficient',
-              ),
-            ) === 1
+        if (!significant) {
+          const index =
+            position === 0 && subIndex === 0 ? dcContext : startContext + (pattern[position] ?? 0)
+          const context = contexts.significantCoefficient[index]
+          if (!context)
+            throw invalidInput('HEVC significant coefficient CABAC context index is out of range')
+          significant = decoder.decodeDecision(context) === 1
           if (significant) inferDc = false
         }
         if (significant) {
@@ -343,11 +308,9 @@ export const decodeHevcResidual = (
       throw invalidInput('HEVC significant coefficient positions are invalid')
     }
     const hideSign = !transquantBypass && lastPosition - firstPosition > 3
-    let signs = 0
     const signCount = signDataHiding && hideSign ? significantCount - 1 : significantCount
-    for (let i = 0; i < signCount; i++) {
-      signs |= decoder.decodeBypass() << (significantPositions[i] ?? 0)
-    }
+    // An omitted sign is the low bit. Its value follows from the level sum.
+    const signs = decoder.decodeBypassBits(signCount) << (significantCount - signCount)
     let previousAbsoluteLevel = 0
     let riceParameter = 0
     let sumAbsoluteLevels = 0
@@ -375,7 +338,7 @@ export const decodeHevcResidual = (
       if (!local) throw invalidInput('HEVC coefficient scan position is missing')
       const x = sub.x * 4 + local.x
       const y = sub.y * 4 + local.y
-      let sign = (signs >>> position) & 1
+      let sign = (signs >>> (significantCount - 1 - significantIndex)) & 1
       if (
         signDataHiding &&
         hideSign &&

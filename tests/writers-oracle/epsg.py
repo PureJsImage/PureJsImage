@@ -22,7 +22,13 @@ for code in sorted(wanted):
         ranges[-1][1] = code
     else:
         ranges.append([code, code])
-text = " ".join(str(a) if a == b else f"{a}-{b}" for a, b in ranges)
+# Store the distance from the last end and the span of each inclusive range.
+words = []
+previous = 0
+for a, b in ranges:
+    words.append(str(a - previous) if a == b else f"{a - previous}:{b - a}")
+    previous = b
+text = " ".join(words)
 lines, line = [], ""
 for word in text.split(" "):
     if len(line) + len(word) > 90:
@@ -34,15 +40,22 @@ body = " +\n".join(f"  '{line}'" for line in lines)
 with open(sys.argv[1], "w") as file:
     file.write(
         f"""// Made by tests/writers-oracle/epsg.py from EPSG {version}. Every other code is a projection.
+// Each range starts this many codes after the previous end. A colon gives the span.
 const ranges =
 {body}
 
 /** A GeoTIFF states whether its coordinates are angles. An EPSG code alone does not say so. */
-export const isGeographicEpsg = (code: number) =>
-  ranges.split(' ').some((range) => {{
-    const [first = 0, last = first] = range.split('-').map(Number)
-    return code >= first && code <= last
-  }})
+export function isGeographicEpsg(code: number) {{
+  let end = 0
+  for (const range of ranges.split(' ')) {{
+    const [gap = 0, span = 0] = range.split(':').map(Number)
+    const start = end + gap
+    if (code < start) return false
+    end = start + span
+    if (code <= end) return true
+  }}
+  return false
+}}
 """
     )
 print(len(wanted), "codes in", len(ranges), "ranges")

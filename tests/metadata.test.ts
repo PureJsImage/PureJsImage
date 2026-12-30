@@ -2,9 +2,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-
 import { jpegCodec } from '../src/codecs/jpeg.ts'
 import { createImageLibrary, defaultImageLimits, type ImageCodec } from '../src/index.ts'
+import { normalizeExifOrientation } from '../src/metadata.ts'
 import { gifFixture, jpegFixture, pngFixture } from './fixtures.ts'
 import { HostileSource } from './hostile-source.ts'
 import { Image } from './image-library.ts'
@@ -16,6 +16,28 @@ afterEach(async () => {
 })
 
 describe('image metadata', () => {
+  it.each([true, false])(
+    'resets orientation inside a sliced EXIF directory, little endian %s',
+    (little) => {
+      const bytes = new Uint8Array(24).subarray(1, 23)
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      view.setUint16(0, little ? 0x4949 : 0x4d4d)
+      view.setUint16(2, 42, little)
+      view.setUint32(4, 8, little)
+      view.setUint16(8, 1, little)
+      view.setUint16(10, 0x112, little)
+      view.setUint16(12, 3, little)
+      view.setUint32(14, 1, little)
+      view.setUint16(18, 6, little)
+      const out = normalizeExifOrientation(bytes, new Uint8Array(23).subarray(1))
+      expect(new DataView(out.buffer, out.byteOffset).getUint16(18, little)).toBe(1)
+      expect(view.getUint16(18, little)).toBe(6)
+      expect(() => normalizeExifOrientation(bytes.subarray(0, 21))).toThrow(
+        'Preserved EXIF IFD is truncated',
+      )
+    },
+  )
+
   it('detects PNG metadata from a Uint8Array', async () => {
     const metadata = await (await Image.open(pngFixture(320, 200))).metadata()
 

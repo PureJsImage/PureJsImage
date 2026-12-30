@@ -13,6 +13,15 @@ import { llms, llmsFull } from '../docs-astro/src/data/llms.ts'
 import { measurementGuideForReader } from '../docs-astro/src/data/measurement-guides.ts'
 import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
 import { compare } from '../src/blocks/compare/block.ts'
+import type {
+  ConversionCheck,
+  ConvertManyPlan,
+  ConvertPixels,
+  ConvertStrategy,
+  ManagedMemory,
+  SourceDescription,
+  SourcePicture,
+} from '../src/convert/types.ts'
 import type { Options as BrowserCopiesOptions } from '../src/copies/browser.ts'
 import {
   type CopyFile,
@@ -21,9 +30,11 @@ import {
   entryLimit,
   type Place,
 } from '../src/copies/types.ts'
+import type { ImageErrorDetails } from '../src/errors.ts'
 import type { SelectionOptions } from '../src/inspect/selection.ts'
 import type { LocateOptions } from '../src/locate/input.ts'
 import type { Location } from '../src/locate/match.ts'
+import type { Change } from '../src/programs/types.ts'
 import type { ToolsOptions } from '../src/tools.ts'
 import type { OpenView, OpenViewOptions, TilesOptions, ViewPicture } from '../src/view/open-view.ts'
 
@@ -64,6 +75,89 @@ const link = {
   share: true,
 } as const
 const documented: Record<string, { parameters: string[]; fields?: string[] }> = {
+  convert: {
+    parameters: [
+      'metadata',
+      'color',
+      'describe',
+      'verify',
+      'maxManagedBytes',
+      'memoryBudget',
+      'inputBytes',
+      ...keys<ConvertPixels>({
+        width: true,
+        height: true,
+        data: true,
+        format: true,
+        stride: true,
+        alpha: true,
+        colorSpace: true,
+      }),
+    ],
+    fields: [
+      ...keys<SourceDescription>({
+        format: true,
+        mimeType: true,
+        bytes: true,
+        width: true,
+        height: true,
+        stored: true,
+        orientation: true,
+        kind: true,
+        frames: true,
+        pages: true,
+        hasAlpha: true,
+        bitDepth: true,
+        color: true,
+        pictures: true,
+        morePictures: true,
+        parts: true,
+        metadata: true,
+        unchecked: true,
+        declared: true,
+      }),
+      ...keys<SourcePicture>({
+        role: true,
+        width: true,
+        height: true,
+        range: true,
+        dataset: true,
+        frame: true,
+      }),
+      ...keys<Change>({
+        code: true,
+        message: true,
+        loss: true,
+        from: true,
+        to: true,
+        because: true,
+        possible: true,
+      }),
+      ...keys<ConversionCheck>({ name: true, ok: true, expected: true, actual: true }),
+    ],
+  },
+  'explain-convert-many': {
+    parameters: ['recipes', 'maxManagedBytes', 'memoryBudget'],
+    fields: [
+      ...keys<ConvertManyPlan>({ outputs: true, managedMemory: true, strategy: true }),
+      ...keys<ConvertStrategy>({ passes: true, repeat: true, reason: true }),
+      ...keys<ConvertStrategy['passes'][number]>({
+        outputs: true,
+        scaleDenominators: true,
+        retained: true,
+        purpose: true,
+      }),
+      ...keys<ManagedMemory>({
+        status: true,
+        destination: true,
+        maxBytes: true,
+        requiredBytes: true,
+        countedBytes: true,
+        buffers: true,
+        reason: true,
+      }),
+    ],
+  },
   locate: {
     parameters: [
       ...keys<LocateOptions<unknown>>({
@@ -216,10 +310,27 @@ describe('documentation index', () => {
         items.map(({ name, type, description }) => `${name} ${type} ${description}`).join('\n')
       expect(missing(parameters, text(method.parameters)), `options of ${id}`).toEqual([])
       expect(missing(fields, text(method.fields)), `result of ${id}`).toEqual([])
-      const page = pages.find(({ data }) => data.id === id)
+      const page = pages.find(({ data }) => data === method)
       if (!page) throw new Error(`Missing ${id} page`)
       for (const { name } of method.fields ?? []) expect(pageMarkdown(page)).toContain(name)
     }
+  })
+
+  it('names every rejected upload kind in the conversion reference', () => {
+    const kinds = {
+      empty: true,
+      text: true,
+      html: true,
+      svg: true,
+      archive: true,
+      compound: true,
+      audio: true,
+      video: true,
+      media: true,
+      unknown: true,
+    } satisfies Record<NonNullable<ImageErrorDetails['input']>, true>
+    const advice = methodById('convert').pitfall
+    for (const kind of Object.keys(kinds)) expect(advice).toMatch(new RegExp(`\\b${kind}\\b`, 'u'))
   })
 
   it('preserves examples, related methods and stable destinations in Markdown', () => {

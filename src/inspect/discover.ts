@@ -94,6 +94,7 @@ export interface Discovery {
   suggest?: (...input: Parameters<typeof suggest>) => Promise<ReturnType<typeof suggest>>
   limits: Required<InspectionLimits>
   recognized?: RecognizedInputFormat
+  signatureMessage?: string
   candidates: string[]
   selected?: Pick<ScientificReaderDescriptor, 'id' | 'format' | 'version'>
   /** What the caller must know about an input that opened. */
@@ -101,7 +102,7 @@ export interface Discovery {
   /** Why nothing opened the input, when only some codecs and readers are there. */
   missing?: string
   /** What the input is when it is no image at all. */
-  stray?: string | undefined
+  stray?: ReturnType<typeof import('./stray.ts').strayFile>
   /** Describe an ENVI header without its data file. */
   headerOnly?: (context: ScientificOpenContext) => Promise<HeaderOnly>
 }
@@ -219,9 +220,11 @@ export async function discover(
   const { name } = context.primary
   const { readerId } = context
   const extension = name?.match(/\.([^./]+)$/u)?.[1]?.toLowerCase() ?? ''
-  const recognized = recognizeInputFormat(header)
-  if (recognized) state.recognized = recognized
-  else state.stray = (await import('./stray.ts')).strayFile(header)
+  const known = recognizeInputFormat(header)
+  if (known && known.name !== 'SVG' && !requiresOptIn(known.registeredFormat))
+    state.recognized = known
+  else header = await (await import('./stray.ts')).checkHeader(context, header, state, known)
+  const { recognized } = state
   const tiff = isTiff(header)
   const cr2 = tiff && header[8] === 67 && header[9] === 82 && header[10] === 2
   const camera =

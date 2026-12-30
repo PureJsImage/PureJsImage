@@ -9,7 +9,7 @@ Start with the user's input, required output and constraints. Keep the original 
 
 ## Choose the right call
 
-1. In a JavaScript project check the package manager and installed version, for example `npm ls purejsimage`. Read the applicable section in `node_modules/purejsimage/AGENTS.md` and its adjacent `docs/` when available. Use the installed public API. The examples here need 0.29.0 or newer, on Node.js 22+ or in a browser. Rows that need 0.30.0 say so.
+1. In a JavaScript project check the package manager and installed version, for example `npm ls purejsimage`. Read the applicable section in `node_modules/purejsimage/AGENTS.md` and its adjacent `docs/` when available. Use the installed public API. The examples here need 0.29.0 or newer, on Node.js 22+ or in a browser. Rows that need a newer version say so.
 2. If missing, add the package only when the project permits it. For a one-off task use a temporary project or an available local tool. Never silently change a project's dependencies or upgrade a pinned version. If the environment cannot run Node, provide browser or Node code and say which checks remain.
 3. Use local inputs. Do not upload images or include private metadata in logs. For an unfamiliar file inspect the header before decoding. Check `status`, `image`, `datasetCount` and `datasets[].operations`. An open header alone does not prove every pixel decodes.
 
@@ -17,6 +17,7 @@ Start with the user's input, required output and constraints. Keep the original 
 | --- | --- |
 | Identify a file, read dimensions or check orientation | `inspect(input)` from `purejsimage`. Use display dimensions for upright photos. |
 | Resize, convert, fit an upload limit or handle a browser File | `convert` from `purejsimage`. See [photos and uploads](references/photos.md). |
+| Accept user uploads: several sizes, no location or other tags, checked files, a memory limit | `convertMany` from `purejsimage/convert` with `metadata: 'none'`, `verify: true` and `maxManagedBytes`. See [photos and uploads](references/photos.md#store-an-upload-in-several-sizes). Needs 0.34.0. |
 | Limit memory per conversion | Use `purejsimage/convert` with `{ maxManagedBytes }` as the third argument. Check the installed `docs/image-memory.md` for support. On refusal before writing, retry once with the offered `sameOutput: true` sink. Otherwise stop, report `details.required` or the reason and ask. Never reduce size or quality without consent. |
 | Preview a stack, extract original values or measure an area | [Scientific samples](references/samples.md). Confirm axes, units and calibration. |
 | Find copies of a picture, or group pictures that belong together | `findCopies(folder, { of: picture })`, or `findCopies(folder)` for groups. Before you say that a picture is nowhere, check `truncated`, `failed` and `unchecked`. Read `docs/find-copies.md`. Needs 0.30.0. |

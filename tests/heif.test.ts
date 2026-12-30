@@ -16,6 +16,7 @@ import {
 } from '../src/codecs/hevc.ts'
 import { decodeHevcIntraPicture } from '../src/codecs/hevc-picture.ts'
 
+import { explainConvert } from '../src/convert/node.ts'
 import { explainImage } from '../src/evidence.ts'
 import { defaultImageLimits, MemorySource } from '../src/index.ts'
 import { readXmp } from '../src/photo-metadata.ts'
@@ -2076,6 +2077,30 @@ describe('HEIF HEVC bitstream inspection', () => {
     )
   })
 
+  it('reports linked pictures lost from HEIC, excluding the alpha plane', async () => {
+    const bytes = decodedHeifFixture(false, false, undefined, undefined, false, [
+      'urn:mpeg:hevc:2015:auxid:1',
+      'urn:mpeg:hevc:2015:auxid:2',
+      'urn:com:apple:photo:2020:aux:hdrgainmap',
+    ])
+    const plan = await explainConvert(bytes, { format: 'png' }, { codecs: [heifCodec] })
+    expect(plan.changes.find((c) => c.code === 'PICTURES_DROPPED')?.message).toContain(
+      '2 more pictures',
+    )
+    const detailed = await explainConvert(
+      bytes,
+      { format: 'png' },
+      { codecs: [heifCodec], describe: true, name: 'private.heif' },
+    )
+    expect(detailed.source?.declared).toEqual({ nameMatches: true })
+    expect(detailed.source?.pictures.map((p) => p.role)).toEqual([
+      'main',
+      'alpha',
+      'depth',
+      'gain-map',
+    ])
+  })
+
   it('reconstructs linked auxiliary alpha from the HEVC luma plane', async () => {
     const opaque = decodedHeifFixture()
     const withAlpha = decodedHeifFixture(false, false, undefined, undefined, false, [
@@ -2171,6 +2196,37 @@ describe('HEIF HEVC bitstream inspection', () => {
         await Image.open(decodedHeifFixture(false, false, undefined, Uint8Array.of(1, 2, 3)))
       ).metadata(),
     ).rejects.toMatchObject({ code: 'TRUNCATED_INPUT' })
+  })
+
+  it('keeps the chroma phase of odd crop edges across four iPhone tiles', async () => {
+    const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
+    const decoder = await heifCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+    if (!decoder) throw new Error('HEIF decoder is unavailable')
+    const hash = createHash('sha256')
+    const heights = []
+    for await (const block of decoder.decode({ x: 489, y: 501, width: 42, height: 22 })) {
+      heights.push(block.height)
+      hash.update(block.data)
+    }
+    expect(heights).toEqual([11, 11])
+    expect(hash.digest('hex')).toBe(
+      '12c69112f7a57018041326455d77fa99abae72a563c29b07b673e2c224360bfe',
+    )
+  })
+
+  it('reuses only released rows from a HEIF grid', async () => {
+    const input = await readFile('benchmark/corpus/files/iphone12-greyhounds-4032x3024.heic')
+    const decoder = await heifCodec.createDecoder?.(new MemorySource(input), defaultImageLimits)
+    if (!decoder) throw new Error('HEIF decoder is unavailable')
+    const rows = decoder.decode({ width: 32, height: 96 })
+    const buffers = []
+    for await (const block of rows) {
+      buffers.push(block.data)
+      if (block.y === 32) block.release?.()
+    }
+    expect(buffers).toHaveLength(3)
+    expect(buffers[0]).not.toBe(buffers[1])
+    expect(buffers[2]).toBe(buffers[1])
   })
 
   it('extracts EXIF and Display P3 ICC metadata from the iPhone HEIC corpus', async () => {

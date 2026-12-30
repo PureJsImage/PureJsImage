@@ -191,9 +191,9 @@ await preview.png({ quantize: { colors: 64, dither: 0.4 } }).toFile('palette.png
       {
         name: 'options.effort',
         type: 'number',
-        default: '4 for lossless, standard search for lossy',
+        default: '4',
         description:
-          'Integer from 0 to 6. Higher lossless settings try more compression choices. For lossy WebP, 6 enables extra predictor, quantization and filter searches.',
+          'Integer from 0 to 6. Higher levels take longer and usually write smaller files. For quick lossless files use 1. Lossless pixels stay exact at every level. Lossy colors can change with the level.',
       },
       {
         name: 'options.nearLossless',

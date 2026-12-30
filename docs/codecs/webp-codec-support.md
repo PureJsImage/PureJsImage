@@ -104,7 +104,22 @@ coverage.
   frame
 - [ ] Decoder-driven scaled output for large downscales
 
+## Uploads
+
+- [x] Plan supported still resizes to JPEG, PNG and WebP with `maxManagedBytes`,
+  including crops, borders, basic tags, inspection and checks on collected bytes.
+  The plan covers byte targets and `accept` when every candidate has a bound.
+  See [memory limits](../image-memory.md#which-resizes-have-a-bound).
+- [x] For still output, `convert` with `metadata: 'basic'` writes fresh EXIF and
+  XMP for available camera, capture time and credit fields. It skips unsafe
+  fields. Use `metadata: 'none'` to strip tags even with `accept`.
+- [x] `color: 'keep'` retains a compatible RGB profile or reports conversion
+  to sRGB. Supported still resizes can keep the profile under a memory limit.
+- [x] Animated output omits basic tags and uses sRGB.
+
 ## Encode
+
+- [x] Compress soft alpha gradients in lossy WebP without changing alpha values.
 
 ### Choosing lossless output
 
@@ -131,6 +146,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Spatially varying Huffman entropy groups
 - [x] Cross-color and packed color-indexing transform selection
 - [x] Compression `effort` control from 0 through 6
+- [x] Lossless effort 6 compares more transforms when the sample is inconclusive.
 - [x] Near-lossless preprocessing through `nearLossless` quality from 0 through 100
 - [x] Output below PureJsImage PNG across the pinned deterministic graphic,
   JPEG-decoded, and production-style transparent logo fixtures
@@ -143,7 +159,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Quality control from 1-100
 - [x] YUV 4:2:0 output
 - [x] `gray8`, `rgb8`, and `rgba8` pipeline input
-- [x] Exact alpha preservation through an uncompressed `ALPH` chunk when needed
+- [x] Exact alpha preservation through a losslessly compressed `ALPH` chunk when needed
 - [x] Rate-distortion mode choice across the four 16x16 luma modes with
   Walsh-Hadamard Y2 coding, the ten 4x4 luma modes, and the four chroma modes
 - [x] Forward transforms, quantization, and coefficient coding
@@ -152,26 +168,24 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Skip flags for macroblocks with no coefficients when the whole frame fits
   in that sample and the flags save bytes
 - [x] Two segments, with a finer quantizer for smooth-gradient macroblocks
-- [x] Normal loop filter on textured images, at a level set from the quantizer
+- [x] Normal loop filter on textured images, at a level measured on sample blocks
 - [x] Hidden color under fully transparent pixels filled from nearby visible
   pixels, so edges and transparent areas cost fewer bits
 - [x] Public `image.webp()` and `image.encode('webp')` APIs
 - [x] `encodeToSize` from `purejsimage/encode-to-size` limits the complete still lossy
   WebP file in bytes. It can reuse up to 8 MiB of resized samples by default.
-- [x] Lossy `webp({ effort: 6 })` checks all 16 samples when choosing a 4×4
-  predictor and adjusts quantization and filtering. Effort 0 through 5 and
-  the default keep the faster search. Both work with `lowMemory`.
+- [x] Lossy `effort`: 0 to 3 save time. 4, the default, compares two 4×4 luma
+  predictors, 5 compares four and 6 compares all ten and tries lower
+  coefficients. All levels work with `lowMemory`.
 - [x] `webp({ lowMemory: true })` encodes 128 luma rows at a time with 16
   rows of lookahead. Alpha and compressed output can still grow with image size.
 
 ### Lossy planned
 
-- [ ] Bounded alpha encoding and streaming compressed output
+- [ ] Encode alpha and stream compressed output without full-size storage
 - [ ] Multiple token partitions
 - [ ] More than two segments and per-segment filter levels
-- [ ] Loop-filter level search and sharpness tuning
-- [ ] Compressed and filtered `ALPH` output
-- [ ] Additional lossy search levels between the default and effort 6
+- [ ] Loop-filter sharpness tuning
 - [ ] Output-size targeting and perceptual quality tuning
 
 ### Common container output planned
@@ -180,7 +194,7 @@ source because lossless WebP can be larger than PNG on photographic content.
 - [x] Blended frames with transparent unchanged pixels when every changed pixel is
   opaque, and exact rectangle replacement otherwise
 - [x] ICC and EXIF writing when explicitly preserved
-- [ ] XMP writing or preservation
+- [ ] General XMP packet preservation in the pipeline
 - [x] Explicit control over ICC and EXIF stripping versus preservation
 
 ## Correctness and safety contract

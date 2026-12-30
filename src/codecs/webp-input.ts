@@ -6,7 +6,12 @@ import type {
   ImageMetadata,
 } from '../codec.ts'
 import { invalidInput, truncatedInput, unsupportedOperation } from '../errors.ts'
-import { type ImageLimits, resolveImageLimit, validateImageDimensions } from '../limits.ts'
+import {
+  type ImageLimits,
+  resolveImageLimit,
+  validateImageDimensions,
+  validateInputSize,
+} from '../limits.ts'
 import { exifOrientation } from '../metadata.ts'
 import type { PixelBlock } from '../pixel.ts'
 import { type ImageSource, readExactly } from '../source.ts'
@@ -364,17 +369,16 @@ interface WebpPixelSource {
 const unpackArgbRow = (
   pixels: Uint32Array,
   start: number,
-  data: Uint8Array,
+  data: DataView,
   target: number,
   width: number,
 ): void => {
   const end = start + width
   for (let index = start; index < end; index += 1) {
     const color = pixels[index] ?? 0
-    data[target++] = color >>> 16
-    data[target++] = color >>> 8
-    data[target++] = color
-    data[target++] = color >>> 24
+    const rgba = (color & 0xff00ff00) | ((color & 255) << 16) | ((color >>> 16) & 255)
+    data.setUint32(target, rgba, true)
+    target += 4
   }
 }
 
@@ -391,7 +395,10 @@ class WebpPixelDecoder implements ImageDecoder {
   readonly #source: WebpPixelSource
   readonly #alpha: AlphaRows | undefined
 
-  constructor(source: WebpPixelSource, alpha?: AlphaRows) {
+  readonly opaqueRgba8: boolean
+
+  constructor(source: WebpPixelSource, opaque: boolean, alpha?: AlphaRows) {
+    this.opaqueRgba8 = opaque
     this.width = source.width
     this.height = source.height
     this.#source = source
@@ -401,6 +408,7 @@ class WebpPixelDecoder implements ImageDecoder {
   async *decode(request: DecodeRequest = {}): AsyncGenerator<PixelBlock> {
     const region = decodeRegion(this.width, this.height, request)
     const alphaRows = this.#alpha?.rows()[Symbol.iterator]()
+    let unpacked: { data: Uint8Array; view: DataView } | undefined
     for (const block of this.#source.rows()) {
       const sourceStart = Math.max(block.y, region.y)
       const sourceEnd = Math.min(block.y + block.height, region.y + region.height)
@@ -415,6 +423,8 @@ class WebpPixelDecoder implements ImageDecoder {
       const stride = region.width * 4
       const pixels = block.pixels
       let data: Uint8Array
+      let release = block.release
+      let released = false
       if (pixels instanceof Uint8Array) {
         const firstRow = sourceStart - block.y
         if (region.width === this.width) {
@@ -427,10 +437,18 @@ class WebpPixelDecoder implements ImageDecoder {
           }
         }
       } else {
-        data = new Uint8Array(stride * blockHeight)
+        if (unpacked?.data.byteLength !== stride * blockHeight) {
+          const output = new Uint8Array(stride * blockHeight)
+          unpacked = { data: output, view: new DataView(output.buffer) }
+        }
+        data = unpacked.data
+        const view = unpacked.view
+        release = () => {
+          released = true
+        }
         for (let row = 0; row < blockHeight; row += 1) {
           const sourceIndex = (sourceStart + row - block.y) * this.width + region.x
-          unpackArgbRow(pixels, sourceIndex, data, row * stride, region.width)
+          unpackArgbRow(pixels, sourceIndex, view, row * stride, region.width)
         }
       }
       if (alphaRows) {
@@ -458,8 +476,11 @@ class WebpPixelDecoder implements ImageDecoder {
         stride,
         format: 'rgba8',
         data,
-        ...(block.release ? { release: block.release } : {}),
+        ...(release ? { release } : {}),
       }
+      // Only reuse a VP8L row released before the next request. A late
+      // release belongs to its original row and cannot free a newer one.
+      if (!released) unpacked = undefined
     }
   }
 }
@@ -512,7 +533,49 @@ export const createWebpBitstreamDecoder = async (
     image.type === 'VP8 ' && alphaChunk
       ? await decodeAlpha(data, alphaChunk, decoded.width, decoded.height, maxHuffmanBytes, kernel)
       : undefined
-  return new WebpPixelDecoder(decoded, alpha)
+  return new WebpPixelDecoder(decoded, image.type === 'VP8 ' && !alpha, alpha)
+}
+
+// The caller pins one stable RIFF snapshot for the pass. Charge the
+// snapshot before reading it, then the complete bound before decode().
+export async function boundedWebpInput(data: Uint8Array, limits: ImageLimits) {
+  validateInputSize(data.byteLength, limits)
+  if (!isWebp(data) || uint32(data, 4) + 8 !== data.byteLength)
+    throw invalidInput('Expected one complete WebP file')
+  // Reject metadata before parseWebp can construct a color transform.
+  for (let i = 12; i < data.length; ) {
+    if (i + 8 > data.length) throw truncatedInput('WebP chunk header is truncated')
+    const type = ascii(data, i)
+    if (type !== 'VP8 ' && type !== 'VP8L' && type !== 'ALPH' && type !== 'VP8X')
+      throw unsupportedOperation('Managed WebP input requires a still image without metadata')
+    if (type === 'VP8X' && (byte(data, i + 8) & ~0x10) !== 0)
+      throw unsupportedOperation(
+        'Managed WebP input does not support extended features other than alpha',
+      )
+    const length = uint32(data, i + 4)
+    i += 8 + length + (length & 1)
+  }
+  const { width, height, image, alpha, hasAlpha } = await parseWebp(data)
+  if (!image) throw invalidInput('WebP image bitstream is missing')
+  validateImageDimensions(width, height, 1, limits)
+  // VP8 planes, two output bands, modes and row scratch. VP8L and ALPH
+  // have up to three tile maps at 4x4, a history of at most 2^20 pixels
+  // and separately charged Huffman lookups. Include auxiliary history.
+  const tiles = Math.ceil(width / 4) * Math.ceil(height / 4)
+  const entropy =
+    image.type === 'VP8L' || alpha
+      ? resolveImageLimit(limits, 'maxWebpHuffmanBytes') +
+        4 * Math.min(width * height, 1 << 20) +
+        24 * tiles +
+        128 * width
+      : 0
+  const bytes = data.byteLength + 1048576 + 256 * width + entropy
+  if (!Number.isSafeInteger(bytes))
+    throw invalidInput('WebP memory bound exceeds safe integer range')
+  const decoder = await createWebpBitstreamDecoder(data, image, alpha, limits)
+  if (decoder.width !== width || decoder.height !== height)
+    throw invalidInput('WebP dimensions changed')
+  return { width, height, hasAlpha, bytes, decoder }
 }
 
 export const input = async (source: ImageSource): Promise<Uint8Array> =>
