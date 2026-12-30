@@ -1201,6 +1201,101 @@ class ModePrices {
     }
   }
 
+  // Three contexts at each coefficient and two rows of suffix costs.
+  readonly #path = new Int16Array(48)
+  readonly #cost = new Float64Array(6)
+  // Work backwards from the last possible nonzero. State zero after
+  // an AC zero must continue, while contexts one and two may stop.
+  refine(
+    input: Int32Array,
+    q: ReturnType<typeof macroblockQuantizers>,
+    out: Int32Array,
+    start: number,
+    lambda: number,
+  ) {
+    // Past the last rounded level only the end token can improve the cost.
+    let last = 15
+    while (last >= 0 && 2 * Math.abs(input[zigzag[last] ?? 0] ?? 0) < (last ? q.yAc : q.yDc)) last--
+    if (last < 0) return 0
+    const costs = this.#cost,
+      path = this.#path
+    let suffix = 0
+    if (last < 15) {
+      const next = (1 - (last & 1)) * 3
+      const band = (bands[last + 1] ?? 0) * 3
+      costs[next] = Infinity
+      costs[next + 1] = lambda * (this.#end[band + 1] ?? 0)
+      costs[next + 2] = lambda * (this.#end[band + 2] ?? 0)
+    } else costs.fill(0)
+    for (let i = last; i >= 0; i--) {
+      const v = Math.abs(input[zigzag[i] ?? 0] ?? 0)
+      const step = i ? q.yAc : q.yDc
+      const m = (v * (i ? q.inverseYAc : q.inverseYDc) + 0.5) | 0
+      const here = 3 * (i & 1),
+        next = 3 - here
+      const zero = i === last ? Infinity : v * v + (costs[next] ?? 0)
+      const high = squared(v - m * step) + (costs[next + Math.min(2, m)] ?? 0)
+      const low =
+        m > 1 ? squared(v - (m - 1) * step) + (costs[next + Math.min(2, m - 1)] ?? 0) : Infinity
+      suffix += v * v
+      // At DC only the actual neighbor context is reachable.
+      const count = i === 0 ? 1 : 3
+      for (let context = 0; context < count; context++) {
+        const c = i === 0 ? this.#context : context
+        const k = (bands[i] ?? 0) * 3 + c
+        let best = zero + lambda * (this.#levels[k * 32] ?? 0),
+          choice = 0
+        if (m) {
+          const upper =
+            high +
+            lambda *
+              (m < 32
+                ? (this.#levels[k * 32 + m] ?? 0)
+                : this.#level(this.#model ?? defaultCoefficientProbabilities, k, m))
+          if (upper < best) {
+            best = upper
+            choice = m
+          }
+          if (m > 1) {
+            const lower =
+              low +
+              lambda *
+                (m <= 32
+                  ? (this.#levels[k * 32 + m - 1] ?? 0)
+                  : this.#level(this.#model ?? defaultCoefficientProbabilities, k, m - 1))
+            if (lower < best) {
+              best = lower
+              choice = m - 1
+            }
+          }
+        }
+        if (c || i === 0) {
+          best += lambda * (this.#more[k] ?? 0)
+          const end = suffix + lambda * (this.#end[k] ?? 0)
+          if (end <= best) {
+            best = end
+            choice = -1
+          }
+        }
+        costs[here + c] = best
+        path[i * 3 + c] = choice
+      }
+    }
+    // Follow the cheapest path in scan order. A negative choice ends the block.
+    let c = this.#context,
+      end = 0
+    out.fill(0, start, start + 16)
+    for (let i = 0; i <= last; i++) {
+      const m = path[3 * i + c] ?? -1
+      if (m < 0) break
+      const idx = zigzag[i] ?? 0
+      out[start + idx] = (input[idx] ?? 0) < 0 ? -m : m
+      if (m) end = i + 1
+      c = Math.min(2, m)
+    }
+    return end
+  }
+
   context(block: number, ends: Uint8Array) {
     const x = block & 3,
       y = block >> 2
@@ -1788,14 +1883,14 @@ const encodeLuma4 = (
     // Sample the source before prediction. The same four pixels are
     // available in a complete picture and in a single band of rows.
     let cutoff = scratch.quantizers.cutoff
-
+    let spread = 0
     if (scratch.prices) {
       scratch.prices.context(block, scratch.ends)
       const a = yPadded[sampleRow + 1] ?? 0
       const b = yPadded[sampleRow + paddedYWidth + 3] ?? 0
       const c = yPadded[sampleRow + 2 * paddedYWidth] ?? 0
       const d = yPadded[sampleRow + 3 * paddedYWidth + 2] ?? 0
-      const spread = Math.max(a, b, c, d) - Math.min(a, b, c, d)
+      spread = Math.max(a, b, c, d) - Math.min(a, b, c, d)
       if (scratch.candidates !== 10 && spread > yAc) cutoff = scratch.quantizers.busyCutoff
     }
     const mode = chooseSubMode(
@@ -1813,14 +1908,24 @@ const encodeLuma4 = (
     leftModes[li] = mode
     const coefficientOffset = block * 16
     const bestDct = scratch.bestDct
-    let end = quantize(
-      bestDct,
-      scratch.quantizers.inverseYDc,
-      scratch.quantizers.inverseYAc,
-      coefficients,
-      coefficientOffset,
-      cutoff,
-    )
+    // Keep more detail when the source has little contrast.
+    let end =
+      scratch.prices && scratch.candidates === 10
+        ? scratch.prices.refine(
+            bestDct,
+            scratch.quantizers,
+            coefficients,
+            coefficientOffset,
+            yAc * yAc * (spread < yAc / 2 ? 0.04 : 0.08),
+          )
+        : quantize(
+            bestDct,
+            scratch.quantizers.inverseYDc,
+            scratch.quantizers.inverseYAc,
+            coefficients,
+            coefficientOffset,
+            cutoff,
+          )
     // On a strong edge, one marginal trailing AC coefficient can cost a
     // run of zero tokens and a sign bit. Preserve low-contrast detail.
     if (scratch.graphic && end > 1) {

@@ -209,6 +209,9 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     const file = await image.webp({ quality: 80 }).toBuffer()
     expect(file.length).toBeLessThanOrEqual(1260)
     expect(psnr(data, await sharp(file).greyscale().raw().toBuffer())).toBeGreaterThan(34)
+    const refined = await image.webp({ quality: 80, effort: 6 }).toBuffer()
+    expect(refined.length).toBeLessThan(1200)
+    expect(psnr(data, await sharp(refined).greyscale().raw().toBuffer())).toBeGreaterThan(34.5)
   })
 
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
