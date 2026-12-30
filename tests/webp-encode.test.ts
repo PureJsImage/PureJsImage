@@ -163,6 +163,36 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('writes identical bounded and ordinary bytes at each lossy effort', async () => {
+    for (const format of ['rgba8', 'gray8'] as const) {
+      for (const width of [1, 37]) {
+        const height = width === 1 ? 1 : 29
+        const stride = format === 'rgba8' ? width * 4 : width
+        const data = Uint8Array.from({ length: stride * height }, (_, i) => (i * 37) ^ (i >> 3))
+        const image = Image.fromRaw(data, { width, height, format })
+        for (let effort = 0; effort <= 6; effort++) {
+          const plan = boundedLossyWebp(width, height, format, effort)
+          const sink = new Uint8ArraySink()
+          const writer = plan.create(sink, 80)
+          await writer.write({ x: 0, y: 0, width, height, format, stride, data })
+          await writer.finish()
+          const file = await image.webp({ quality: 80, effort }).toBuffer()
+          expect(file.equals(sink.toUint8Array())).toBe(true)
+          expect(file.length).toBeLessThanOrEqual(plan.maxFileBytes)
+          const decoded = await sharp(file).ensureAlpha().raw().toBuffer()
+          const own = await (await Image.open(file)).toRaw({ format: 'rgba8' })
+          expect(own.format === 'rgba8' && decoded.equals(own.data)).toBe(true)
+          if (format === 'rgba8')
+            expect(
+              Buffer.from(decoded.filter((_, i) => i % 4 === 3)).equals(
+                data.filter((_, i) => i % 4 === 3),
+              ),
+            ).toBe(true)
+        }
+      }
+    }
+  })
+
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
     const photo = await Image.open(photoPng())
     const ordinary = await photo.webp({ quality: 80 }).toBuffer()
@@ -172,7 +202,12 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
       27,
     )
     // All efforts share the quantizer cache at the same quality.
-    for (let effort = 0; effort < 6; effort++)
+    for (const effort of [5]) {
+      const file = await photo.webp({ quality: 80, effort }).toBuffer()
+      expect(file.equals(ordinary)).toBe(false)
+      expect(psnr(photoRgb(), await sharp(file).removeAlpha().raw().toBuffer())).toBeGreaterThan(27)
+    }
+    for (const effort of [0, 1, 2, 3, 4])
       expect(await photo.webp({ quality: 80, effort }).toBuffer()).toEqual(ordinary)
     expect(await photo.webp({ quality: 80, effort: 6 }).toBuffer()).toEqual(optimized)
     expect(await photo.webp({ quality: 80 }).toBuffer()).toEqual(ordinary)

@@ -104,7 +104,7 @@ export const createWebpEncoder = async (
     request.metadata,
     kernel,
     lowMemory,
-    effort === 6,
+    effort ?? 4,
     0,
     !!options && typeof options === 'object' && clearPadding in options,
   )
