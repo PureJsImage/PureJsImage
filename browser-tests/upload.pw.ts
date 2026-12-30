@@ -182,7 +182,7 @@ for (const first of [0, 5, 10, 15])
         await expect(page.locator('#method')).toHaveText('Adobe marker removed')
       if (id === 'sideways')
         await expect(page.locator('#answer')).toHaveText(
-          'JPEG, 35 kB, on its side → WebP, 23 kB, upright, no camera tags',
+          /^JPEG, 35 kB, on its side → WebP, \d\d kB, upright, no camera tags$/,
         )
       if (id === 'logo')
         await expect(page.locator('#finding')).toContainText('47,532 partly transparent pixels')

@@ -720,19 +720,30 @@ export async function processFile(
     ) {
       const sample = result.outputs[0]
       if (!sample) throw Error('No small copy')
-      const other = await convert(
-        file,
-        { format: 'jpeg', width: sample.width, maxBytes: sample.blob.size },
-        { limits: jobLimits },
-      )
+      // A JPEG of the same width often needs more bytes than the WebP copy.
+      let room = 1
+      const jpeg = () =>
+        convert(
+          file,
+          {
+            format: 'jpeg',
+            width: sample.width,
+            maxBytes: Math.floor(sample.blob.size * room),
+          },
+          { limits: jobLimits },
+        )
+      let other = await jpeg()
+      while (other.width !== sample.width && room < 2) {
+        room += 0.25
+        other = await jpeg()
+      }
       if (other.width === sample.width && other.height === sample.height) {
         result.mode = 'detail'
         result.jpegBytes = other.bytes.length
         result.comparison = await detail(blob(other.bytes, other.mimeType))
         result.alternate = await detail(sample.blob)
         result.label = 'Detail of the small JPEG copy'
-        result.message =
-          'The small web copy sets the JPEG byte limit. Compare the same 90 × 60 pixels in both.'
+        result.message = `${room === 1 ? 'The small web copy sets the JPEG byte limit.' : 'A JPEG of this width needs more bytes than the small web copy.'} Compare the same 90 × 60 pixels in both.`
       }
     } else if (source.hasAlpha && settings.format !== 'jpeg') {
       const bitmap = await createImageBitmap(largest.blob)
