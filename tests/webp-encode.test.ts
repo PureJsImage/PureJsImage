@@ -140,7 +140,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     )
     const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
     expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
-      '36749fcf91e1bb88f1528dd56a255b2a5241fe94ab48ee611f5a5a00f43d5350',
+      'fdce30121f5d22d1d16d1a49abd91ae385577fcdddbc11e5fa8c45ea15420a4a',
     )
   })
 
@@ -971,6 +971,25 @@ describe('bounded WebP writers', () => {
         if (lossless) expect(decoded.equals(data)).toBe(true)
         else expect(file[38]).toBe(raw ? 0 : 5)
       }
+    }
+  })
+
+  it('keeps the gray level of small pictures with one color', async () => {
+    for (const effort of [0, 4]) {
+      let bytes = 0
+      for (let gray = 0; gray < 256; gray++) {
+        const data = new Uint8Array(20 * 20 * 4).fill(gray)
+        for (let i = 3; i < data.length; i += 4) data[i] = 255
+        const file = await Image.fromRaw(data, { width: 20, height: 20, format: 'rgba8' })
+          .webp({ lossless: false, effort })
+          .toBuffer()
+        bytes += file.byteLength
+        const decoded = await sharp(file).ensureAlpha().raw().toBuffer()
+        // The first block was off by up to two levels.
+        expect(decoded.every((v, i) => Math.abs(v - (data[i] ?? 0)) <= 1)).toBe(true)
+      }
+      // 256 files took 11,726 bytes with 4x4 prediction.
+      expect(bytes).toBeLessThan(11400)
     }
   })
 })

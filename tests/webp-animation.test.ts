@@ -263,7 +263,8 @@ describe('Animated WebP encoding', () => {
     const scattered = base.slice()
     for (let y = 0; y < 24; y++) {
       for (let x = 0; x < 24; x++) {
-        if ((x * 7 + y * 5) % 3 === 0) scattered.set([190, 196, 200, 255], (y * width + x) * 4)
+        if (Math.imul(x * 31 + y * 17, 0x9e3779b1) >>> 28 < 6)
+          scattered.set([190, 196, 200, 255], (y * width + x) * 4)
       }
     }
     // Two exact colors in a small square fit in a palette.

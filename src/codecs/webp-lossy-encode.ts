@@ -960,6 +960,13 @@ const subblockNonzeroCost = firstTokenCost(3, 1)
 const subblockPartitionBits =
   (lumaModeCost[4] ?? 0) + 16 * bitCost(0, keyframeBlockModeProbabilities[0] ?? 128)
 
+const flatBlock = (src: Uint8Array, start: number, width: number): boolean => {
+  const first = src[start]
+  for (let y = 0; y < 16; y++)
+    for (let i = start + y * width, end = i + 16; i < end; i++) if (src[i] !== first) return false
+  return true
+}
+
 const chooseLumaMode = (
   src: Uint8Array,
   start: number,
@@ -970,6 +977,7 @@ const chooseLumaMode = (
   ac: number,
   stagger: boolean,
   scores: Float64Array,
+  flat: boolean,
 ): number => {
   const lambda = (ac * ac) / 64
   for (let mode = 0; mode < 4; mode++) scores[mode] = (lumaModeCost[mode] ?? 0) * lambda
@@ -1010,6 +1018,10 @@ const chooseLumaMode = (
   // pay a larger token cost when their DC values move into Y2.
   let winner = blockPrediction
   let best = Math.min(small, 16 * (ac / 5) ** 2)
+  // One Y2 coefficient carries the distance of a flat block to its DC
+  // predictor. Small blocks would round that distance to their own step.
+  if (flat)
+    scores[0] = Math.min(scores[0] ?? 0, lambda * ((lumaModeCost[0] ?? 0) + 16 * macroZeroCost + 8))
   for (let mode = 0; mode < 4; mode++)
     if ((scores[mode] ?? 0) < best) {
       best = scores[mode] ?? 0
@@ -2642,9 +2654,10 @@ const createVp8Frame = (
           continue
         }
         // On textured photos, fast searches go straight to 4x4 prediction.
+        const flat = !reserveHeader && flatBlock(yPadded, yStart, paddedYWidth)
         let yMode = reserveHeader
           ? 0
-          : fastPhoto && !smooth
+          : fastPhoto && !smooth && !flat
             ? blockPrediction
             : chooseLumaMode(
                 yPadded,
@@ -2656,13 +2669,14 @@ const createVp8Frame = (
                 yAc,
                 graphic,
                 scores,
+                flat,
               )
 
         // In the fine segment, try both partitions when a 16x16 predictor
         // fits the sample. The first trial only changes the block interior.
         let large = 0
         let largeCost = Infinity
-        if (lumaPrice && !reserveHeader && smooth) {
+        if (lumaPrice && !reserveHeader && smooth && !flat) {
           for (let i = 1; i < 4; i++) if ((scores[i] ?? 0) < (scores[large] ?? 0)) large = i
           if ((scores[large] ?? 0) < yAc * yAc && (scores[large] ?? 0) > yAc * yAc * lowerBound) {
             encodeLuma16(yPadded, yStart, paddedYWidth, yPlane, yOffset, large, yPredictDc, scratch)
