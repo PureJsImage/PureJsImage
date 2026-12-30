@@ -1,0 +1,21 @@
+tests/webp-lossless-match.test.ts
+  s_6712ca9038fc84::t_749406c00b8018 61-78
+src/codecs/webp-lossless-encode.ts
+  s_6712ca9038fc84::t_bebf9d1727b0b6 1871-1951,1961,1963,1966-1971,1988-1990,2202-2218,2240-2241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "292289d7f7a283c9855bf95c75465aa8b9996366",
+  "prompts": {},
+  "sessions": {
+    "s_6712ca9038fc84": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fe-506d-76e3-9f84-061fb98559bf",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
