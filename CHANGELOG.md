@@ -63,18 +63,24 @@ All notable changes to PureJsImage are documented in this file.
     smaller for 28% more time.
   - 6 compares all ten predictors and tries lower coefficients. Files are 2% to 3%
     smaller and encoding takes twice as long.
-- Lossless encoding uses less temporary storage and can shrink drawings and screenshots.
-  The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
-  with identical decoded pixels. The encoder compresses a sample in two ways to choose
-  the smaller one, also for pages with text and photos. This drawing takes a fifth of the time.
-  Effort 6 compares more transforms and takes longer, even when the file stays the same.
+- Lossless files are smaller, with the same decoded pixels. Next to 0.33.0, 1,173 icons
+  and plots take 25% fewer bytes, 242 screenshots 6% and 63 photos 3%. Photos reduced to
+  palettes of 8 to 256 colors take 8%. Four of these photos grew, by 2.4% at most.
+  - Photos take 40% less time to encode and palette pictures about 60% less.
+    Icons and plots take about 55% more time.
+  - The ImageScript benchmark file `graphic.png` went from 506,946 to 288,532 bytes
+    in about a quarter of the time.
+  - Effort 6 compares more transforms and takes longer, even when the file stays the same.
+- Animated WebP from GIF files is smaller. In 38 files, lossless results take 9% fewer
+  bytes with the same frames, timing and loops. Lossy results at quality 75 take 38%
+  fewer, with about the same or a better SSIMULACRA2 score. The encoder stores small
+  updates more tightly and leaves out color changes of up to four levels where little moves.
 - Lossless files and the alpha data in lossy files can differ byte for byte from
   0.33.0 without changing the decoded pixels. Compare pixels before updating hashes.
 - Soft edges, shadows and fades take fewer bytes, including on transparent HEIC uploads.
   In lossy WebP, a gray 1200 × 800 picture that fades out from corner to corner went
-  from 53,712 to 2,002 bytes. A few small masks can grow by some bytes.
-- Lossy decoding takes about 7% less time.
-  Some large lossless photos open faster. Other lossless files take as long as before.
+  from 53,712 to 1,998 bytes. A few small masks can grow by some bytes.
+- Lossy files open about 7% faster. Lossless photos open up to 45% faster.
 
 ### AVIF and HEIC
 
