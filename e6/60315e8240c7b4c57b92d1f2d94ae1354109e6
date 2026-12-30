@@ -1,0 +1,23 @@
+browser-tests/upload-access.pw.ts
+  s_8ccd3553d86d61::t_1c0d201866d21c 2,6-7,85
+browser-tests/upload-programs.ts
+  s_8ccd3553d86d61::t_8bec257010e348 6,18-20,149,207,213
+browser-tests/upload.pw.ts
+  s_8ccd3553d86d61::t_a8ad7b8151d3ba 3,9-10,118,264,348
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e660315e8240c7b4c57b92d1f2d94ae1354109e6",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
