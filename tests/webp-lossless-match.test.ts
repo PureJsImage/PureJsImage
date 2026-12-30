@@ -90,6 +90,19 @@ describe('VP8L match selection', () => {
     expect(encoded.length).toBeLessThan(195000)
   })
 
+  it('compares diagonal matches on a small shaded icon', async () => {
+    const width = 112
+    const data = new Uint8Array(width * width * 4)
+    for (let y = 0; y < width; y++) {
+      for (let x = 0; x < width; x++) {
+        if ((x - 56) ** 2 + (y - 56) ** 2 >= (width / 3) ** 2) continue
+        data.set([x * 3, y * 5, x + y, 2 * x + y], (x + y * width) * 4)
+      }
+    }
+    // The previous default used 866 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(800)
+  })
+
   it('uses changing pixels to predict a shaded icon with an empty border', async () => {
     const width = 385
     const data = new Uint8Array(width * 321 * 4)

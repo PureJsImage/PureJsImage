@@ -677,6 +677,7 @@ const neighborStats = (pixels: Uint32Array, width: number) => {
   return {
     equal: comparisons ? (left + above) / comparisons : 1,
     varied: left * 3 < horizontal && above * 3 < vertical,
+    flat: left * 3 >= horizontal && above * 3 >= vertical,
     opaque,
   }
 }
@@ -2269,8 +2270,12 @@ const sampleRatio = (pixels: Uint32Array, width: number, simple: boolean, size: 
   return direct.bits / predicted.bits
 }
 
-const preferDirect = (pixels: Uint32Array, width: number, simple: boolean): boolean => {
-  const ratio = sampleRatio(pixels, width, simple, sampleSize)
+const preferDirect = (
+  pixels: Uint32Array,
+  width: number,
+  simple: boolean,
+  ratio: number,
+): boolean => {
   // On detailed images the full predictor search can beat the left
   // predictor in the sample. Require a larger saving to skip it.
   if (!simple) return ratio < 0.875
@@ -2315,60 +2320,80 @@ const encodeImageStream = (
       )
     restorePaletteEncoding(pixels, palette)
   }
-  const { equal, opaque, varied } =
+  const { equal, opaque, varied, flat } =
     effort >= 2 && nearLossless === 100
       ? neighborStats(pixels, width)
-      : { equal: 0, opaque: false, varied: false }
+      : { equal: 0, opaque: false, varied: false, flat: false }
   const simpleEncoding = effort < 2 || equal >= 0.75
   // Hash chains seldom pay for detailed photos. Use the same parse
   // at maximum effort instead of trying both direct and lazy copies.
   const detailed = effort >= 4 && !palette && opaque && pixels.length > 10 * sampleSize
   const local = detailed && varied && hasPhotoDetail(pixels)
   // At these sizes pricing both samples can visit a third of the image.
-  // Keep prediction for icons and compare whole streams on the next sizes.
+  // Compare complete streams instead.
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
   // Compare untransformed colors on large gradients. Keep ordinary
   // opaque photos on their existing prediction and match search.
-  const gradient =
-    effort >= 4 &&
-    nearLossless === 100 &&
-    !palette &&
-    (!opaque || simpleEncoding) &&
-    pixels.length >= 1024 * 1024
-      ? gradientSearch(pixels)
-      : undefined
+  const search = effort >= 4 && nearLossless === 100 && !local
+  const artwork = search && (!opaque || simpleEncoding) && !palette?.widthBits
+  const large = pixels.length >= 1024 * 1024
+  const gradient = artwork && !palette && large ? gradientSearch(pixels) : undefined
   if (gradient) {
     const writer = new BitWriter(capacity)
     writer.writeBits(0, 1)
     writeMainImage(writer, pixels, width, true, first, undefined, 0, gradient, 'colors')
     alternative = writer.finish()
   }
-  const edges =
-    effort >= 4 &&
-    nearLossless === 100 &&
+  // Reuse the sampled cost of direct colors relative to left prediction.
+  // Near a tie, try both with diagonal matches. A gradient can change
+  // direction within an icon even when most of the border is flat.
+  const icon = artwork && !large && flat
+  const sample =
+    search && (!palette || icon) && !compare
+      ? sampleRatio(pixels, width, simpleEncoding, sampleSize)
+      : 1
+  const direct =
+    search &&
+    !palette &&
+    (effort === 6 || pixels.length >= 2 * sampleSize) &&
+    (compare || preferDirect(pixels, width, simpleEncoding, sample))
+  const shaded =
+    search &&
     !opaque &&
     !palette &&
-    equal >= 0.75 &&
-    pixels.length >= 16384 &&
+    simpleEncoding &&
     (effort === 6 || !compare) &&
     (gradient !== undefined || shadedAlpha(pixels))
-  if (
-    !local &&
-    !palette &&
-    effort >= 4 &&
-    nearLossless === 100 &&
-    pixels.length >= (effort === 6 ? 16384 : 2 * sampleSize) &&
-    (compare || preferDirect(pixels, width, simpleEncoding))
-  ) {
+  // Preserve the local parse on mixed pages. It can beat both
+  // the diagonal search and the final left predictor.
+  const mixed = detailed && !local && equal >= 0.2 && equal < 0.85
+  const edgeTrial = icon && sample >= 0.9 && (!mixed || direct)
+  const directTrial = icon && sample <= 1
+  if (direct || directTrial) {
     applySubtractGreen(pixels, kernel)
-    for (let pass = first; pass <= effort; pass += 2) {
+    const writeDirect = (pass: number, edges: boolean) => {
       const writer = new BitWriter(capacity)
       writer.writeBits(1, 1)
       writer.writeBits(2, 2)
       writer.writeBits(0, 1)
-      writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', 'green')
-      if (!compare && !edges) return smaller(alternative, writer.finish())
-      alternative = smaller(alternative, writer.finish())
+      writeMainImage(
+        writer,
+        pixels,
+        width,
+        true,
+        pass,
+        undefined,
+        edges ? 2 : 0,
+        edges ? 'edges' : 'full',
+        'green',
+      )
+      return writer.finish()
+    }
+    if (directTrial) alternative = smaller(alternative, writeDirect(first, true))
+    if (direct) {
+      for (let pass = first; pass <= effort; pass += 2)
+        alternative = smaller(alternative, writeDirect(pass, false))
+      if (!compare && !shaded && !edgeTrial && alternative) return alternative
     }
     // Restore the original in place for the second pass.
     for (let i = 0; i < pixels.length; i++) {
@@ -2386,7 +2411,8 @@ const encodeImageStream = (
   const currentRow = new Uint32Array(width)
   // A page can mix smooth gradients and repeated text. Compare both
   // complete streams, restoring the trial in place for the hash search.
-  if (edges || (detailed && !local && equal >= 0.2 && equal < 0.85)) {
+  const edges = shaded || edgeTrial
+  if (edges || mixed) {
     const predictor = edges
       ? edgeModes(pixels, width, height)
       : selectPredictorModes(pixels, width, height, true)
@@ -2413,9 +2439,9 @@ const encodeImageStream = (
         capacity,
       ),
     )
-    // Replace left prediction on shaded icons. Compare both on large
-    // gradients and at maximum effort.
-    if (edges && !compare && !gradient) return alternative
+    // Keep the existing early exits when either of these streams
+    // already replaced left prediction.
+    if ((shaded || direct) && edges && !compare && !gradient) return alternative
     restorePrediction(pixels, width, predictor.modes, predictor.width)
   }
   const predictor = simpleEncoding
