@@ -201,7 +201,7 @@ async function* rectBlocks(
 
 // A few changes over a detailed background can cost much more as whole
 // blocks. Count the edges a mask would hide in every eighth row.
-const detailedBackground = (
+const preferPixelMask = (
   current: Uint32Array,
   before: Uint32Array,
   width: number,
@@ -211,15 +211,19 @@ const detailedBackground = (
   changes: number,
 ): boolean => {
   let edges = 0
+  let color: number | undefined
+  let solid = true
   for (let y = 0; y < h; y += 8) {
     const row = start + y * width
-    for (let i = row + 1; i < row + w; i++) {
-      if (current[i] === before[i] && current[i] !== current[i - 1]) {
-        if (++edges > changes) return true
-      }
+    for (let i = row; i < row + w; i++) {
+      if (current[i] !== before[i]) {
+        color ??= current[i]
+        if (current[i] !== color) solid = false
+      } else if (i > row && current[i] !== current[i - 1] && ++edges > changes) return true
     }
   }
-  return false
+  // The pixel mask leaves just two colors for a solid update.
+  return solid
 }
 
 // VP8 codes 16 by 16 macroblocks. Keep the background of a changed
@@ -399,7 +403,7 @@ export class WebpAnimationWriter {
       before &&
       blend &&
       blocks &&
-      !detailedBackground(current, before, width, start, rectWidth, rectHeight, changes)
+      !preferPixelMask(current, before, width, start, rectWidth, rectHeight, changes)
     ) {
       alpha = lossyBlocks(current, before, frame, width, start, rectWidth, rectHeight)
     } else if (before) {

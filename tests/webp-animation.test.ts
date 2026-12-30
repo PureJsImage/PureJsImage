@@ -227,7 +227,7 @@ describe('Animated WebP encoding', () => {
         maximum = Math.max(maximum, Math.abs((frame[i] ?? 0) - (64 + index)))
       }
     }
-    expect(maximum).toBeLessThanOrEqual(10)
+    expect(maximum).toBeLessThanOrEqual(6)
   })
 
   it('leaves fully unchanged blocks alone between two lossy updates', async () => {
@@ -239,7 +239,7 @@ describe('Animated WebP encoding', () => {
     }
     const changed = data.slice()
     for (let y = 0; y < height; y++) {
-      for (const x of [0, 2, 4, 60, 62, 63]) changed[(y * width + x) * 4] = 255
+      for (const x of [0, 2, 4, 60, 62, 63]) changed[(y * width + x) * 4] = 255 - x
     }
     const frames = [data, changed].map((data) => ({ data, durationMs: 50 }))
     const chunks: Uint8Array[] = []
