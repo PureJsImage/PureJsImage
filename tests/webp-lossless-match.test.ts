@@ -74,6 +74,45 @@ describe('VP8L match selection', () => {
     }
   })
 
+  it('groups palette indices by the colors used in each dithered region', async () => {
+    const width = 160
+    const data = new Uint8Array(width * width * 4)
+    const noise = randomBytes(width * width, 1)
+    for (let i = 0; i < noise.length; i++) {
+      const tile = ((i % width) >>> 5) + 3 * Math.floor(i / (32 * width))
+      const index = (tile * 16 + ((noise[i] ?? 0) >>> 4)) & 255
+      data.set([index, index * 17, index * 31, 255], 4 * i)
+    }
+    // The sparse frame search took 19,464 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(16000)
+  })
+
+  it('limits cache overhead on scattered palette indices', async () => {
+    const width = 96
+    const data = new Uint8Array(width * width * 4)
+    const indices = randomBytes(width * width, 1)
+    for (let i = 0; i < indices.length; i++) {
+      const index = indices[i] ?? 0
+      data.set([index, index * 17, index * 31, 255], 4 * i)
+    }
+    // A four-entry cache took 9,562 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(9550)
+  })
+
+  it('tries prediction when a plot mixes vertical and horizontal gradients', async () => {
+    const width = 512
+    const data = new Uint8Array(width * 256 * 4).fill(255)
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < width; x++) {
+        const offset = 4 * (y * width + x)
+        if (x % 100 < 10) data.set([y, y >> 1, x >= 200 ? y + 10 : y], offset)
+        if (y < 2 && x < 120) data.set([x >> 1, x, x >> 4], offset)
+      }
+    }
+    // Direct coding took 3,606 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(300)
+  })
+
   it('prices the palette itself on a tiny gradient', async () => {
     const data = new Uint8Array(16 * 16 * 4)
     for (let y = 0; y < 16; y++) {
@@ -303,6 +342,17 @@ describe('VP8L match selection', () => {
     }
     await roundTrip(data, 128, 4)
     await roundTrip(data, 128, 6)
+  })
+
+  it('defers a short copy only when the next distance and tail pay for the literal', () => {
+    const pixels = Uint32Array.from(randomBytes(1024, 7), (byte) => 0xff000000 | (byte << 8))
+    const worth = createMatchBudget(pixels, 2, new Map([[32, 1]]))
+    // A cheap row copy can replace a distant one of the same length.
+    // One more pixel does not justify the reverse trade.
+    for (const position of [128, 511, 992]) {
+      expect(worth(position, 4, 65536, 4, 32, true)).toBe(true)
+      expect(worth(position, 4, 32, 5, 65536, true)).toBe(false)
+    }
   })
 
   it('prices cache hits and extensions across collisions, wrapped batches and skipped runs', () => {
