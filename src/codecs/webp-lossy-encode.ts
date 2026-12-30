@@ -374,6 +374,7 @@ const coefficientTreeBuckets = Uint8Array.of(
 // position, followed by signed levels in scan order. An empty block needs
 // just its EOB tree offset. Nothing is stored for trailing zero coefficients.
 class TokenPrefix {
+  limit = maxTrainingTokens
   data = new Int16Array(1024)
   length = 0
   readonly histogram = new Uint32Array(96 * 13)
@@ -382,7 +383,7 @@ class TokenPrefix {
     let checkEnd = true
     let pos = type === 0 ? 1 : 0
     if (this.length + 17 > this.data.length) {
-      const grown = new Int16Array(Math.min(maxTrainingTokens + 25 * 17, this.data.length * 2))
+      const grown = new Int16Array(Math.min(this.limit + 25 * 17, this.data.length * 2))
       grown.set(this.data)
       this.data = grown
     }
@@ -2245,7 +2246,7 @@ class FrameEntropy {
       }
     }
     this.modes.append(record, scratch.subModes)
-    if (last || prefix.length >= maxTrainingTokens || this.modes.length >= maxTrainingModes) {
+    if (last || prefix.length >= prefix.limit || this.modes.length >= maxTrainingModes) {
       // A complete icon has no unseen tokens. Use the measured frequencies
       // directly. For a training prefix keep the bias toward the defaults.
       this.probabilities = selectProbabilities(
@@ -2475,6 +2476,9 @@ const createVp8Frame = (
   tokenPages = 0,
   hasAlpha = false,
 ) => {
+  // At maximum quality the full search already uses the finest steps.
+  // Changing its training prefix slightly lowers the score.
+  const highQuality = effort >= 4 && quality >= 90 && !(effort === 6 && quality === 100)
   const fullSearch = effort === 6
   const streaming = sampleHeight < height
   const columns = Math.ceil(width / 16)
@@ -2509,6 +2513,10 @@ const createVp8Frame = (
     tokenPages,
     hasAlpha && width <= 128 && height <= 128,
   )
+  // Fine steps fill the training prefix quickly. Count more real tokens
+  // before freezing the model. Even during the last growth the two
+  // Int16 buffers together take less than 643 KiB of the scratch space.
+  entropy.prefix.limit = highQuality ? 3 * maxTrainingTokens : maxTrainingTokens
   const aboveModes = new Uint8Array(columns * 4)
   const leftModes = new Uint8Array(4)
   const segmentQ = segmented ? fineQ : q

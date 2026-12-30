@@ -214,6 +214,22 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     expect(psnr(data, await sharp(refined).greyscale().raw().toBuffer())).toBeGreaterThan(34.5)
   })
 
+  it('keeps bounded and ordinary bytes equal after a long coefficient prefix', async () => {
+    const width = 321
+    const height = 257
+    const format = 'gray8'
+    const data = Uint8Array.from({ length: width * height }, (_, i) => (i * 37) ^ (i >> 3))
+    const image = Image.fromRaw(data, { width, height, format })
+    for (const quality of [85, 97, 85]) {
+      const file = await image.webp({ quality }).toBuffer()
+      const sink = new Uint8ArraySink()
+      const writer = boundedLossyWebp(width, height, format).create(sink, quality)
+      await writer.write({ x: 0, y: 0, width, height, stride: width, format, data })
+      await writer.finish()
+      expect(file.equals(sink.toUint8Array())).toBe(true)
+    }
+  })
+
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
     const photo = await Image.open(photoPng())
     const ordinary = await photo.webp({ quality: 80 }).toBuffer()
