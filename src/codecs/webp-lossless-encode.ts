@@ -2315,6 +2315,8 @@ const sampleRatio = (pixels: Uint32Array, width: number, simple: boolean, size: 
   return direct.bits / predicted.bits
 }
 
+// Allow for gains from predictors that the left-only sample misses.
+const directThreshold = 0.875
 const preferDirect = (
   pixels: Uint32Array,
   width: number,
@@ -2323,7 +2325,7 @@ const preferDirect = (
 ): boolean => {
   // On detailed images the full predictor search can beat the left
   // predictor in the sample. Require a larger saving to skip it.
-  if (!simple) return ratio < 0.875
+  if (!simple) return ratio < directThreshold
   if (ratio < 0.9) return true
   if (ratio >= 1) return false
   // A different spacing catches photos between strips on mixed pages.
@@ -2414,7 +2416,7 @@ const encodeImageStream = (
   // Preserve the local parse on mixed pages. It can beat both
   // the diagonal search and the final left predictor.
   const mixed = detailed && !local && equal >= 0.2 && equal < 0.85
-  const edgeTrial = icon && sample >= 0.9 && (!mixed || direct)
+  const edgeTrial = icon && sample >= directThreshold && (!mixed || direct)
   const directTrial = icon && sample <= 1
   if (direct || directTrial) {
     applySubtractGreen(pixels, kernel)

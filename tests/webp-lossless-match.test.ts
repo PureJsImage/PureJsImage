@@ -87,6 +87,20 @@ describe('VP8L match selection', () => {
     expect((await roundTrip(data, width, 4)).length).toBeLessThan(16000)
   })
 
+  it('tries prediction when a plot mixes vertical and horizontal gradients', async () => {
+    const width = 512
+    const data = new Uint8Array(width * 256 * 4).fill(255)
+    for (let y = 0; y < 256; y++) {
+      for (let x = 0; x < width; x++) {
+        const offset = 4 * (y * width + x)
+        if (x % 100 < 10) data.set([y, y >> 1, x >= 200 ? y + 10 : y], offset)
+        if (y < 2 && x < 120) data.set([x >> 1, x, x >> 4], offset)
+      }
+    }
+    // Direct coding took 3,606 bytes.
+    expect((await roundTrip(data, width, 4)).length).toBeLessThan(300)
+  })
+
   it('prices the palette itself on a tiny gradient', async () => {
     const data = new Uint8Array(16 * 16 * 4)
     for (let y = 0; y < 16; y++) {
