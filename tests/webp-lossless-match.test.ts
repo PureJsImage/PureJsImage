@@ -58,6 +58,20 @@ const roundTrip = async (data: Uint8Array, width: number, effort: number, nearLo
 }
 
 describe('VP8L match selection', () => {
+  it('keeps a clear index and nearby colors together on a sparse frame', async () => {
+    const width = 94
+    for (const colors of [17, 18, 256]) {
+      const data = new Uint8Array(width * 67 * 4)
+      for (let i = 0; i < data.length / 4; i++) {
+        const j = ((Math.imul(i, 0x9e3779b1) >>> 15) ^ i) % colors
+        if (j && i % width < 47) data.set([j, j * 31, j ^ 103, 255], 4 * i)
+      }
+      const encoded = await roundTrip(data, width, 4)
+      // The old 256-color stream occupied 4,150 bytes.
+      if (colors === 256) expect(encoded.length).toBeLessThan(3300)
+    }
+  })
+
   it('groups similar colors across a large dithered gradient', async () => {
     const width = 1024
     const data = new Uint8Array(width * width * 4)

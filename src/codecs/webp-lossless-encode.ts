@@ -997,13 +997,14 @@ const updateColorCache = (
 const matchCandidateCount = (pixelCount: number): number => (pixelCount < 16_384 ? 1 : 16)
 
 interface MatchTable {
+  readonly indexed: boolean
   readonly rows: number
   readonly candidateCount: number
   readonly heads: Uint8Array
   readonly slots: Int32Array
 }
 
-type MatchSearch = 'edges' | 'runs' | 'local' | 'single' | 'full'
+type MatchSearch = 'indexed' | 'edges' | 'runs' | 'local' | 'single' | 'full'
 
 const createMatchTable = (
   pixelCount: number,
@@ -1014,13 +1015,30 @@ const createMatchTable = (
   // With at most three pixels, a copy of length two can only start
   // at distance one. The run check already covers it.
   if (search === 'local' || search === 'runs' || pixelCount <= 3)
-    return { rows, candidateCount: 0, heads: new Uint8Array(), slots: new Int32Array() }
+    return {
+      indexed: false,
+      rows,
+      candidateCount: 0,
+      heads: new Uint8Array(),
+      slots: new Int32Array(),
+    }
   // Green-only triples need fewer buckets. Use the space for more
   // candidates when several mask values are packed in each byte.
+  if (search === 'indexed') {
+    const size = 1 << Math.min(9, 32 - Math.clz32(pixelCount - 1))
+    return {
+      indexed: true,
+      rows,
+      candidateCount: 8,
+      heads: new Uint8Array(size),
+      slots: new Int32Array(size * 8),
+    }
+  }
   if (rows) {
     const size = pixelCount < 16384 ? 2048 : 16384
     const candidateCount = search === 'single' ? 1 : rows > 2 ? 16 : 8
     return {
+      indexed: false,
       rows,
       candidateCount,
       heads: new Uint8Array(size),
@@ -1029,16 +1047,12 @@ const createMatchTable = (
   }
   const candidateCount = deepSearch ? matchCandidateCount(pixelCount) : 1
   return {
+    indexed: false,
     rows,
     candidateCount,
     heads: new Uint8Array(1 << 16),
     slots: new Int32Array((1 << 16) * candidateCount),
   }
-}
-
-const resetMatchTable = (matches: MatchTable): void => {
-  matches.slots.fill(-1)
-  matches.heads.fill(0)
 }
 
 // Copies insert the same colors as literals in the same order. Simulating that
@@ -1182,23 +1196,32 @@ const bestMatch = (
   if (candidateCount === 0) return { length, distance }
   // For flat runs, the transition at the end distinguishes otherwise
   // identical triples. Always verify the entire copy from its start.
-  const key =
-    matches.rows === 2 && pixels.length >= 16384 && length >= 8 ? position + length - 2 : position
+  const key = matches.indexed
+    ? position + Math.max(0, matchLength(pixels, position + 1, 1) - 1)
+    : matches.rows === 2 && pixels.length >= 16384 && length >= 8
+      ? position + length - 2
+      : position
   const hash = matchHash(pixels, key, matches.heads.length - 1)
   const bucket = hash * candidateCount
   const head = matches.heads[hash] ?? 0
   let index = head === 0 ? candidateCount - 1 : head - 1
   for (let visited = 0; visited < candidateCount && length < maximumMatchLength; visited += 1) {
-    const candidate = matches.slots[bucket + index] ?? -1
+    const candidate = (matches.slots[bucket + index] ?? 0) - 1
     const candidateDistance = key - candidate
     // The bucket is newest first. A longer match must agree at the
     // first pixel beyond the current match, even for overlapping copies.
     if (candidate < 0 || candidateDistance > 1_048_456) break
     if (pixels[position + length] === pixels[position + length - candidateDistance]) {
       const candidateLength = matchLength(pixels, position, candidateDistance)
+      // An indexed literal takes just one code. Require three pixels
+      // for a copy, or three extra pixels to switch to a distant row.
       if (
         candidateLength > length &&
-        candidateLength >= 2 &&
+        candidateLength >= (matches.indexed ? 3 : 2) &&
+        (!matches.indexed ||
+          length < 3 ||
+          candidateDistance <= 8 * width ||
+          candidateLength >= length + 3) &&
         (!worthExtending ||
           worthExtending(position, length, distance, candidateLength, candidateDistance))
       ) {
@@ -1236,9 +1259,16 @@ const updateMatches = (
   if (candidateCount === 0) return
   const end = position + length
   for (let current = position; current < end; current += 1) {
+    if (
+      matches.indexed &&
+      pixels[current] === pixels[current + 1] &&
+      pixels[current] === pixels[current + 2]
+    )
+      continue
     const hash = matchHash(pixels, current, matches.heads.length - 1)
     const head = matches.heads[hash] ?? 0
-    matches.slots[hash * candidateCount + head] = current
+    // Zero denotes an unused slot in the fresh table.
+    matches.slots[hash * candidateCount + head] = current + 1
     matches.heads[hash] = head + 1 === candidateCount ? 0 : head + 1
   }
 }
@@ -1306,21 +1336,20 @@ const collectLz77 = (
 ): { readonly histograms: PrefixHistograms; readonly stream: Lz77Stream } => {
   const cacheSize = cacheBits === 0 ? 0 : 1 << cacheBits
   const histograms = createPrefixHistograms(cacheSize)
-  const minimum = local ? 4 : 2
+  const minimum = local ? 4 : matches.indexed ? 3 : 2
   const capacity = maximumTokenCount(pixels, minimum)
   const stream = {
     count: 0,
     lengths: new Uint16Array(capacity),
     values: new Uint32Array(capacity),
   }
-  resetMatchTable(matches)
   const cache = cacheBits === 0 ? undefined : new Uint32Array(cacheSize)
   const distanceCodes = createDistanceCodeMap(width)
   // Skip auxiliary streams, low efforts and small (possibly packed) images
   // below the color cache threshold.
   const budget = alphaCounts
     ? alphaBudget(pixels, alphaCounts, distanceCodes)
-    : !local && effort >= 4 && pixels.length >= 4096
+    : !matches.indexed && !local && effort >= 4 && pixels.length >= 4096
       ? createMatchBudget(pixels, cacheBits, distanceCodes)
       : undefined
   let position = 0
@@ -1330,9 +1359,9 @@ const collectLz77 = (
     // distance-one match covering the remainder up to the length cap.
     const defer =
       (effort === 6 || matches.rows > 0) &&
-      budget &&
-      match.length >= 2 &&
-      match.length <= 64 &&
+      (budget || matches.indexed) &&
+      match.length >= minimum &&
+      (matches.indexed || match.length <= 64) &&
       match.distance !== 1 &&
       pixels[position] !== pixels[position - 1] &&
       bestMatch(pixels, position + 1, width, matches, budget).length > match.length
@@ -2122,6 +2151,83 @@ const writePalette = (writer: BitOutput, deltas: Uint32Array): void => {
   writeAuxiliaryImage(writer, deltas, deltas.length)
 }
 
+// Compare index entropy with the four channel entropies after left
+// prediction. Runs are cheap on both paths. Only sample transitions.
+const preferIndices = ({ pixels, palette }: PaletteEncoding): boolean => {
+  const counts = new Uint32Array(5 * 256)
+  let transitions = 0
+  const step = Math.ceil(pixels.length / sampleSize)
+  for (let i = 1; i < pixels.length; i += step) {
+    const index = channel(pixels[i] ?? 0, 8)
+    const left = channel(pixels[i - 1] ?? 0, 8)
+    if (index === left) continue
+    transitions++
+    counts[index] = (counts[index] ?? 0) + 1
+    const residual = subtractGreen(pixelResidual(palette[index] ?? 0, palette[left] ?? 0))
+    for (let shift = 0; shift < 32; shift += 8) {
+      const key = 256 + shift * 32 + channel(residual, shift)
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+  }
+  let indices = 0
+  let channels = 0
+  for (let i = 0; i < counts.length; i++) {
+    const n = counts[i] ?? 0
+    if (!n) continue
+    const bits = n * Math.log2(transitions / n)
+    if (i < 256) indices += bits
+    else channels += bits
+  }
+  // Leave room for other predictors and the palette header.
+  return channels > 1.5 * indices
+}
+
+// A palette already assigns one green symbol per color. A second
+// dictionary would charge for both the literal and its cache index.
+const encodeIndexed = (encoding: PaletteEncoding, capacity: number): Uint8Array => {
+  const palette = encoding.palette.slice()
+  // Nearby colors keep the channel differences in a small alphabet.
+  let previous = 0xffffffff
+  for (let i = 0; i < palette.length; i++) {
+    let nearest = i
+    let best = Infinity
+    for (let j = i; j < palette.length; j++) {
+      const color = palette[j] ?? 0
+      const cost =
+        Math.abs(channel(color, 0) - channel(previous, 0)) +
+        Math.abs(channel(color, 8) - channel(previous, 8)) +
+        Math.abs(channel(color, 16) - channel(previous, 16)) +
+        Math.abs(channel(color, 24) - channel(previous, 24))
+      if (cost < best) {
+        nearest = j
+        best = cost
+      }
+    }
+    const color = palette[nearest] ?? 0
+    palette[nearest] = palette[i] ?? 0
+    palette[i] = color
+    previous = color
+  }
+  // An index past the last entry decodes to transparent black. Omit
+  // that entry only when indices still occupy one byte each.
+  const count = previous === 0 && palette.length > 17 ? palette.length - 1 : palette.length
+  const deltas = new Uint32Array(count)
+  const indices = new Uint8Array(palette.length)
+  for (let i = 0; i < palette.length; i++) {
+    const color = palette[i] ?? 0
+    if (i < count) deltas[i] = pixelResidual(color, palette[i - 1] ?? 0)
+    indices[encoding.palette.indexOf(color)] = i
+  }
+  const pixels = encoding.pixels
+  for (let i = 0; i < pixels.length; i++)
+    pixels[i] = pack(255, 0, indices[channel(pixels[i] ?? 0, 8)] ?? 0, 0)
+  const writer = new BitWriter(capacity)
+  writePalette(writer, deltas)
+  writer.writeBits(0, 1)
+  writeMainImage(writer, pixels, encoding.width, false, 4, undefined, 2, 'indexed')
+  return writer.finish()
+}
+
 const encodePaletteImageBits = (
   encoding: PaletteEncoding,
   deepSearch: boolean,
@@ -2196,6 +2302,8 @@ const encodeImageStream = (
   const first = effort === 6 ? 4 : effort
   let alternative: Uint8Array | undefined
   if (palette) {
+    if (effort >= 4 && !palette.widthBits && nearLossless === 100 && preferIndices(palette))
+      return encodeIndexed(palette, capacity)
     for (let pass = first; pass <= effort; pass += 2)
       alternative = smaller(
         alternative,
