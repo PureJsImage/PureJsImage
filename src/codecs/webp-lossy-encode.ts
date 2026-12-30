@@ -1519,7 +1519,7 @@ const shortlist = (
       lambda * (subCosts[offset + mode] ?? 0)
 
     if (cost < second) {
-      if (limit === 4) {
+      if (limit >= 3) {
         fourth = third
         a3 = a2
         third = second
@@ -1534,7 +1534,7 @@ const shortlist = (
         second = cost
         a1 = mode
       }
-    } else if (limit === 4 && cost < fourth) {
+    } else if (limit >= 3 && cost < fourth) {
       if (cost < third) {
         fourth = third
         a3 = a2
@@ -1552,7 +1552,7 @@ const shortlist = (
   order[3] = a3
   // Skip expensive transforms when the sampled error is far above the best.
   const bound = best * (limit === 4 ? 6 : 2)
-  return second > bound ? 1 : third > bound ? 2 : fourth > bound ? 3 : 4
+  return second > bound ? 1 : third > bound ? 2 : limit === 3 || fourth > bound ? 3 : 4
 }
 
 const chooseSubMode = (
@@ -2532,9 +2532,9 @@ const createVp8Frame = (
   scratch.sampleGraphic = effort === 0 && graphic
   const defaultChroma = effort === 0 && !graphic
   const fastPhoto = scratch.fast && !graphic
-  scratch.candidates = fullSearch ? 10 : effort === 5 ? 4 : 2
+  scratch.candidates = fullSearch ? 10 : effort === 5 ? 4 : highQuality ? 3 : 2
   const search = effort >= 4 && !ordinaryModes
-  scratch.prices = search && (fullSearch || !graphic) ? new ModePrices() : undefined
+  scratch.prices = search && (fullSearch || highQuality || !graphic) ? new ModePrices() : undefined
   // Ignore nearly perfect 16x16 predictions. Higher efforts also compare closer matches.
   const lowerBound = effort === 4 ? 0.16 : 0.05
   const lumaPrice = search ? new LumaPrice() : undefined

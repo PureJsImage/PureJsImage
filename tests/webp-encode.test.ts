@@ -230,6 +230,23 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     }
   })
 
+  it('keeps fast lossy output stable when switching to the high quality search', async () => {
+    const width = 97
+    const height = 73
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => {
+      const x = Math.floor(i / 3) % width
+      const y = Math.floor(i / (3 * width))
+      return x < width / 2 ? 96 + (x >> 1) + ((x + y) % 7) + (i % 3) * 15 : (i * 37) ^ (i >> 3)
+    })
+    const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+    const fast = await image.webp({ quality: 94, effort: 3 }).toBuffer()
+    expect(sha256(fast)).toBe('ceeb2aa3209d864aff3504b312208e8f8260e3ca0ed6c147049da2df1dc28b54')
+    const ordinary = await image.webp({ quality: 94 }).toBuffer()
+    expect(ordinary.equals(fast)).toBe(false)
+    expect(await image.webp({ quality: 94, effort: 3 }).toBuffer()).toEqual(fast)
+    expect(await image.webp({ quality: 94, effort: 4 }).toBuffer()).toEqual(ordinary)
+  })
+
   it('keeps effort 6 isolated from default quantizer caches and preserves alpha across bands', async () => {
     const photo = await Image.open(photoPng())
     const ordinary = await photo.webp({ quality: 80 }).toBuffer()
