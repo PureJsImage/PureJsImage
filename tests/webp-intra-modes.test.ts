@@ -178,6 +178,60 @@ it('averages chroma in linear light on both RGB and RGBA rows', async () => {
   expect(Math.abs((decoded[3] ?? 0) - 208)).toBeLessThan(5)
 })
 
+it('avoids early rounding of chroma on solid colors', async () => {
+  let seed = 927
+  const colors = Uint8Array.from({ length: 256 * 3 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed >>> 24
+  })
+  const data = new Uint8Array(256 * 256 * 3)
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) {
+      const offset = 3 * ((y >> 4) * 16 + (x >> 4))
+      for (let c = 0; c < 3; c++) data[3 * (256 * y + x) + c] = colors[offset + c] ?? 0
+    }
+  const image = Image.fromRaw(data, { width: 256, height: 256, format: 'rgb8' })
+  const file = await image.webp({ quality: 100 }).toBuffer()
+  const rgb = await sharp(file).raw().toBuffer()
+  // Compare only patch centers, away from upsampling across boundaries.
+  let error = 0
+  for (let y = 8; y < 256; y += 16)
+    for (let x = 8; x < 256; x += 16)
+      for (let c = 0; c < 3; c++) {
+        const i = 3 * (256 * y + x) + c
+        error += ((rgb[i] ?? 0) - (data[i] ?? 0)) ** 2
+      }
+  expect(error).toBeLessThan(350) // Previously 397.
+})
+
+it('preserves thin red strokes on both black and white', async () => {
+  const width = 64
+  const height = 32
+  const data = new Uint8Array(width * height * 3)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 3
+      data.fill(x >= 32 ? 255 : 0, i, i + 3)
+      if (x % 4 === 2 || y % 16 === 6) data.set([255, 32, 32], i)
+    }
+  const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
+  const file = await image.webp({ quality: 75 }).toBuffer()
+  const rgb = await sharp(file).raw().toBuffer()
+  for (const left of [0, 32]) {
+    let contrast = 0
+    let count = 0
+    for (let y = 0; y < height; y++)
+      for (let x = left; x < left + 32; x++) {
+        const i = (y * width + x) * 3
+        if (data[i + 1] !== 32) continue
+        contrast += (rgb[i] ?? 0) - (rgb[i + 1] ?? 0)
+        count++
+      }
+    // Red minus green averaged 135 on black and only 59 on white.
+    expect(contrast / count).toBeGreaterThan(120)
+  }
+})
+
 it('filters a soft ramp and leaves sharp stripes alone', async () => {
   const width = 256
   const height = 192

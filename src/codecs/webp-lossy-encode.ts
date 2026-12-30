@@ -624,10 +624,14 @@ const linear = Uint16Array.from({ length: 256 }, (_, i) => {
   const x = i / 255
   return Math.round(4095 * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
 })
-const srgb = Uint8Array.from({ length: 4096 }, (_, i) => {
+// Keep eight fractional bits until U and V are rounded.
+const srgb = Uint16Array.from({ length: 4096 }, (_, i) => {
   const x = i / 4095
-  return Math.round(255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))
+  return Math.round(65280 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))
 })
+
+const luma601 = (red: number, green: number, blue: number): number =>
+  ((16829 * red + 33039 * green + 6416 * blue + 32768) >> 16) + 16
 
 const writeChroma = (
   u: Uint8Array,
@@ -640,8 +644,9 @@ const writeChroma = (
   const red = srgb[(r + 2) >> 2] ?? 0
   const green = srgb[(g + 2) >> 2] ?? 0
   const blue = srgb[(b + 2) >> 2] ?? 0
-  u[index] = ((-38 * red - 74 * green + 112 * blue + 128) >> 8) + 128
-  v[index] = ((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128
+  // Limited-range BT.601 weights with 14 fractional bits.
+  u[index] = 128 + ((7196 * (blue - green) - 2428 * (red - green) + 2097152) >> 22)
+  v[index] = 128 + ((7196 * (red - green) - 1170 * (blue - green) + 2097152) >> 22)
 }
 
 const finalizeChroma = (
@@ -670,6 +675,44 @@ const finalizeChroma = (
     }
   }
   sums.fill(0)
+}
+
+// A bright background pulls the linear average toward white. Restore
+// chroma in proportion to the luma range. Give near-white pixels room
+// above nominal white so the stronger chroma does not tint the paper.
+const balanceHighlights = (
+  y: Uint8Array,
+  u: Uint8Array,
+  v: Uint8Array,
+  width: number,
+  height: number,
+): void => {
+  const stride = (width + 1) >> 1
+  for (let row = 0; row + 1 < height; row += 2) {
+    let j = (row >> 1) * stride
+    const start = row * width
+    for (let x = 0; x + 1 < width; x += 2, j++) {
+      const i = start + x
+      const a = y[i] ?? 0
+      const b = y[i + 1] ?? 0
+      const c = y[i + width] ?? 0
+      const d = y[i + width + 1] ?? 0
+      const high = Math.max(a, b, c, d)
+      if (high < 225) continue
+      const range = high - Math.min(a, b, c, d)
+      if (range < 40) continue
+      const gain = 1 + (2 * range) / 219
+      const blue = Math.round(((u[j] ?? 128) - 128) * gain)
+      const red = Math.round(((v[j] ?? 128) - 128) * gain)
+      u[j] = clampByte(128 + blue)
+      v[j] = clampByte(128 + red)
+      const lift = Math.round((Math.abs(blue) + Math.abs(red)) * 0.35)
+      if (a >= 230) y[i] = Math.min(255, a + lift)
+      if (b >= 230) y[i + 1] = Math.min(255, b + lift)
+      if (c >= 230) y[i + width] = Math.min(255, c + lift)
+      if (d >= 230) y[i + width + 1] = Math.min(255, d + lift)
+    }
+  }
 }
 
 const prepareEdges = (
@@ -2158,6 +2201,7 @@ const createVp8Frame = (
     vSource: Uint8Array,
     alpha: Uint8Array | undefined,
   ) => {
+    balanceHighlights(ySource, uSource, vSource, width, bandHeight)
     const chromaHeight = Math.ceil(bandHeight / 2)
     for (let y = 0; y < bandHeight; y += 16, row++) {
       const yPadded = padBand(ySource, width, bandHeight, y, paddedYWidth, 16, yScratch)
@@ -2385,8 +2429,8 @@ const writeRgb8Pair = (
     const red1 = top[topSource + step] ?? 0
     const green1 = top[topSource + step + 1] ?? 0
     const blue1 = top[topSource + step + 2] ?? 0
-    const y00 = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
-    const y01 = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
+    const y00 = luma601(red0, green0, blue0)
+    const y01 = luma601(red1, green1, blue1)
     yPlane[yRow + x] = y00
     yPlane[yRow + x + 1] = y01
     let r = (linear[red0] ?? 0) + (linear[red1] ?? 0)
@@ -2400,8 +2444,8 @@ const writeRgb8Pair = (
       const red3 = bottom[bottomSource + step] ?? 0
       const green3 = bottom[bottomSource + step + 1] ?? 0
       const blue3 = bottom[bottomSource + step + 2] ?? 0
-      yPlane[lowerRow + x] = ((66 * red2 + 129 * green2 + 25 * blue2 + 128) >> 8) + 16
-      yPlane[lowerRow + x + 1] = ((66 * red3 + 129 * green3 + 25 * blue3 + 128) >> 8) + 16
+      yPlane[lowerRow + x] = luma601(red2, green2, blue2)
+      yPlane[lowerRow + x + 1] = luma601(red3, green3, blue3)
       r += (linear[red2] ?? 0) + (linear[red3] ?? 0)
       g += (linear[green2] ?? 0) + (linear[green3] ?? 0)
       b += (linear[blue2] ?? 0) + (linear[blue3] ?? 0)
@@ -2417,12 +2461,11 @@ const writeRgb8Pair = (
     const red0 = top[topSource] ?? 0
     const green0 = top[topSource + 1] ?? 0
     const blue0 = top[topSource + 2] ?? 0
-    yPlane[yRow + evenWidth] = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
+    yPlane[yRow + evenWidth] = luma601(red0, green0, blue0)
     const red1 = bottom?.[bottomOffset + evenWidth * step] ?? red0
     const green1 = bottom?.[bottomOffset + evenWidth * step + 1] ?? green0
     const blue1 = bottom?.[bottomOffset + evenWidth * step + 2] ?? blue0
-    if (bottom)
-      yPlane[lowerRow + evenWidth] = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
+    if (bottom) yPlane[lowerRow + evenWidth] = luma601(red1, green1, blue1)
     writeChroma(
       uPlane,
       vPlane,
@@ -2544,7 +2587,7 @@ const writeRgbaYuv = (
         const red = rgb & 255
         const green = (rgb >>> 8) & 255
         const blue = rgb >>> 16
-        luma = ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16
+        luma = luma601(red, green, blue)
         r = linear[red] ?? 0
         g = linear[green] ?? 0
         b = linear[blue] ?? 0
@@ -2700,7 +2743,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     const capacity = this.#streaming ? bufferedRows : height
     this.#y = new Uint8Array(width * capacity)
     const chromaPixels = Math.ceil(width / 2) * Math.ceil(capacity / 2)
-    const directRgb = this.#channels === 3 && kernel === undefined
+    const directRgb = this.#channels === 3
     this.#u = new Uint8Array(chromaPixels)
     this.#v = new Uint8Array(chromaPixels)
     const band = Math.ceil(width / 2) * Math.min(8, Math.ceil(height / 2))
@@ -2742,7 +2785,7 @@ export class LossyWebpEncoder implements ImageEncoder {
     )
       throw invalidInput('WebP encoder requires ordered, full-width pixel blocks')
     const chromaWidth = Math.ceil(this.#width / 2)
-    if (this.#channels === 3 && this.#kernel === undefined) {
+    if (this.#channels === 3) {
       const u = this.#u
       const v = this.#v
       const pending = this.#pendingRgb
@@ -2805,7 +2848,7 @@ export class LossyWebpEncoder implements ImageEncoder {
               break
             }
         // Complete opaque bands need no alpha copy or chroma accumulators.
-        if (opaque && height === 16 && !this.#kernel) {
+        if (opaque && height === 16) {
           const y = this.#expectedY - this.#bandTop
           for (let i = 0; i < height; i += 2)
             writeRgb8Pair(
@@ -2845,47 +2888,15 @@ export class LossyWebpEncoder implements ImageEncoder {
     const yBand = this.#y.subarray((top - this.#bandTop) * this.#width)
     const alphaBand = this.#alphaBand
     let transparent = false
-    const accelerated = this.#kernel?.vp8RgbToYuv420(
-      data,
-      stride,
-      this.#width,
-      height,
-      this.#channels as 1 | 3 | 4,
-      first,
-    )
-    if (accelerated) {
-      const pixelOffset = first * this.#width
-      yBand.set(accelerated.y, pixelOffset)
-      if (alphaBand && accelerated.alpha) {
-        alphaBand.set(accelerated.alpha, pixelOffset)
-        for (let i = 0; i < accelerated.alpha.length; i++) {
-          if (accelerated.alpha[i] !== 255) {
-            transparent = true
-            break
-          }
-        }
-      }
-    }
-    if (!accelerated && alphaBand) {
+    // The optional kernel averages in sRGB. Share the linear conversion
+    // across encoders and keep the kernel for alpha compression.
+    if (alphaBand) {
       transparent = writeRgbaYuv(data, stride, this.#width, height, first, yBand, sums, alphaBand)
     } else {
-      for (let row = 0; row < height; row += 1) {
-        for (let x = 0; x < this.#width; x += 1) {
-          const source = row * stride + x * this.#channels
-          const red = data[source] ?? 0
-          const green = this.#channels === 1 ? red : (data[source + 1] ?? 0)
-          const blue = this.#channels === 1 ? red : (data[source + 2] ?? 0)
-          const y = first + row
-          // The optional kernel supplies luma. Its chroma sums are in sRGB.
-          if (!accelerated)
-            yBand[y * this.#width + x] = clampByte(
-              ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16,
-            )
-          const i = 3 * ((y >> 1) * chromaWidth + (x >> 1))
-          sums[i] = (sums[i] ?? 0) + (linear[red] ?? 0)
-          sums[i + 1] = (sums[i + 1] ?? 0) + (linear[green] ?? 0)
-          sums[i + 2] = (sums[i + 2] ?? 0) + (linear[blue] ?? 0)
-        }
+      for (let row = 0; row < height; row++) {
+        const offset = (first + row) * this.#width
+        for (let x = 0; x < this.#width; x++)
+          yBand[offset + x] = ((56284 * (data[row * stride + x] ?? 0) + 32768) >> 16) + 16
       }
     }
     if (transparent && !this.#alpha) {
