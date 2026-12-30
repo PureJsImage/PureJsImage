@@ -1253,7 +1253,8 @@ a regular pixel crop and re-encode the result without preserved metadata.
 
 `image.webp({ quality: 80, effort: 6 })` writes smaller photos and takes twice
 as long. The level can change file size and decoded colors. Alpha stays exact.
-You can combine `effort` with `lowMemory`. Photos at equal visual quality:
+You can combine `effort` with `lowMemory`. Photos at equal visual quality,
+measured between quality 75 and 85:
 
 | Effort | Time | File size |
 | --- | --- | --- |

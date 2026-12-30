@@ -48,11 +48,16 @@ All notable changes to PureJsImage are documented in this file.
 ### WebP
 
 - Lossy files are smaller at the same `quality`. We compared 0.33.0 on 16 screenshots
-  and on 31 photos that we kept out of the tuning. At quality 75 and 80 the default
-  wrote 6% to 13% fewer bytes with about the same SSIMULACRA2 score.
-- At equal score the default needs about 10% fewer bytes than 0.33.0 and 4% more time.
-  By structural similarity (SSIM) it needs 5% to 6% fewer. Next to libwebp at its
-  default level, our photos are 2% smaller by SSIMULACRA2 and 7% larger by SSIM.
+  and on 31 photos that we kept out of the tuning. At quality 75 to 97 the default
+  wrote 6% to 13% fewer bytes with about the same or a better SSIMULACRA2 score.
+- At equal score the default needs about 10% fewer bytes than 0.33.0 up to quality 85
+  and 12% to 18% fewer above. By structural similarity (SSIM) it needs 3% to 12% fewer.
+- Next to libwebp at its default level, our photos are 2% to 14% smaller by SSIMULACRA2.
+  By SSIM they are about 6% larger up to quality 90, and 8% to 15% larger at 94 to 97.
+- The default takes 4% more time than in 0.33.0. At quality 90 and above it compares
+  three predictors for 4×4 luma blocks, uses finer color steps and takes TIME90 more time.
+- Small pictures with one gray level keep it where the format can store it. In 0.33.0,
+  177 of the 256 levels changed by one or two. Now 36 change by one.
 - Decoded colors of lossy files change. At quality 50, files shrink by 13% to 16% and
   the score falls by 1 to 2 points. Raise `quality` if you need the earlier result there.
 - Lossy `effort` levels now differ. Before, levels 0 to 5 wrote the same file.
