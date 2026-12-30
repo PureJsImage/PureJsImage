@@ -1,0 +1,22 @@
+tests/webp-animation.test.ts
+  s_18625cff6e164a::t_234e63965166ca 203,205-235,239-256
+  s_18625cff6e164a::t_49a9fb3a8c0b4b 204,236-238
+src/codecs/webp-animation.ts
+  s_18625cff6e164a::t_8143eafd1735e5 202-275,278-279,344-346,356-358,386-391,397-404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0c204ad9bd40e944d5690f893264293b7505e94f",
+  "prompts": {},
+  "sessions": {
+    "s_18625cff6e164a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3fe-6ff6-7e42-82df-4099f584781d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
