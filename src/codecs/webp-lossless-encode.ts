@@ -1868,6 +1868,87 @@ const refineResidualMap = (
 
 const localCacheBits = 10
 
+// A large dithered gradient can have thousands of colors but only a few
+// in each region. Check for small steps and estimate color cache occupancy.
+const gradientSearch = (pixels: Uint32Array): 'full' | 'runs' | undefined => {
+  const seen = new Uint8Array(1 << localCacheBits)
+  const samples = 8192
+  let occupied = 0
+  let changes = 0
+  let jumps = 0
+  for (let j = 0; j < samples; j++) {
+    const i = Math.floor((j * (pixels.length - 1)) / samples)
+    const v = pixels[i] ?? 0
+    const next = pixels[i + 1] ?? 0
+    const key = colorCacheIndex(v, localCacheBits)
+    if (!seen[key]) {
+      seen[key] = 1
+      occupied++
+    }
+    if (v === next) continue
+    changes++
+    if (Math.abs(channel(v, 8) - channel(next, 8)) > 5) jumps++
+  }
+  if (changes < samples / 8 || jumps > samples / 16) return
+  return occupied > seen.length / 2 ? 'full' : 'runs'
+}
+
+// Match tiles by the overlap of their color distributions. Square roots
+// keep the most frequent color from dominating the comparison. Use the
+// cache index so the histogram includes alpha and has a fixed size.
+const colorMap = (pixels: Uint32Array, width: number): EntropyMap | undefined => {
+  const bits = 6
+  const side = 1 << bits
+  const height = pixels.length / width
+  const stride = Math.ceil(width / side)
+  const labels = new Uint8Array(stride * Math.ceil(height / side))
+  const limit = 64
+  const counts = new Uint16Array(1 << localCacheBits)
+  const active = new Uint16Array(counts.length)
+  const centers = new Float32Array(limit * counts.length)
+  const scores = new Float32Array(limit)
+  let used = 0
+  // Visit distant tiles first so the first rows cannot fill all groups.
+  const step = Math.ceil(labels.length / limit)
+  for (let offset = 0; offset < step; offset++) {
+    for (let tile = offset; tile < labels.length; tile += step) {
+      const y = Math.floor(tile / stride) * side
+      const x = (tile % stride) * side
+      let n = 0
+      let total = 0
+      for (let row = y; row < Math.min(y + side, height); row++) {
+        const end = row * width + Math.min(x + side, width)
+        for (let i = row * width + x; i < end; i += 2) {
+          const key = colorCacheIndex(pixels[i] ?? 0, localCacheBits)
+          const count = counts[key] ?? 0
+          if (!count) active[n++] = key
+          counts[key] = count + 1
+          total++
+        }
+      }
+      scores.fill(0)
+      for (let i = 0; i < n; i++) {
+        const key = active[i] ?? 0
+        const weight = Math.sqrt((counts[key] ?? 0) / total)
+        for (let j = 0; j < used; j++)
+          scores[j] = (scores[j] ?? 0) + (centers[key * limit + j] ?? 0) * weight
+      }
+      let best = 0
+      for (let j = 1; j < used; j++) if ((scores[j] ?? 0) > (scores[best] ?? 0)) best = j
+      if (used < limit && (scores[best] ?? 0) < 0.95) {
+        best = used++
+        for (let i = 0; i < n; i++) {
+          const key = active[i] ?? 0
+          centers[key * limit + best] = Math.sqrt((counts[key] ?? 0) / total)
+        }
+      }
+      for (let i = 0; i < n; i++) counts[active[i] ?? 0] = 0
+      labels[tile] = best
+    }
+  }
+  return labelTiles(labels, limit, bits, stride)
+}
+
 const writeMainImage = (
   writer: BitOutput,
   pixels: Uint32Array,
@@ -1877,11 +1958,17 @@ const writeMainImage = (
   alphaCounts?: Uint32Array,
   rows = 0,
   search: MatchSearch = 'full',
-  direct = false,
+  direct?: 'green' | 'colors',
 ): void => {
+  const colors = direct === 'colors'
   const local = search === 'local' && !alphaCounts
   const spatialBits = local ? 4 : !alphaCounts && effort >= 4 ? (effort === 6 ? 4 : 5) : undefined
-  const cacheBits = local ? localCacheBits : deepSearch ? chooseColorCacheBits(pixels, direct) : 0
+  const cacheBits =
+    local || colors
+      ? localCacheBits
+      : deepSearch
+        ? chooseColorCacheBits(pixels, direct === 'green')
+        : 0
   writer.writeBits(cacheBits === 0 ? 0 : 1, 1)
   if (cacheBits !== 0) writer.writeBits(cacheBits, 4)
   // Sparse edges need very few distances. Using just left and above
@@ -1898,8 +1985,9 @@ const writeMainImage = (
   )
   const histograms = collected.histograms
   const tables = buildPrefixTables(histograms)
-  let map =
-    spatialBits === undefined
+  let map = colors
+    ? colorMap(pixels, width)
+    : spatialBits === undefined
       ? undefined
       : local
         ? createResidualMap(pixels, width, pixels.length / width, spatialBits)
@@ -2111,6 +2199,23 @@ const encodeImageStream = (
   // At these sizes pricing both samples can visit a third of the image.
   // Keep prediction for icons and compare whole streams on the next sizes.
   const compare = effort === 6 || pixels.length <= 10 * sampleSize
+  // Compare untransformed colors on large gradients. Keep ordinary
+  // opaque photos on their existing prediction and match search.
+  if (
+    effort >= 4 &&
+    nearLossless === 100 &&
+    !palette &&
+    (!opaque || simpleEncoding) &&
+    pixels.length >= 1024 * 1024
+  ) {
+    const search = gradientSearch(pixels)
+    if (search) {
+      const writer = new BitWriter(capacity)
+      writer.writeBits(0, 1)
+      writeMainImage(writer, pixels, width, true, first, undefined, 0, search, 'colors')
+      alternative = writer.finish()
+    }
+  }
   const edges =
     effort >= 4 &&
     nearLossless === 100 &&
@@ -2132,8 +2237,8 @@ const encodeImageStream = (
       writer.writeBits(1, 1)
       writer.writeBits(2, 2)
       writer.writeBits(0, 1)
-      writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', true)
-      if (!compare && !edges) return writer.finish()
+      writeMainImage(writer, pixels, width, true, pass, undefined, 0, 'full', 'green')
+      if (!compare && !edges) return smaller(alternative, writer.finish())
       alternative = smaller(alternative, writer.finish())
     }
     // Restore the original in place for the second pass.
