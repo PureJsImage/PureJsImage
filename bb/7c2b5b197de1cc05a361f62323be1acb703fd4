@@ -1,0 +1,70 @@
+tests/webp-encode.test.ts
+  s_a173871104c730::t_d3d6b440982f23 194-195,210
+  s_e0afdd05acf6bf::t_de72fc8b4b3618 166-193,205-206
+  s_e0afdd05acf6bf::t_67f7da73263a26 207
+  s_e0afdd05acf6bf::t_ba57652ff7092e 208-209
+tests/webp-animation.test.ts
+  s_e0afdd05acf6bf::t_de72fc8b4b3618 203-226
+src/codecs/webp-lossy-encode.ts
+  s_e0afdd05acf6bf::t_82588bd2cb1153 1477-1478,1485-1488,1492-1493
+  s_4612ba9d4ce750::t_c95b19ca5dadcf 2813
+  s_e0afdd05acf6bf::t_67f7da73263a26 1352-1367,1412,1467,1469-1471,1473-1476,1479-1484,1489
+  s_a173871104c730::t_6ac09d6ae6a11d 2269,2769,2828,2851
+  s_fb44c3e6b9dfb0::t_0564b698240e86 1589-1590
+  s_fb44c3e6b9dfb0::t_2cfab9121f06bb 1417-1419,1494-1497,1502
+  s_e0afdd05acf6bf::t_1dea50a49aee48 1370-1411,1413
+  s_a173871104c730::t_51953eb1bb1f23 2785
+  s_e0afdd05acf6bf::t_63b732b7f480c6 2221,2225
+  s_4669831c864f0c::t_03c8cd559c6a5f 3031
+  s_e0afdd05acf6bf::t_3768165fa54ca4 1340-1351,1368-1369,1414-1416
+src/codecs/webp.ts
+  s_e0afdd05acf6bf::t_bef228b6345f61 107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb7c2b5b197de1cc05a361f62323be1acb703fd4",
+  "prompts": {},
+  "sessions": {
+    "s_4612ba9d4ce750": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fd91e-230c-7843-b7af-875d46866269",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_4669831c864f0c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fddbd-b8f8-7813-a5e6-bc4de65bdf83",
+        "model": "gpt-5.6-sol"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_a173871104c730": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26732-3620-7013-9775-0433ea026687",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_e0afdd05acf6bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c215-28cc-71d1-86d1-b220965e6da3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_fb44c3e6b9dfb0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea75c49-06a0-46f5-99f9-e89ec91d6aae",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
