@@ -70,12 +70,13 @@ for(const [name,item] of Object.entries(response)){
 `
 
 // Use the web build with a streaming Request. Some page engines omit Request.body.
+// Save the status in a file, because bundles print their parts while CI records the tests.
 const request = `
 import {readFileSync,writeFileSync} from 'node:fs'
 import endpoint from './web/Worker.js'
 const body=readFileSync(process.argv[2])
 const reply=await endpoint.fetch(new Request('https://example.org/',{method:'POST',body}))
-process.stdout.write(String(reply.status))
+writeFileSync('status',String(reply.status))
 if(reply.ok){
   for(const [key,file] of await reply.formData()){
     writeFileSync('worker-'+key,new Uint8Array(await file.arrayBuffer()))
@@ -125,8 +126,8 @@ async function run(
     '../node_modules/purejsimage/dist/convert/index.js',
   )
   writeFileSync(join(cwd, 'request.mjs'), request)
-  const status = execFileSync(process.execPath, ['request.mjs', input], { cwd, encoding: 'utf8' })
-  expect(status.trim()).toBe(refused ? '422' : '200')
+  execFileSync(process.execPath, ['request.mjs', input], { cwd })
+  expect(readFileSync(join(cwd, 'status'), 'utf8')).toBe(refused ? '422' : '200')
   await page.goto('/upload-example')
   await page.route(
     '/example.js',
