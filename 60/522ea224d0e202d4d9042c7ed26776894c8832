@@ -1,0 +1,21 @@
+browser-tests/upload.pw.ts
+  s_8ccd3553d86d61::t_aad2572d836ad6 185
+docs-astro/src/scripts/upload-worker/library.ts
+  s_8ccd3553d86d61::t_57a8e42b887ac7 723-739,746
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "60522ea224d0e202d4d9042c7ed26776894c8832",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
