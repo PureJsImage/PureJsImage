@@ -624,10 +624,14 @@ const linear = Uint16Array.from({ length: 256 }, (_, i) => {
   const x = i / 255
   return Math.round(4095 * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
 })
-const srgb = Uint8Array.from({ length: 4096 }, (_, i) => {
+// Keep eight fractional bits until U and V are rounded.
+const srgb = Uint16Array.from({ length: 4096 }, (_, i) => {
   const x = i / 4095
-  return Math.round(255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))
+  return Math.round(65280 * (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055))
 })
+
+const luma601 = (red: number, green: number, blue: number): number =>
+  ((16829 * red + 33039 * green + 6416 * blue + 32768) >> 16) + 16
 
 const writeChroma = (
   u: Uint8Array,
@@ -640,8 +644,9 @@ const writeChroma = (
   const red = srgb[(r + 2) >> 2] ?? 0
   const green = srgb[(g + 2) >> 2] ?? 0
   const blue = srgb[(b + 2) >> 2] ?? 0
-  u[index] = ((-38 * red - 74 * green + 112 * blue + 128) >> 8) + 128
-  v[index] = ((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128
+  // Limited-range BT.601 weights with 14 fractional bits.
+  u[index] = 128 + ((7196 * (blue - green) - 2428 * (red - green) + 2097152) >> 22)
+  v[index] = 128 + ((7196 * (red - green) - 1170 * (blue - green) + 2097152) >> 22)
 }
 
 const finalizeChroma = (
@@ -2424,8 +2429,8 @@ const writeRgb8Pair = (
     const red1 = top[topSource + step] ?? 0
     const green1 = top[topSource + step + 1] ?? 0
     const blue1 = top[topSource + step + 2] ?? 0
-    const y00 = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
-    const y01 = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
+    const y00 = luma601(red0, green0, blue0)
+    const y01 = luma601(red1, green1, blue1)
     yPlane[yRow + x] = y00
     yPlane[yRow + x + 1] = y01
     let r = (linear[red0] ?? 0) + (linear[red1] ?? 0)
@@ -2439,8 +2444,8 @@ const writeRgb8Pair = (
       const red3 = bottom[bottomSource + step] ?? 0
       const green3 = bottom[bottomSource + step + 1] ?? 0
       const blue3 = bottom[bottomSource + step + 2] ?? 0
-      yPlane[lowerRow + x] = ((66 * red2 + 129 * green2 + 25 * blue2 + 128) >> 8) + 16
-      yPlane[lowerRow + x + 1] = ((66 * red3 + 129 * green3 + 25 * blue3 + 128) >> 8) + 16
+      yPlane[lowerRow + x] = luma601(red2, green2, blue2)
+      yPlane[lowerRow + x + 1] = luma601(red3, green3, blue3)
       r += (linear[red2] ?? 0) + (linear[red3] ?? 0)
       g += (linear[green2] ?? 0) + (linear[green3] ?? 0)
       b += (linear[blue2] ?? 0) + (linear[blue3] ?? 0)
@@ -2456,12 +2461,11 @@ const writeRgb8Pair = (
     const red0 = top[topSource] ?? 0
     const green0 = top[topSource + 1] ?? 0
     const blue0 = top[topSource + 2] ?? 0
-    yPlane[yRow + evenWidth] = ((66 * red0 + 129 * green0 + 25 * blue0 + 128) >> 8) + 16
+    yPlane[yRow + evenWidth] = luma601(red0, green0, blue0)
     const red1 = bottom?.[bottomOffset + evenWidth * step] ?? red0
     const green1 = bottom?.[bottomOffset + evenWidth * step + 1] ?? green0
     const blue1 = bottom?.[bottomOffset + evenWidth * step + 2] ?? blue0
-    if (bottom)
-      yPlane[lowerRow + evenWidth] = ((66 * red1 + 129 * green1 + 25 * blue1 + 128) >> 8) + 16
+    if (bottom) yPlane[lowerRow + evenWidth] = luma601(red1, green1, blue1)
     writeChroma(
       uPlane,
       vPlane,
@@ -2583,7 +2587,7 @@ const writeRgbaYuv = (
         const red = rgb & 255
         const green = (rgb >>> 8) & 255
         const blue = rgb >>> 16
-        luma = ((66 * red + 129 * green + 25 * blue + 128) >> 8) + 16
+        luma = luma601(red, green, blue)
         r = linear[red] ?? 0
         g = linear[green] ?? 0
         b = linear[blue] ?? 0
@@ -2892,7 +2896,7 @@ export class LossyWebpEncoder implements ImageEncoder {
       for (let row = 0; row < height; row++) {
         const offset = (first + row) * this.#width
         for (let x = 0; x < this.#width; x++)
-          yBand[offset + x] = ((220 * (data[row * stride + x] ?? 0) + 128) >> 8) + 16
+          yBand[offset + x] = ((56284 * (data[row * stride + x] ?? 0) + 32768) >> 16) + 16
       }
     }
     if (transparent && !this.#alpha) {

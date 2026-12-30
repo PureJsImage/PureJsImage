@@ -140,7 +140,7 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     )
     const image = Image.fromRaw(data, { width, height, format: 'rgb8' })
     expect(sha256(await image.webp({ quality: 80 }).toBuffer())).toBe(
-      '356c1e63228ca418008ce32ee62c1bc6731d9b79b667aeec4970aa2f1b1a0b48',
+      '36749fcf91e1bb88f1528dd56a255b2a5241fe94ab48ee611f5a5a00f43d5350',
     )
   })
 
@@ -148,13 +148,13 @@ describe('WebP encode baselines', { timeout: 30_000 }, () => {
     for (const [source, low, high] of [
       [
         photoPng(),
-        'c40da8e3236a564a8c9869b0d3e36c7a971e2ce15546bcb29ed4f2701045ca17',
-        '1364a5146b8112975e99ea635edcdf6b158d287fb7d376e410198de97f7af8d0',
+        '1d33c3a0d0283e0d7f3c7d06769122faa0ff6f932824e2d75badf913600a175f',
+        'de7846697946d307f101559b1bcb7706e34169fb3a1ad7319fc282356dc0ccaf',
       ],
       [
         logoRgba(),
-        'b9b350b4c339d98e196a9353218e68842ccefd7cea0b0f14f5bb9acbbba0de99',
-        '1ac090483f39c2c4b6ad8fd2f8cfb14abc1abb7308fb92ad012407e59c563366',
+        '4b6060fcebbcce673ca9d83a461c0cec3b42823876d2f69a6fbcc9306533d575',
+        '531f595975e94a17e08a76c8c6e48c9896fc111d90a8179b832c01728a2ce03e',
       ],
     ] as const) {
       const image = await Image.open(source)
