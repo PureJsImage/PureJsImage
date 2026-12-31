@@ -101,7 +101,8 @@ export async function formatFacts(
           exif: false,
           icc: true,
         })
-        if (icc) facts.icc(icc)
+        // The JPEG 2000 reader shows gray samples without their profile.
+        if (icc) facts.icc(icc, facts.model !== 'gray')
       }
   }
 }

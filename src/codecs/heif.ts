@@ -55,7 +55,7 @@ import {
   parseIsobmffMeta,
 } from './isobmff.ts'
 import { itemPictures } from './item-metadata.ts'
-import { nclxChanges } from './nclx-changes.ts'
+import { convertsNclx, nclxChanges } from './nclx-changes.ts'
 
 const HEVC_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
 const GENERIC_HEIF_BRANDS = new Set(['mif1', 'mif3', 'miaf', 'msf1'])
@@ -352,7 +352,7 @@ const colorProperty = (
     type: 'colr',
     colorSpace: colorSpaceName(primaries, transferCharacteristics, matrixCoefficients, fullRange),
     nclx: { primaries, transferCharacteristics, matrixCoefficients, fullRange },
-    ...(primaries === 12 && transferCharacteristics === 13
+    ...(convertsNclx('heif', primaries, transferCharacteristics)
       ? { colorTransform: createDisplayP3Transform() }
       : {}),
   }

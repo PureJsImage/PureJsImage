@@ -230,6 +230,8 @@ it.each(uploadExamples)('$id matches its bytes, pictures and metadata', async (e
       const managed = await sharp(b).raw().toBuffer()
       const ignored = await sharp(b, { ignoreIcc: true }).raw().toBuffer()
       expect(managed.some((v, i) => Math.abs(v - ignored.readUInt8(i)) > 50)).toBe(true)
+      const { changes } = await convert(b, { format: 'webp' }, { describe: true })
+      expect(changes.map((c) => c.code)).toContain('COLOR_CONVERTED')
       break
     }
     case 'print':

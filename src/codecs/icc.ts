@@ -1786,6 +1786,25 @@ const applyRgbIccBlock = (block: PixelBlock, transform: RgbIccTransform): void =
   applyRgbPixels(block.data, channels, block.stride, block.width, block.height, transform)
 }
 
+/**
+ * Whether the conversion of a profile changes a picture. sRGB profiles have many names and round
+ * some levels by one or two. The profiles of other color spaces move some by nine or more.
+ */
+export const profileChangesColors = (profile: Uint8Array, gray: boolean): boolean => {
+  const space = signature(profile, 16)
+  if (space === 'CMYK') return true
+  const parse = space === 'GRAY' ? parseGrayIccAsRgbTransform : parseRgbIccTransform
+  const transform = parse(profile)
+  // All grays, or nine steps of each channel.
+  const colors = Uint8Array.from({ length: gray ? 768 : 2187 }, (_, i) => {
+    const pixel = Math.floor(i / 3)
+    return gray ? pixel : Math.round((Math.floor(pixel / 9 ** (i % 3)) % 9) * 31.875)
+  })
+  const converted = colors.slice()
+  applyRgbIcc(converted, transform)
+  return converted.some((value, i) => Math.abs(value - (colors[i] ?? 0)) > 2)
+}
+
 /** A decoder whose samples are sRGB. */
 abstract class SrgbDecoder implements ImageDecoder {
   readonly width: number

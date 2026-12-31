@@ -1,6 +1,8 @@
 import type { SourceDescription, SourcePicture } from '../convert/types.ts'
 import type { ImageSource } from '../source.ts'
-import { inspectIccProfile } from './icc.ts'
+import { ascii } from './helpers.ts'
+import { inspectIccProfile, profileChangesColors } from './icc.ts'
+import { convertsNclx } from './nclx-changes.ts'
 
 export const maxEntries = 65_536
 export const maxMetadata = 16 * 1024 * 1024
@@ -39,6 +41,8 @@ export class Inventory {
   layers = 0
   model: Color['model']
   profile: string | undefined
+  /** The reader turns the colors of the file into sRGB. A name cannot tell that. */
+  converted = false
   hdr: Color['hdr']
   bits: number | undefined
   mime: string | undefined
@@ -55,17 +59,21 @@ export class Inventory {
     if (picture.role === 'gain-map') this.hdr ??= 'gain-map'
   }
 
-  icc(bytes: Uint8Array) {
+  /** Some readers use a profile only when it is `matching` a gray or color picture. */
+  icc(bytes: Uint8Array, used: boolean | 'matching' = true) {
     this.metadata.add('icc')
     try {
       const name = inspectIccProfile(bytes).description
       if (name) this.profile = name
+      const gray = this.model === 'gray'
+      if (used === 'matching' ? gray === (ascii(bytes, 16, 4) === 'GRAY') : used)
+        this.converted ||= profileChangesColors(bytes, gray)
     } catch {
       this.unchecked.add('ICC profile')
     }
   }
 
-  color(primaries: number, transfer: number) {
+  color(primaries: number, transfer: number, format = '') {
     const gamut =
       primaries === 12
         ? 'Display P3'
@@ -74,7 +82,9 @@ export class Inventory {
           : primaries === 1
             ? 'BT.709'
             : undefined
+    this.converted = convertsNclx(format, primaries, transfer)
     if (transfer === 16 || transfer === 18) {
+      this.converted = !!gamut
       this.hdr = transfer === 16 ? 'pq' : 'hlg'
       if (gamut) this.profile = `${gamut} ${this.hdr.toUpperCase()}`
     } else if (gamut) {

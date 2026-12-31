@@ -6,27 +6,30 @@ const title = 'What is in the photos that people upload to your site?'
 const description =
   'Turn an uploaded photo into two WebP sizes in Node.js. Remove its GPS position, turn it upright, check the new files and refuse jobs that need too much memory.'
 
-const program = `import { writeFile } from 'node:fs/promises'
+const program = `import { mkdir, writeFile } from 'node:fs/promises'
 import { convertMany } from 'purejsimage/convert'
 
+const [, , photo, folder] = process.argv
 const webp = width => ({ format: 'webp', width, metadata: 'none' })
 const sizes = { small: webp(320), large: webp(1600) }
 const maxManagedBytes = 64 * 1024 * 1024
 
 try {
-  const files = await convertMany(process.argv[2], sizes, {
+  const files = await convertMany(photo, sizes, {
     describe: true, verify: true, maxManagedBytes
   })
+  await mkdir(folder)
   const { source, changes } = files.large
   console.log(source.format, source.metadata.join(' '))
   for (const { code, message } of changes) console.log(code, message)
   for (const [name, { bytes, width, height, checks }] of Object.entries(files)) {
     console.log(name, width, height, bytes.length, checks.every(c => c.ok))
-    await writeFile(name + '.webp', bytes)
+    await writeFile(folder + '/' + name + '.webp', bytes)
   }
 } catch (error) {
   if (!error.code) throw error
-  console.log(error.code, error.message)
+  console.error(error.code, error.message)
+  process.exitCode = 1
 }`
 
 const printed = `jpeg exif position
@@ -75,14 +78,14 @@ large 660 300 14500 true`
           </figure>
           <p>The example needs Node.js 22 or newer and PureJsImage 0.34.0 or newer. Run <code>npm install purejsimage</code> in an empty folder. Save the photo there and this code as <code>upload.mjs</code>.</p>
           <RecipeCode id="upload" label="upload.mjs" code={program} />
-          <p>Run <code>node upload.mjs position.jpg</code>. It prints:</p>
+          <p>Run <code>node upload.mjs position.jpg out</code>. It saves <code>small.webp</code> and <code>large.webp</code> in a new folder named <code>out</code> and prints:</p>
           <pre><code>{printed}</code></pre>
           <p>The first line says that the photo had EXIF tags and a position. The library reports that a position exists and leaves out the coordinates. The last two lines give the width, height and bytes of each file. The photo is 660 pixels wide, so the large copy keeps that size.</p>
           <p><code>true</code> means that the finished file was opened again. Its format, size, orientation, tags and colors matched the request and every row could be decoded.</p>
         </section>
         <section id="surprises">
           <h2>Try other files</h2>
-          <p>Run the same program with these samples. Your code can act on the first word of each line.</p>
+          <p>Run the same program with these samples, each with its own folder name. Your code can act on the first word of each line.</p>
           <div class="table-wrap"><table>
             <thead><tr><th scope="col">Upload</th><th scope="col">What the program prints</th></tr></thead>
             <tbody>
@@ -92,6 +95,7 @@ large 660 300 14500 true`
               <tr><td>A text file named <code>note.jpg</code></td><td><code>UNSUPPORTED_FORMAT</code> This looks like text.</td></tr>
             </tbody>
           </table></div>
+          <p>The program refuses the last two. It then prints the reason to stderr, ends with exit code 1 and makes no folder. It also stops when the folder exists, so you cannot take the files of an earlier upload for new ones.</p>
           <p>The <a href="/image-upload-test/">upload test</a> has 20 samples, including a two-page fax, a Photoshop file and a camera raw file. The <a href="/guides/uploads/">upload guide</a> lists the codes and what you can tell the sender.</p>
         </section>
         <section id="memory">

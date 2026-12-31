@@ -1,7 +1,7 @@
 import { type ImageSource, SourceReader } from '../source.ts'
 import { inflateBytes } from '../stream-inflate.ts'
 import { ascii, uint16BigEndian, uint32BigEndian } from './helpers.ts'
-import { MAX_ICC_PROFILE_BYTES } from './icc.ts'
+import { isSrgbGamma, MAX_ICC_PROFILE_BYTES } from './icc.ts'
 import { exifFacts, xmpFacts } from './photo-upload-metadata.ts'
 import { checkTable, type Inventory, maxEntries, view } from './upload-metadata.ts'
 
@@ -16,7 +16,7 @@ function chromaticities(values: number[], gamma: number | undefined) {
           ? 'BT.2020'
           : undefined
   if (gamma === 100000 && gamut) return `Linear ${gamut}`
-  if (gamma === 45455 && gamut) return gamut
+  if (gamma === 45455 && gamut && gamut !== 'sRGB') return gamut
   if (gamma) return `${gamut ? `${gamut} ` : ''}gamma ${gamma / 100000}`
   return gamut
 }
@@ -63,6 +63,7 @@ export async function pngFacts(facts: Inventory, source: ImageSource) {
           MAX_ICC_PROFILE_BYTES,
           'PNG iCCP',
         ),
+        'matching',
       )
     }
     if (type === 'sRGB') srgb = true
@@ -87,7 +88,11 @@ export async function pngFacts(facts: Inventory, source: ImageSource) {
     }
     if (type === 'IEND') {
       if (at < source.size) facts.parts.add('trailing-data')
-      if (!profile) facts.profile = srgb ? 'sRGB' : chromaticities(colors, gamma)
+      if (!profile) {
+        facts.profile = srgb ? 'sRGB' : chromaticities(colors, gamma)
+        // The reader needs gAMA. Without cHRM it takes the usual gamma of 1/2.2 as sRGB.
+        facts.converted = !srgb && !!gamma && (!!colors.length || !isSrgbGamma(gamma / 100000))
+      }
       if (cicp) facts.color(cicp[0] ?? 2, cicp[1] ?? 2)
       return
     }
@@ -169,7 +174,8 @@ export async function gifFacts(facts: Inventory, source: ImageSource) {
         bytes.set(part, at)
         at += part.length
       }
-      facts.icc(bytes)
+      // The reader keeps the palette as it is.
+      facts.icc(bytes, false)
     }
   }
   facts.unchecked.add('GIF blocks')

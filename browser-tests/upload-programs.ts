@@ -181,7 +181,7 @@ export async function checkPrograms(
   format: Settings['format'],
 ) {
   // Four sets of programs each convert the photo again. HEIC to AVIF takes two minutes in WebKit in CI.
-  test.setTimeout(300_000)
+  if (kind === 'heic' && format === 'avif') test.setTimeout(300_000)
   const dir = mkdtempSync(join(consumer, 'case-'))
   const browser = await page.context().newPage()
   try {

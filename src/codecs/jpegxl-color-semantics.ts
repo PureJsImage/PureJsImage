@@ -1,4 +1,16 @@
 import type { PixelColorSemantics } from '../color.ts'
+import type { JpegXlFrameStructure } from './jpegxl-decode.ts'
+
+/** The file states colors other than sRGB without an ICC profile. */
+export const statesOtherColors = (
+  frame: Pick<
+    JpegXlFrameStructure,
+    'chromaticities' | 'colorSemanticsPrimaries' | 'colorSemanticsTransfer'
+  >,
+): boolean =>
+  frame.chromaticities !== undefined ||
+  frame.colorSemanticsPrimaries !== 'srgb' ||
+  frame.colorSemanticsTransfer.kind !== 'srgb'
 
 export const acceptsJpegXlColorSemantics = (semantics: PixelColorSemantics): boolean =>
   (semantics.chromaticities === undefined ||
