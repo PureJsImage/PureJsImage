@@ -1,0 +1,114 @@
+docs-astro/src/data/tasks.ts
+  s_8ccd3553d86d61::t_2c2e581c0461fe 105
+docs-astro/src/data/troubleshooting/deployment.ts
+  s_8ccd3553d86d61::t_2eaf7e469e0ba8 103
+docs-astro/src/pages/guides/astro-image-service.astro
+  s_8ccd3553d86d61::t_26acc70089311c 57,63-64
+  s_8ccd3553d86d61::t_fd87ab093f1125 63-64
+docs-astro/src/pages/guides/cloudflare-pdf-page.astro
+  s_8ccd3553d86d61::t_bbfff564acdf24 55
+docs-astro/src/pages/guides/image-endpoints.astro
+  s_8ccd3553d86d61::t_7aff6d70d0671e 52,65
+  s_8ccd3553d86d61::t_c00919c5f675d5 65
+docs-astro/src/pages/guides/migrate-from-sharp.astro
+  s_8ccd3553d86d61::t_a553638fe3430b 54
+docs-astro/src/pages/guides/nifra.astro
+  s_8ccd3553d86d61::t_879fd2aec04af9 47,49
+docs-astro/src/pages/guides/react-image-upload.astro
+  s_8ccd3553d86d61::t_810eb595d15f52 46
+docs-astro/src/pages/guides/upgrade-from-0-17.astro
+  s_8ccd3553d86d61::t_3122eca41f21ec 35,60,71,84-85,87,89,92,103,108-109,117,129,135,138
+  s_8ccd3553d86d61::t_d9711dbe790cf6 92,117,138
+docs-astro/src/pages/guides/webpack-jpeg-budget.astro
+  s_8ccd3553d86d61::t_0d89ae03b42680 54
+docs/cloudflare-pdf-page.md
+  s_8ccd3553d86d61::t_41b06cc5cca584 11
+docs/developer-adoption.md
+  s_8ccd3553d86d61::t_b30ac7d5bb553c 179
+docs/isolates.md
+  s_8ccd3553d86d61::t_c34cc1d8ef0c32 259,261-265
+examples/astro-image-service/package.json
+  s_8ccd3553d86d61::t_4b7832131ab881 14
+examples/bun-attachment/README.md
+  s_8ccd3553d86d61::t_49e95edf97d88a 40
+  s_8ccd3553d86d61::t_719cff672cafd0 40
+examples/bun-attachment/package-lock.json
+  s_8ccd3553d86d61::t_02c873fc76d11a 9,13-15
+examples/bun-attachment/package.json
+  s_8ccd3553d86d61::t_0c6985b3d867ec 6
+examples/cloudflare-dynamic-worker/package-lock.json
+  s_8ccd3553d86d61::t_adff3b8bf574e9 13,1370-1372
+examples/cloudflare-dynamic-worker/package.json
+  s_8ccd3553d86d61::t_ba5eb519b2714d 16
+examples/cloudflare-pdf-page/README.md
+  s_8ccd3553d86d61::t_b8ae548fba4f35 3
+examples/cloudflare-pdf-page/package.json
+  s_8ccd3553d86d61::t_96d441e13f75be 16
+examples/image-endpoints/README.md
+  s_8ccd3553d86d61::t_cb7f2b56cabbce 19
+examples/image-endpoints/package.json
+  s_8ccd3553d86d61::t_f5192b5545bb1f 17
+examples/image-js/README.md
+  s_8ccd3553d86d61::t_739f256d4424bc 3
+examples/image-js/package-lock.json
+  s_8ccd3553d86d61::t_57be491dfe1749 11,466-468
+examples/image-js/package.json
+  s_8ccd3553d86d61::t_5d95957003f03e 11
+examples/jimp-webp/README.md
+  s_8ccd3553d86d61::t_c638805751c237 28
+examples/jimp-webp/package.json
+  s_8ccd3553d86d61::t_f37b751c8b0eab 14
+examples/migrations/playground/README.md
+  s_8ccd3553d86d61::t_65b9d61ac30837 12
+examples/migrations/playground/index.html
+  s_8ccd3553d86d61::t_bffd8df6f7f7e2 25
+examples/migrations/playground/package.json
+  s_8ccd3553d86d61::t_628a6d7146f09d 10
+examples/nifra/README.md
+  s_8ccd3553d86d61::t_9bf7ac30545daa 4
+examples/nifra/package.json
+  s_8ccd3553d86d61::t_a3cf84efe17f38 13
+examples/node-red/README.md
+  s_8ccd3553d86d61::t_83675dd9597d9c 5,10
+examples/node-red/flow.json
+  s_8ccd3553d86d61::t_fd095be459c05b 7
+examples/node-red/package.json
+  s_8ccd3553d86d61::t_ba6e9055e8a542 13
+examples/react-upload/README.md
+  s_8ccd3553d86d61::t_a5cf193bd6c52a 16
+examples/react-upload/package.json
+  s_8ccd3553d86d61::t_072982cbb3120c 12
+examples/tess-light-curve/package.json
+  s_8ccd3553d86d61::t_ac8da344be24fe 11
+examples/webpack-jpeg-budget/README.md
+  s_8ccd3553d86d61::t_fe1720145e380c 21
+examples/webpack-jpeg-budget/jpeg-budget.ts
+  s_8ccd3553d86d61::t_7ce8fa4ed70f2d 30
+examples/webpack-jpeg-budget/package.json
+  s_8ccd3553d86d61::t_63a7860c7cb78d 12
+examples/worker-upgrade/README.md
+  s_8ccd3553d86d61::t_21aa796527b862 4,30,34,36-38,85,109,112,140-142
+  s_8ccd3553d86d61::t_5cb4cbdb412986 30,34,36-38,112
+examples/worker-upgrade/checkout/check.ts
+  s_8ccd3553d86d61::t_f46a8584209a19 77,80
+  s_8ccd3553d86d61::t_097fa08520c1cd 77,80
+examples/worker-upgrade/package.json
+  s_8ccd3553d86d61::t_cd955375c59dc2 9,17
+  s_8ccd3553d86d61::t_7d3240519104b7 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca8f3bb7a08c95595c8cb81493b6a04825e345c3",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
