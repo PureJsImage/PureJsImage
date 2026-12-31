@@ -54,6 +54,22 @@ programs instead.
 Every run checks generated files, types, style and the built website. An edit in `src/` or `tests/`
 runs its tests on Node.js 22 and 24 too.
 
+CodeQL scans everything on main and in the nightly run. For a pull request it leaves out `tests/`,
+`browser-tests/` and `benchmark/` when the pull request changes nothing in that folder.
+
+## Keep the tests fast
+
+GitHub runs 20 of our jobs at the same time. The other jobs wait, so each extra minute of tests
+delays every pull request.
+
+- Test in Vitest what does not depend on the browser. A browser test runs three times.
+- Declare browser tests in a `.pw.ts` file. The recorder does not see tests that a helper file
+  declares. It then misses their time and what they read.
+- Do not run `npm` or `git` in a browser test. The recorder cannot follow these programs, so the
+  test runs on every change. Link or copy the files that the test needs from `.tmp/package`.
+- Look for the entry `/` in the `reads` of `.ci/store.json`. It marks a test that runs on every
+  change.
+
 ## Checks that run once a week
 
 Two workflows never run for a pull request. Start them by hand under **Actions** when a change

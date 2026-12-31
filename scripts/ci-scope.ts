@@ -1,7 +1,14 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { jobs } from './ci-jobs.ts'
 import { canReuseChecks } from './ci-reuse.ts'
-import { changedScripts, changes, globalChange, otherChecks, select } from './ci-select.ts'
+import {
+  changedScripts,
+  changes,
+  globalChange,
+  otherChecks,
+  select,
+  unchangedFolders,
+} from './ci-select.ts'
 import { currentTests, decode, git, inventory, type Store } from './ci-store.ts'
 
 function plan() {
@@ -46,6 +53,10 @@ function plan() {
   }
   const codeFile = sources.find((path) => /\.(?:[cm]?[jt]sx?|astro)$|\/codeql\.yml$/u.test(path))
   const { reasons, skipped, ...flags } = other
+  // A pull request reports only alerts in its own lines. So leave out tests and benchmarks that it
+  // does not change. Main and the nightly run scan everything.
+  const unchanged =
+    process.env.GITHUB_EVENT_NAME === 'pull_request' ? unchangedFolders(sources) : []
   if (codeFile) reasons.set('CodeQL', codeFile)
   else skipped.push('CodeQL')
   const markdownName = (s: string) => s.replaceAll(/[<>&`\r\n]/gu, '_')
@@ -70,6 +81,7 @@ function plan() {
     browser,
     selected,
     codeql: Boolean(codeFile),
+    codeqlIgnore: unchanged,
     full: Boolean(full),
     ...flags,
   }

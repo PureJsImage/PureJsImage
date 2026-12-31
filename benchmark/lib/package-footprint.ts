@@ -1,4 +1,5 @@
-import { lstat, readFile, readdir } from 'node:fs/promises'
+import { lstat, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, parse } from 'node:path'
 import { stagePackage } from '../../scripts/stage-package.ts'
 import type { EngineMetadata, PackageFootprint } from '../types.ts'
@@ -65,12 +66,18 @@ const directoryBytes = async (path: string): Promise<number> => {
 }
 
 const workspaceFootprint = async (): Promise<PackageFootprint> => {
-  const directory = await stagePackage()
-  const description = await readPackageDescription(join(directory, 'package.json'))
-  return {
-    bytes: await directoryBytes(directory),
-    packages: [`${description.name}@${description.version}`],
-    productionPackageCount: 1,
+  // Another check can read the shared folder at the same time.
+  const directory = await mkdtemp(join(tmpdir(), 'purejsimage-footprint-'))
+  try {
+    await stagePackage(directory)
+    const description = await readPackageDescription(join(directory, 'package.json'))
+    return {
+      bytes: await directoryBytes(directory),
+      packages: [`${description.name}@${description.version}`],
+      productionPackageCount: 1,
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
   }
 }
 

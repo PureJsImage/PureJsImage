@@ -45,6 +45,7 @@ jobs:
       full: ${{ steps.plan.outputs.full }}
       reused: ${{ steps.plan.outputs.reused }}
       codeql: ${{ steps.plan.outputs.codeql }}
+      codeqlIgnore: ${{ steps.plan.outputs.codeqlIgnore }}
       pack: ${{ steps.plan.outputs.pack }}
       integrations: ${{ steps.plan.outputs.integrations }}
       formats: ${{ steps.plan.outputs.formats }}
@@ -72,128 +73,8 @@ jobs:
           GH_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.token || '' }}
         run: node scripts/ci-scope.ts
 
-  check:
-    needs: changes
-    name: Clean checkout Node ${{ matrix.node-version }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ${{ fromJSON(needs.changes.outputs.pack == 'true' && needs.changes.outputs.reused != 'true' && '[26,22,24]' || '[26]') }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        if: matrix.node-version == 26
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - uses: actions/setup-node@v7
-        if: matrix.node-version != 26
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-      - run: npm ci --workspaces=false
-      # The contract checks the generated tables, workflow and documentation.
-      # Other test files run in the timed jobs below.
-      - name: Check generated files, types, style and docs
-        if: matrix.node-version == 26
-        env:
-          PJI_FILES: '["tests/project-contract.test.ts"]'
-        run: npm run check
-      - name: Exercise the built measurement demos in Chrome
-        if: matrix.node-version == 26 && needs.changes.outputs.site == 'true' && needs.changes.outputs.reused != 'true'
-        env:
-          PUREJSIMAGE_SITE_CHROME: '1'
-        run: npm run test:measurement-site -- --project=chromium --grep @smoke
-      # The upstream repository ID survives an owner change and excludes forks.
-      - name: Add IndexNow verification key
-        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
-        env:
-          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-        run: npm run indexnow:prepare
-
-      - name: Upload validated documentation
-        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          include-hidden-files: true
-          path: benchmark/.tmp/docs-site
-
-      - name: Verify the package on older Node versions
-        if: matrix.node-version != 26
-        run: npm run build && npm run package:types && npm test -- tests/project-contract.test.ts
-      - name: Verify the published TIFF to image-js example
-        if: matrix.node-version == 24
-        run: |
-          npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
-          npm test --prefix examples/image-js
-
-      - name: Verify the Dynamic Worker example and bare isolates
-        if: matrix.node-version == 26
-        run: |
-          npm ci --prefix examples/cloudflare-dynamic-worker --ignore-scripts --no-audit --no-fund
-          npm run typecheck --prefix examples/cloudflare-dynamic-worker
-          npm test --prefix examples/cloudflare-dynamic-worker
-          npm test --prefix examples/cloudflare-dynamic-worker -- --checkout
-          npx tsc -p benchmark/isolates
-          node --experimental-vm-modules benchmark/isolates/bare.mts
-
-  tests:
-    needs: changes
-    if: needs.changes.outputs.node != '[]'
-    runs-on: ubuntu-latest
-    name: Node ${{ matrix.version }} / ${{ matrix.shard }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.node) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.version }}
-          cache: npm
-      - run: npm ci --workspaces=false
-      - run: npm run build
-      - run: npm run test:all -- --maxWorkers=3
-        env:
-          PJI_FILES: ${{ toJSON(matrix.files) }}
-          PJI_RECORD: ${{ env.RECORD == 'true' && matrix.version == 26 && '.ci/reads' || '' }}
-      - uses: actions/upload-artifact@v7
-        if: env.RECORD == 'true' && matrix.version == 26
-        with:
-          name: reads-node-${{ matrix.shard }}
-          path: .ci/reads
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
-  # Keep the host frameworks out of the core and corpus jobs.
-  integrations:
-    name: Integration packages and clean consumers
-    needs: changes
-    if: needs.changes.outputs.integrations == 'true' && needs.changes.outputs.reused != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Check Google Chrome for Uppy and the Node-RED editor
-        run: node scripts/ci-chrome.ts
-      - run: npm run integrations:check
-
+  # The free plan runs 20 jobs at the same time and starts them roughly in this order. Keep the
+  # longest ones first, so that no long job waits for a short one.
   codeql:
     needs: changes
     if: needs.changes.outputs.codeql == 'true' && github.ref_type != 'tag'
@@ -201,58 +82,8 @@ jobs:
       contents: read
       security-events: write
     uses: ./.github/workflows/codeql.yml
-
-  imazen:
-    needs: changes
-    if: (github.event_name != 'push' || github.ref_type == 'tag') && (needs.changes.outputs.formats != '[]' || needs.changes.outputs.wasmFormats != '[]')
-    uses: ./.github/workflows/imazen-corpus.yml
     with:
-      formats: ${{ needs.changes.outputs.formats }}
-      wasm-formats: ${{ needs.changes.outputs.wasmFormats }}
-
-  jpegxl:
-    needs: changes
-    if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.smoke == 'true'
-    uses: ./.github/workflows/jpegxl-corpus.yml
-
-  benchmark-lane-types:
-    needs: changes
-    if: needs.changes.outputs.lanes == 'true' && needs.changes.outputs.reused != 'true'
-    concurrency:
-      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-lanes
-      cancel-in-progress: true
-    name: Benchmark lane types
-    runs-on: ubuntu-latest
-    # The viewer and scientific competitor harnesses import packages that only their pinned lane
-    # installs provide, so the root `npm run typecheck` skips those files.
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            benchmark/competitors-js/package-lock.json
-            benchmark/viewers/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci --workspaces=false
-
-      - name: Install pinned benchmark lanes
-        run: |
-          npm ci --prefix benchmark/competitors-js --ignore-scripts --no-fund --no-audit
-          npm ci --prefix benchmark/viewers --ignore-scripts --no-fund --no-audit
-
-      - name: Type-check benchmark lanes
-        run: npm run typecheck:lanes
+      ignore: ${{ needs.changes.outputs.codeqlIgnore }}
 
   browser:
     needs: changes
@@ -362,6 +193,180 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Keep the host frameworks out of the core and corpus jobs.
+  integrations:
+    name: Integration packages and clean consumers
+    needs: changes
+    if: needs.changes.outputs.integrations == 'true' && needs.changes.outputs.reused != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check Google Chrome for Uppy and the Node-RED editor
+        run: node scripts/ci-chrome.ts
+      - run: npm run integrations:check
+
+  check:
+    needs: changes
+    name: Clean checkout Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON(needs.changes.outputs.pack == 'true' && needs.changes.outputs.reused != 'true' && '[26,22,24]' || '[26]') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: matrix.node-version == 26
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-node@v7
+        if: matrix.node-version != 26
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci --workspaces=false
+      # The contract checks the generated tables, workflow and documentation.
+      # Other test files run in the timed jobs below.
+      - name: Check generated files, types, style and docs
+        if: matrix.node-version == 26
+        env:
+          PJI_FILES: '["tests/project-contract.test.ts"]'
+        run: npm run check
+      - name: Exercise the built measurement demos in Chrome
+        if: matrix.node-version == 26 && needs.changes.outputs.site == 'true' && needs.changes.outputs.reused != 'true'
+        env:
+          PUREJSIMAGE_SITE_CHROME: '1'
+        run: npm run test:measurement-site -- --project=chromium --grep @smoke
+      # The upstream repository ID survives an owner change and excludes forks.
+      - name: Add IndexNow verification key
+        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: npm run indexnow:prepare
+
+      - name: Upload validated documentation
+        if: matrix.node-version == 26 && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1325931495'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          include-hidden-files: true
+          path: benchmark/.tmp/docs-site
+
+      - name: Verify the package on older Node versions
+        if: matrix.node-version != 26
+        run: npm run build && npm run package:types && npm test -- tests/project-contract.test.ts
+      - name: Verify the published TIFF to image-js example
+        if: matrix.node-version == 24
+        run: |
+          npm ci --prefix examples/image-js --ignore-scripts --no-audit --no-fund
+          npm test --prefix examples/image-js
+
+      - name: Verify the Dynamic Worker example and bare isolates
+        if: matrix.node-version == 26
+        run: |
+          npm ci --prefix examples/cloudflare-dynamic-worker --ignore-scripts --no-audit --no-fund
+          npm run typecheck --prefix examples/cloudflare-dynamic-worker
+          npm test --prefix examples/cloudflare-dynamic-worker
+          npm test --prefix examples/cloudflare-dynamic-worker -- --checkout
+          npx tsc -p benchmark/isolates
+          node --experimental-vm-modules benchmark/isolates/bare.mts
+
+  imazen:
+    needs: changes
+    if: (github.event_name != 'push' || github.ref_type == 'tag') && (needs.changes.outputs.formats != '[]' || needs.changes.outputs.wasmFormats != '[]')
+    uses: ./.github/workflows/imazen-corpus.yml
+    with:
+      formats: ${{ needs.changes.outputs.formats }}
+      wasm-formats: ${{ needs.changes.outputs.wasmFormats }}
+
+  tests:
+    needs: changes
+    if: needs.changes.outputs.node != '[]'
+    runs-on: ubuntu-latest
+    name: Node ${{ matrix.version }} / ${{ matrix.shard }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.node) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.version }}
+          cache: npm
+      - run: npm ci --workspaces=false
+      - run: npm run build
+      - run: npm run test:all -- --maxWorkers=3
+        env:
+          PJI_FILES: ${{ toJSON(matrix.files) }}
+          PJI_RECORD: ${{ env.RECORD == 'true' && matrix.version == 26 && '.ci/reads' || '' }}
+      - uses: actions/upload-artifact@v7
+        if: env.RECORD == 'true' && matrix.version == 26
+        with:
+          name: reads-node-${{ matrix.shard }}
+          path: .ci/reads
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  jpegxl:
+    needs: changes
+    if: (github.event_name != 'push' || github.ref_type == 'tag') && needs.changes.outputs.smoke == 'true'
+    uses: ./.github/workflows/jpegxl-corpus.yml
+
+  benchmark-lane-types:
+    needs: changes
+    if: needs.changes.outputs.lanes == 'true' && needs.changes.outputs.reused != 'true'
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-lanes
+      cancel-in-progress: true
+    name: Benchmark lane types
+    runs-on: ubuntu-latest
+    # The viewer and scientific competitor harnesses import packages that only their pinned lane
+    # installs provide, so the root `npm run typecheck` skips those files.
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            benchmark/competitors-js/package-lock.json
+            benchmark/viewers/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --workspaces=false
+
+      - name: Install pinned benchmark lanes
+        run: |
+          npm ci --prefix benchmark/competitors-js --ignore-scripts --no-fund --no-audit
+          npm ci --prefix benchmark/viewers --ignore-scripts --no-fund --no-audit
+
+      - name: Type-check benchmark lanes
+        run: npm run typecheck:lanes
 
   # Keep the older list if anything failed. Then the next run compares with an older commit.
   store:

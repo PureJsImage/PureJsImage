@@ -20,7 +20,8 @@ function pathOf(value: unknown) {
 }
 
 // Tests give these programs the files to look at. Any other program may read the whole checkout.
-const viewers = /^(?:magick|python3|uv|chrome|firefox|pw_run\.sh)$/u
+// Playwright starts ldconfig when WebKit runs for the first time on a machine.
+const viewers = /^(?:magick|python3|uv|chrome|firefox|pw_run\.sh|ldconfig|pdftoppm|tesseract)$/u
 
 // Each process owns two files. The log keeps every read, even when the process is killed.
 export function startRecording(

@@ -154,3 +154,5 @@ if (corpus)
         expect(result.io).toMatchObject({ shardIndexReads: 1, shardPayloadRanges: 1 })
       }
     })
+// Without a test here, CI cannot record this file and starts three browsers for it on every change.
+else test.skip('reads pinned cloud stores with PUREJSIMAGE_CORPUS', () => {})

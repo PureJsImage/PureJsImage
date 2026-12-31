@@ -284,7 +284,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run size:check && npm run package-metrics:check && npm run documentation:check && npm run docs:build && npm run docs:examples && npm run typecheck && npm run package:types && npm run profile:example:check && npm run platform:example:check && npm run browser:check && npm run lint && npm run format:check && npm test",
+    "check": "npm run capabilities:check && npm run scientific:reader-catalog:check && npm run bench:geo:check && npm run comparison:check && npm run analysis:api:check && npm run package-metrics:check && npm run documentation:check && npm run build && npm run docs:build && node scripts/run-together.ts \"npm run package:types\" \"npm run docs:examples\" \"npm run size:measure\" \"npm run typecheck\" \"npm run lint\" \"npm run browser:check\" \"npm run format:check\" \"npm run profile:example:check\" \"npm run platform:example:check\" && npm test",
     "check:full": "npm run check && npm run test:slow",
     "release:prepare": "node scripts/prepare-release.ts",
     "release:status": "npm run build && npm run integrations:pack && node scripts/release-packages.ts",
@@ -345,7 +345,8 @@
     "dicom:dictionary:generate": "node scripts/dicom/generate-dictionary.ts",
     "dicom:dictionary:check": "node scripts/dicom/generate-dictionary.ts --check",
     "size": "npm run build && node scripts/measure-bundle-size.ts && npm run package-metrics:generate && node scripts/measure-bundle-size.ts && npm run package-metrics:generate",
-    "size:check": "npm run build && node scripts/measure-bundle-size.ts --check",
+    "size:check": "npm run build && npm run size:measure",
+    "size:measure": "node scripts/measure-bundle-size.ts --check",
     "test": "vitest run --project fast",
     "test:slow": "vitest run --project slow",
     "bench:tests": "node scripts/bench-tests.ts",

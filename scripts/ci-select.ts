@@ -132,6 +132,12 @@ function programs(...names: string[]) {
   return [...imports(files), ...names.map((name) => `package.json#${name}`)]
 }
 
+/** Folders of tests and benchmarks without any of these paths. */
+export const unchangedFolders = (paths: string[]) =>
+  ['tests', 'browser-tests', 'benchmark'].filter(
+    (folder) => !paths.some((path) => path.startsWith(`${folder}/`)),
+  )
+
 // The checks below do not run in Vitest or Playwright, so nothing records them. Their inputs come
 // from their imports and from the files that they name.
 export const formats = ['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic']

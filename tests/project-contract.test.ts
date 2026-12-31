@@ -317,7 +317,7 @@ describe('package contract', () => {
   })
 
   it('keeps bundle and deployment size reporting in the full check gate', () => {
-    expect(packageJson.scripts.check).toContain('npm run size:check')
+    expect(packageJson.scripts.check).toContain('npm run size:measure')
     expect(packageJson.scripts.check).toContain('npm run package-metrics:check')
     expect(packageJson.scripts.check).toContain('npm run documentation:check')
     expect(packageJson.scripts['documentation:write']).toContain(
@@ -491,10 +491,10 @@ describe('package contract', () => {
     expect(workflow).toContain(`ref: ${corpusCommit}`)
     expect(workflow).toContain('--baseline benchmark/results')
     expect(workflow).toContain('npm run corpus:imazen:wasm --')
-    expect(workflow).toContain(`--format "\${{ matrix.format }}"`)
-    expect(workflow).toContain(`--variant "\${{ matrix.variant }}"`)
-    expect(workflow).toContain('          - scalar')
-    expect(workflow).toContain('          - simd')
+    expect(workflow.match(/for format in \$FORMATS; do/gu)).toHaveLength(2)
+    expect(workflow).toContain('for variant in scalar simd; do')
+    // A failed format does not stop the others, but it fails the job.
+    expect(workflow.match(/then echo "::error::Failed:\$failed"; exit 1; fi/gu)).toHaveLength(2)
     expect(workflow).toContain('if: always()')
     expect(wasmFormats).toEqual(['jpeg', 'png', 'webp'])
     expect(formats).toEqual(['jpeg', 'png', 'webp', 'tiff', 'gif', 'bmp', 'heic'])
