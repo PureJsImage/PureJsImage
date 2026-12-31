@@ -160,24 +160,23 @@ for (const file of Object.values(retry)) {
   assert.equal(file.source.kind, 'animation')
   assert.ok(file.checks.some(check => check.name === 'decodes' && check.ok))
 }`,
-    true,
   )
   const [ordinary, stream, fast] = guidePrograms(
     'image-memory',
     readFileSync(join(root, 'docs/image-memory.md'), 'utf8'),
   )
   if (!ordinary || !stream || !fast) throw new Error('Missing memory guide example')
-  const streamed = run(stream.name, stream.code, true)
+  const streamed = run(stream.name, stream.code)
   if (streamed.stdout.trim() !== '800 533') throw new Error(streamed.stdout)
-  const baseline = run(ordinary.name, ordinary.code, true)
-  const accelerated = run(fast.name, fast.code, true)
+  const baseline = run(ordinary.name, ordinary.code)
+  const accelerated = run(fast.name, fast.code)
   const jpeg = readFileSync(join(baseline.cwd, 'ordinary.jpg'))
   if (!jpeg.equals(readFileSync(join(accelerated.cwd, 'fast.jpg'))))
     throw new Error('Unexpected accelerated JPEG bytes')
   const svg = guidePrograms('convert', readFileSync(join(root, 'docs/convert.md'), 'utf8')).find(
     (program) => program.code.includes('rasterizeSvg'),
   )
-  if (!svg || run(svg.name, svg.code, true).stdout.trim() !== '8')
+  if (!svg || run(svg.name, svg.code).stdout.trim() !== '8')
     throw new Error('Expected an 8 pixel wide rasterized SVG')
   inputs.delete('geyser.jpg')
   inputs.delete('retry.gif')
@@ -187,7 +186,7 @@ for (const file of Object.values(retry)) {
   )
   if (!picture) throw new Error('Missing frame example')
   inputs.set('logo.png', readFileSync(join(root, 'tests/fixtures/apng/valid/rgba_8bit.png')))
-  const still = run(picture.name, picture.code, true)
+  const still = run(picture.name, picture.code)
   inputs.delete('logo.png')
   if (still.stdout.trim() !== '4 4') throw new Error(`Unexpected frame size: ${still.stdout}`)
   if (uploadResult.stdout.trim() !== 'thumb 320 213 true\ncard 800 533 true\npage 1600 1067 true')
