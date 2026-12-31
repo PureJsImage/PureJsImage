@@ -1,0 +1,61 @@
+README.md
+  s_8ccd3553d86d61::t_128cfbc2df61a4 356-357,371
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_3fe6ef9f06f2a6 190,1518-1519,1624,1627,1630,1639,1642,1645,1744,1748,1755,1764,1768,1775,1784,1788-1790,1795,1819,1823-1825,1830,1839,1843-1844,1850,1859,1862,1865,1874,1878,1885,1999,2002,2005,2215,2920,3274,3280,4099,4102,4105,4114,4120,4135,4174,4180,4225,4234,4237,4240,4249,4252,4255,4279,4282,4285,4355,4358,4361,4387,4390,4393,4433,4436,4439
+browser-tests/upload-programs.ts
+  s_8ccd3553d86d61::t_f105c750946511 184
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_a85474bfa708f4 226-228,231-233,236-238,241-242,251
+docs-astro/src/data/lamp-answers.json
+  s_8ccd3553d86d61::t_d3fca75d5af43b 2
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_efb95ea218e4a5 190,1518-1519,1624,1627,1630,1639,1642,1645,1744,1748,1755,1764,1768,1775,1784,1788-1790,1795,1819,1823-1825,1830,1839,1843-1844,1850,1859,1862,1865,1874,1878,1885,1999,2002,2005,2215,2920,3274,3280,4099,4102,4105,4114,4120,4135,4174,4180,4225,4234,4237,4240,4249,4252,4255,4279,4282,4285,4355,4358,4361,4387,4390,4393,4433,4436,4439
+docs-astro/src/pages/blog/purejsimage-0-34.astro
+  s_8ccd3553d86d61::t_7e9de09b67be47 9,12,18,21,27,31-32,81,88,98
+docs/performance-and-size.md
+  s_8ccd3553d86d61::t_171c1c9820cb12 71-72,74,90-91,93
+src/codecs/avif-metadata.ts
+  s_8ccd3553d86d61::t_b97a61e6775fd9 44,1368-1371
+src/codecs/chunk-metadata.ts
+  s_8ccd3553d86d61::t_efef77ace8e151 4,19,66,91-95,177-178
+src/codecs/document-metadata.ts
+  s_8ccd3553d86d61::t_beededdf638e56 6,31,155,167-170
+src/codecs/heif.ts
+  s_8ccd3553d86d61::t_d55c3e37420eab 58,355
+src/codecs/icc.ts
+  s_8ccd3553d86d61::t_773547d4b10cc3 1789-1807
+src/codecs/jpegxl-codec-decoder.ts
+  s_8ccd3553d86d61::t_5d9f2296c4112a 18,118
+src/codecs/jpegxl-color-semantics.ts
+  s_8ccd3553d86d61::t_086bb71cf39e5e 2-13
+src/codecs/nclx-changes.ts
+  s_8ccd3553d86d61::t_38c3f7a7c9ef2e 12-19
+src/codecs/upload-formats.ts
+  s_8ccd3553d86d61::t_f982ac13b22719 104-105
+src/codecs/upload-metadata.ts
+  s_8ccd3553d86d61::t_e6b1c9c93a6686 3-5,44-45,62-63,68-70,76,85,87
+src/convert/describe.ts
+  s_8ccd3553d86d61::t_58e77f5bc60226 105,112,133,170,442,446,449
+tests/color-report.test.ts
+  s_8ccd3553d86d61::t_869f8138df33ff 1-146
+tests/heif.test.ts
+  s_8ccd3553d86d61::t_223567bf8044b7 19,2247-2263
+tests/upload-examples.test.ts
+  s_8ccd3553d86d61::t_d650020fc3beec 233-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "615a345fc1c235d28e0ca34424c8345e20628895",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
