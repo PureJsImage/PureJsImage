@@ -1,0 +1,19 @@
+scripts/check-docs-examples.ts
+  s_8ccd3553d86d61::t_d368d8f95cc32e 169,171-172,179,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf0e1524fee03acc4868482f5ab0b7389658aca9",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
