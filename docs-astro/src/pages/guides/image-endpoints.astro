@@ -49,7 +49,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
 
         <section id="run">
           <h2>Run a local thumbnail server</h2>
-          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.32.0 and three local servers. These commands start Express.</p>
+          <p>Use Node.js 24 and Git in a new folder. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-endpoints">example project</a> includes PureJsImage 0.34.0 and three local servers. These commands start Express.</p>
           <RecipeCode id="endpoint-setup" label="Terminal 1" code={setup} />
           <p>All three servers use port 3000. Stop the first one before trying another.</p>
           <div class="table-wrap"><table>
@@ -62,7 +62,7 @@ curl -fsS -H 'Content-Type: image/jpeg' --data-binary @photo.jpg \\
           </table></div>
           <p>In a second terminal, download the <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a> and send it to the local server. Use an empty directory so you can safely write both files.</p>
           <RecipeCode id="endpoint-upload" label="Terminal 2" code={upload} />
-          <p>Open <code>thumb.jpg</code>. The 1400 × 864 sample produced the same 320 × 197 JPEG of 16,684 bytes in all three local tests. We tested Express 5.3.0, Next.js 16.5.1 and Wrangler 4.173.1. We did not deploy to Vercel or Cloudflare.</p>
+          <p>Open <code>thumb.jpg</code>. The 1400 × 864 sample produced the same 320 × 197 JPEG of 16,810 bytes in all three local tests. We tested Express 5.3.0, Next.js 16.5.1 and Wrangler 4.173.1. We did not deploy to Vercel or Cloudflare.</p>
           <p>In a browser, pass the file directly as the <code>fetch</code> body. A <code>FormData</code> wrapper sends a multipart request, which this route rejects. See the <a href="/guides/react-image-upload/">React upload guide</a> to prepare the file on the client.</p>
         </section>
 
