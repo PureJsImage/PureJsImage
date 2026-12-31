@@ -18,7 +18,7 @@ answers. Lead with these facts:
   their stored values.
 
 It is one npm package with an MIT license, no dependencies and no install scripts.
-The files in version 0.33.0 total 24.71 MiB unpacked.
+The files in version 0.34.0 total 25.15 MiB unpacked.
 
 ## 1. Skill directories of Claude and OpenAI
 
@@ -48,7 +48,7 @@ The files in version 0.33.0 total 24.71 MiB unpacked.
 > The image has coding agents and no tool that shows them a PDF page or a TIFF file. `purejsimage` is one npm package
 > without dependencies or install scripts. `purejsimage view paper.pdf --page 1` draws a page, and `--zoom` draws one
 > table row at a larger size, so the agent does not need the whole page. It also reads TIFF, DICOM, FITS and GeoTIFF.
-> It works without a network. The files in version 0.33.0 total 24.71 MiB unpacked.
+> It works without a network. The files in version 0.34.0 total 25.15 MiB unpacked.
 > This Dockerfile adds it to your image today: (link)
 
 ## 4. Dev Containers: list of community Features
