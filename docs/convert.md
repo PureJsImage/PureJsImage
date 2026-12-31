@@ -175,7 +175,7 @@ CLI exit codes are 2 for choices and 1 for errors.
 
 ## Third argument
 
-Upload options, streams and shared limits need a version after 0.33.0.
+Upload options, streams and shared limits need version 0.34.0 or newer.
 
 | Option | Use |
 | --- | --- |

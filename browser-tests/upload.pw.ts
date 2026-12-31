@@ -222,8 +222,13 @@ test('small and large screens keep the controls, comparisons and code in view', 
     }, theme)
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
-      await page.evaluate(() => window.scrollTo(0, 0))
-      await expect(page.locator('[data-id=sideways] img').first()).toBeInViewport()
+      // WebKit scrolls to the focused example a moment later, so scroll up until it stays.
+      await expect(async () => {
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await expect(page.locator('[data-id=sideways] img').first()).toBeInViewport({
+          timeout: 1000,
+        })
+      }).toPass({ timeout: 30000 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
       await page.locator('[data-id=position]').press('Enter')
       await expect(page.locator('#heading')).toBeFocused()

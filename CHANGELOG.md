@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-30
+
 ### Uploads
 
 - Use `background: 'transparent'` with `fit: 'contain'` to pad a logo without filling its clear parts.
@@ -3852,4 +3854,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.31.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.30.0...v0.31.0
 [0.32.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.31.0...v0.32.0
 [0.33.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.32.0...v0.33.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.33.0...HEAD
+[0.34.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.33.0...v0.34.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.34.0...HEAD

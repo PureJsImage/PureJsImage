@@ -180,6 +180,8 @@ export async function checkPrograms(
   kind: 'jpeg' | 'heic' | 'svg' | 'cut',
   format: Settings['format'],
 ) {
+  // Four sets of programs each convert the photo again. HEIC to AVIF takes two minutes in WebKit in CI.
+  if (kind === 'heic' && format === 'avif') test.setTimeout(300_000)
   const dir = mkdtempSync(join(consumer, 'case-'))
   const browser = await page.context().newPage()
   try {

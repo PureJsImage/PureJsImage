@@ -41,6 +41,7 @@ import {
   parseIsobmffMeta,
   parseIsobmffSampleTable,
 } from './isobmff.ts'
+import { convertsNclx } from './nclx-changes.ts'
 
 const ALPHA_AUXILIARY_TYPES = new Set([
   'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha',
@@ -1364,24 +1365,10 @@ const inspectGainMap = async (
   return candidates[0]
 }
 
-export const nclxSrgbTransform = (color: NclxColor | undefined): RgbIccTransform | undefined => {
-  if (
-    !color ||
-    isHdrTransfer(color.transferCharacteristics) ||
-    color.primaries === 2 ||
-    color.transferCharacteristics === 2 ||
-    (color.primaries === 1 && color.transferCharacteristics === 13)
-  ) {
-    return undefined
-  }
-  if (
-    ![1, 9, 12].includes(color.primaries) ||
-    ![1, 6, 8, 13, 14, 15].includes(color.transferCharacteristics)
-  ) {
-    return undefined
-  }
-  return createNclxSrgbTransform(color.primaries, color.transferCharacteristics)
-}
+export const nclxSrgbTransform = (color: NclxColor | undefined): RgbIccTransform | undefined =>
+  color && convertsNclx('avif', color.primaries, color.transferCharacteristics)
+    ? createNclxSrgbTransform(color.primaries, color.transferCharacteristics)
+    : undefined
 
 export interface AvifCodedImageInspection {
   readonly configurationMatchesSequence: boolean

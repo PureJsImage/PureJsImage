@@ -9,6 +9,14 @@ const curveNames: Readonly<Record<number, string>> = {
   18: 'HLG (HDR)',
 }
 
+/** Whether the reader turns SDR colors with these numbers into sRGB. The HEIC reader knows only Display P3. */
+export const convertsNclx = (format: string, primaries: number, curve: number): boolean =>
+  format === 'heif'
+    ? primaries === 12 && curve === 13
+    : [1, 9, 12].includes(primaries) &&
+      [1, 6, 8, 13, 14, 15].includes(curve) &&
+      (primaries !== 1 || curve !== 13)
+
 /** The sentences for `colorChanges` of an AVIF or HEIF file, which states its colors as numbers. */
 export function nclxChanges(
   primaries = 2,

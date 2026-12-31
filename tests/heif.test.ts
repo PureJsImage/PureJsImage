@@ -16,7 +16,7 @@ import {
 } from '../src/codecs/hevc.ts'
 import { decodeHevcIntraPicture } from '../src/codecs/hevc-picture.ts'
 
-import { explainConvert } from '../src/convert/node.ts'
+import { convert, explainConvert } from '../src/convert/node.ts'
 import { explainImage } from '../src/evidence.ts'
 import { defaultImageLimits, MemorySource } from '../src/index.ts'
 import { readXmp } from '../src/photo-metadata.ts'
@@ -2242,6 +2242,23 @@ describe('HEIF HEVC bitstream inspection', () => {
     expect(metadata?.exif?.subarray(0, 8)).toEqual(Uint8Array.of(0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8))
     expect(metadata?.exif?.byteLength).toBe(2386)
     expect(metadata?.icc?.byteLength).toBe(536)
+  })
+
+  it('reports a color conversion only for the color numbers it converts', async () => {
+    const options = { describe: true, codecs: [heifCodec] }
+    const plain = Buffer.from(decodedHeifFixture())
+    const { bytes } = await convert(plain, { format: 'png' }, options)
+    for (const [primaries, curve, expected] of [
+      [12, 13, true],
+      [1, 1, false],
+      [9, 1, false],
+    ] as const) {
+      const file = Buffer.from(plain)
+      file.writeUInt32BE(primaries * 65536 + curve, file.indexOf('nclx') + 4)
+      const result = await convert(file, { format: 'png' }, options)
+      expect(Buffer.compare(result.bytes, bytes) !== 0).toBe(expected)
+      expect(result.changes.some((c) => c.code === 'COLOR_CONVERTED')).toBe(expected)
+    }
   })
 
   it('converts Display-P3 nclx HEIF pixels to sRGB', async () => {

@@ -15,6 +15,7 @@ import {
   parseRgbIccTransform,
 } from './icc.ts'
 import { createJpegXlColorDecoder, jpegXlColorWorkingBytes } from './jpegxl-color.ts'
+import { statesOtherColors } from './jpegxl-color-semantics.ts'
 import {
   inspectJpegXlSource,
   JpegXlCodestreamSource,
@@ -114,9 +115,7 @@ const structuredColorConversion = (
   frame.colorSemanticsTransfer.kind !== 'pq' &&
   frame.colorSemanticsTransfer.kind !== 'hlg' &&
   options.colorOutput === 'srgb' &&
-  (frame.chromaticities !== undefined ||
-    frame.colorSemanticsPrimaries !== 'srgb' ||
-    frame.colorSemanticsTransfer.kind !== 'srgb')
+  statesOtherColors(frame)
 
 const colorManagedJpegXlDecoder = (
   decoder: ImageDecoder,

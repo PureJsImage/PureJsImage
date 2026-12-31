@@ -1,5 +1,4 @@
 import { throwIfAborted } from '../abort.ts'
-import { sourceFacts } from '../codec.ts'
 import {
   formatFacts,
   formatNames,
@@ -103,13 +102,14 @@ async function inventory(input: Upload) {
   facts.mime = metadata?.mimeType ?? readerType(format)
   if (metadata) {
     facts.model = model(metadata)
+    facts.converted = metadata.colorSpace === 'cie-lab'
     if (metadata.bitDepth) facts.bits = storedBits(metadata)
     const color = metadata.colorProfile
     if (color?.kind === 'icc') {
       facts.metadata.add('icc')
       facts.profile = color.description
     }
-    if (color?.kind === 'nclx') facts.color(color.primaries, color.transferCharacteristics)
+    if (color?.kind === 'nclx') facts.color(color.primaries, color.transferCharacteristics, format)
   } else {
     facts.bits = Number(dataset?.sampleType?.replace(/^\D+/u, '')) || undefined
     if (dataset?.components?.some((c) => c.kind === 'red')) facts.model = 'rgb'
@@ -130,7 +130,7 @@ async function inventory(input: Upload) {
     facts.unchecked.add('Image tables or metadata')
   }
   throwIfAborted(job.signal)
-  const { pages, layers, bits, mime, parts, unchecked, hdr, more } = facts
+  const { pages, layers, bits, mime, parts, unchecked, hdr, more, converted } = facts
   const profile = profileName(facts.profile)
   const kind =
     pages > 1
@@ -167,7 +167,7 @@ async function inventory(input: Upload) {
     ...(unchecked.size && { unchecked: [...unchecked] }),
     ...declaration(job.declared, format, mime),
   }
-  return { source: description, delays: facts.delays, layers }
+  return { source: description, delays: facts.delays, layers, converted }
 }
 
 type Details = Awaited<ReturnType<typeof inventory>>
@@ -439,25 +439,14 @@ function losses(
         )
     }
     const whyColor = requested.color ? 'color' : undefined
-    const codec = 'plan' in input ? input.plan.file.codec[sourceFacts] : undefined
-    const preserve =
-      codec?.deepColor &&
-      !codec.normalizeDepth &&
-      (source.bitDepth ?? 0) > 8 &&
-      'plan' in input &&
-      !input.plan.animated &&
-      format === 'png' &&
-      !color?.hdr &&
-      !changes.some((change) => change.code === 'PRECISION_REDUCED') &&
-      !requested.color
-    if (picture && requested.color !== 'keep' && color && !preserve) {
+    if (picture && requested.color !== 'keep' && color) {
       if (color.hdr)
         add('HDR_TO_SDR', 'The output shows the SDR picture.', 'color', color.hdr, 'sdr', whyColor)
       const print = color.model === 'cmyk'
-      if (print || (color.profile && !/^(?:purejsimage )?srgb\b/iu.test(color.profile)))
+      if (print || details?.converted)
         add(
           'COLOR_CONVERTED',
-          print && !color.profile
+          print && !source.metadata.includes('icc')
             ? 'Converted unprofiled CMYK with the default conversion.'
             : 'Converted the colors to sRGB.',
           'color',

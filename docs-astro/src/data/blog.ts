@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/purejsimage-0-34/',
+    topic: 'New versions',
+    title: 'What is in the photos that people upload to your site?',
+    description:
+      'Turn an uploaded photo into two WebP sizes in Node.js. Remove its GPS position, turn it upright, check the new files and refuse jobs that need too much memory.',
+  },
+  {
     href: '/blog/purejsimage-0-33/',
     topic: 'New versions',
     title: 'Can you resize a 24 MP photo with 8 MiB for image buffers?',

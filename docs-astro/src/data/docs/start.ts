@@ -193,10 +193,9 @@ console.log(status, format, datasets[0].width, datasets[0].height)`,
     id: 'convert',
     name: 'convert',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'convert(input: ConvertInput, recipe: ConvertRecipe, options?: ConvertOptions): Promise<ConvertResult | ConvertFacts>',
-    summary: 'Resize or change format. The upload options need a version after 0.33.0.',
+    summary: 'Resize or change format. The upload options need version 0.34.0 or newer.',
     parameters: [
       pictureInput,
       {
@@ -300,10 +299,9 @@ console.log(small.mimeType, small.width, small.height, small.size <= 20_000)`,
     id: 'convert-many',
     name: 'convertMany',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'convertMany(input: ConvertInput, recipes: Record<string, ConvertRecipe>, options?: ConvertOptions): Promise<Readonly<Record<string, ConvertResult>>>',
-    summary: 'Make named files from one image. The upload options need a version after 0.33.0.',
+    summary: 'Make named files from one image. The upload options need version 0.34.0 or newer.',
     parameters: [pictureInput, recipes, streamLength, ...uploadOptions],
     fields: resultFields,
     returns: 'One ConvertResult per name. Read the fields below on each result.',
@@ -329,11 +327,10 @@ console.log(large.height, square.height)`,
     id: 'explain-convert',
     name: 'explainConvert',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'explainConvert(input: ConvertInput, recipe: ConvertRecipe, options?: ExplainConvertOptions): Promise<ConvertPlan>',
     summary:
-      'Plan one conversion from headers. Detailed source and loss reporting needs a version after 0.33.0.',
+      'Plan one conversion from headers. Detailed source and loss reporting needs version 0.34.0 or newer.',
     parameters: [
       pictureInput,
       {
@@ -382,11 +379,10 @@ for (const change of plan.changes) {
     id: 'explain-convert-many',
     name: 'explainConvertMany',
     runtime: 'Node.js',
-    unreleased: true,
     signature:
       'explainConvertMany(input: ConvertInput, recipes: Record<string, ConvertRecipe>, options?: ConvertOptions): Promise<ConvertManyPlan>',
     summary:
-      'Plan the passes and peak managed bytes for named outputs. Import from purejsimage/convert. This needs a version after 0.33.0.',
+      'Plan the passes and peak managed bytes for named outputs. Import from purejsimage/convert. This needs version 0.34.0 or newer.',
     parameters: [pictureInput, recipes, streamLength, ...uploadOptions],
     returns:
       'One ConvertManyPlan. Read outputs by recipe name and check managedMemory for the whole batch.',
@@ -424,10 +420,9 @@ if (plan.managedMemory.status === 'fits') {
     id: 'memory-budget',
     name: 'MemoryBudget',
     runtime: 'Node.js',
-    unreleased: true,
     signature: 'new MemoryBudget(bytes: number)',
     summary:
-      'Share a managed memory limit across concurrent conversions. Import from purejsimage/convert. This needs a version after 0.33.0.',
+      'Share a managed memory limit across concurrent conversions. Import from purejsimage/convert. This needs version 0.34.0 or newer.',
     parameters: [
       {
         name: 'bytes',

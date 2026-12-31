@@ -3,6 +3,7 @@ import type { ImageLimits } from '../limits.ts'
 import type { ImageSource } from '../source.ts'
 import { pngFacts } from './chunk-metadata.ts'
 import { uint16BigEndian, uint32BigEndian } from './helpers.ts'
+import { statesOtherColors } from './jpegxl-color-semantics.ts'
 import { exifFacts, validCoordinate } from './photo-upload-metadata.ts'
 import { checkTable, Inventory, maxEntries, maxMetadata, view } from './upload-metadata.ts'
 
@@ -27,7 +28,7 @@ export async function icoFacts(facts: Inventory, source: ImageSource, limits: Im
     await pngFacts(png, new EntrySource(source, entry))
     for (const kind of png.metadata) facts.metadata.add(kind)
     for (const note of png.unchecked) facts.unchecked.add(note)
-    if (entry === selected) facts.profile = png.profile
+    if (entry === selected) Object.assign(facts, { profile: png.profile, converted: png.converted })
     for (const picture of png.pictures) {
       const { range } = picture
       facts.add(
@@ -151,7 +152,7 @@ export async function tiffFacts(facts: Inventory, source: ImageSource, datasets:
       facts.metadata.add('icc')
       if (frame === 0) {
         const profile = await dir.getTag(34675, { maxBytes: maxMetadata })
-        if (profile?.kind === 'bytes') facts.icc(profile.value)
+        if (profile?.kind === 'bytes') facts.icc(profile.value, 'matching')
       }
     }
   }
@@ -163,7 +164,10 @@ export async function jxlFacts(facts: Inventory, source: ImageSource, limits: Im
   facts.model = info.colorChannels === 1 ? 'gray' : 'rgb'
   if (info.previewSize) facts.add({ role: 'preview', ...info.previewSize })
   if (header.frame.iccProfile) facts.icc(header.frame.iccProfile)
-  else if (info.encodedColor === 'srgb') facts.profile = 'sRGB'
+  else {
+    facts.converted = statesOtherColors(header.frame)
+    if (info.encodedColor === 'srgb') facts.profile = 'sRGB'
+  }
   if (info.animation) {
     const { ticksPerSecondNumerator: n, ticksPerSecondDenominator: d } = info.animation
     for (const frame of header.frames)

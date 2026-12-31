@@ -11,7 +11,7 @@ upright, correct, small files in a web format, with thumbnails and without priva
 - Make WebP and AVIF faster, WebP first.
 - Show it on one page with 20 real situations.
 
-This work is unreleased. It follows [Will this image job fit?](runtime-memory-0.33.md).
+This work is part of 0.34.0. It follows [Will this image job fit?](runtime-memory-0.33.md).
 
 ## Decisions
 
