@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -17,24 +16,13 @@ type PackedBrowser = {
   png: typeof import('purejsimage/codecs/png')
 }
 
+// The check of the package types installs the real archive. npm packs this folder as it is.
 async function installedBundle() {
   const cwd = await mkdtemp(join(tmpdir(), 'purejsimage browser consumer '))
   try {
-    const env = { ...process.env, npm_config_cache: join(cwd, 'cache'), npm_config_offline: 'true' }
-    const tarball = execFileSync(
-      'npm',
-      ['pack', stagedPackage, '--ignore-scripts', '--silent', '--pack-destination', cwd],
-      { encoding: 'utf8', env },
-    ).trim()
-    await writeFile(join(cwd, 'package.json'), '{"private":true}\n')
-    execFileSync(
-      'npm',
-      ['install', '--ignore-scripts', '--no-audit', '--no-fund', join(cwd, tarball)],
-      {
-        cwd,
-        env,
-      },
-    )
+    const installed = join(cwd, 'node_modules/purejsimage')
+    await cp(join(stagedPackage, 'dist'), join(installed, 'dist'), { recursive: true })
+    await copyFile(join(stagedPackage, 'package.json'), join(installed, 'package.json'))
     return await buildPackedBrowser(cwd)
   } finally {
     await rm(cwd, { recursive: true, force: true })

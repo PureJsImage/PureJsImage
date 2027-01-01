@@ -10,6 +10,7 @@ import {
   otherChecks,
   select,
   settings,
+  unchangedFolders,
   wasmFormats,
 } from '../scripts/ci-select.ts'
 import { decode, encode, inventory } from '../scripts/ci-store.ts'
@@ -136,6 +137,31 @@ describe('CI on pull requests and pushes', () => {
       'pdf.pw.ts',
     ])
     expect(jobs([], undefined, false)).toEqual({ node: [], browser: [] })
+  })
+  it('counts the whole time of a long browser spec', () => {
+    const times = { long: 600_000, a: 300_000, b: 300_000, c: 300_000, d: 300_000 }
+    const checks = Object.fromEntries(
+      Object.entries(times).map(([name, ms]) => {
+        const file = `browser-tests/${name}.pw.ts`
+        return [`webkit:${file}`, { reads: [file], ms }]
+      }),
+    )
+    const chromium = 'chromium:browser-tests/a.pw.ts'
+    const { browser } = jobs([chromium, ...Object.keys(checks)], { ...store, checks }, false)
+    // 1,800 seconds of tests on four workers need two jobs of 225 seconds.
+    expect(browser.map(({ browser, files }) => [browser, files.length])).toEqual([
+      ['chromium', 1],
+      ['webkit', 2],
+      ['webkit', 3],
+    ])
+    expect(browser[1]?.files).toContain('long.pw.ts')
+  })
+  it('leaves only unchanged test and benchmark folders out of the scan of a pull request', () => {
+    expect(unchangedFolders(['src/image.ts'])).toEqual(['tests', 'browser-tests', 'benchmark'])
+    expect(unchangedFolders(['tests/png.test.ts', 'benchmarks.md'])).toEqual([
+      'browser-tests',
+      'benchmark',
+    ])
   })
   it('only reuses the exact successful PR merge, including both parents', async () => {
     const base = '1'.repeat(40)

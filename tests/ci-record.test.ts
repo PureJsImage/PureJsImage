@@ -72,6 +72,7 @@ it('follows links, files named to other programs and children that are killed', 
     fs.readFileSync(fs.openSync('LICENSE'))
     execFileSync('git',['init','--quiet'],{cwd:process.argv[1]})
     spawnSync('python3',['-c','','tests/fixtures/orientation.jpg','--input=biome.json'])
+    spawnSync('/sbin/ldconfig',['-p'])
     spawnSync(process.execPath,['-e',"require('node:fs').readFileSync('ROADMAP.md');process.kill(process.pid,'SIGKILL')"])
   `).checks[name]?.reads
   for (const path of ['CLAUDE.md', 'AGENTS.md', 'LICENSE', 'biome.json', 'ROADMAP.md'])

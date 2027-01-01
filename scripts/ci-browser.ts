@@ -8,7 +8,11 @@ import { trace } from './ci-playwright.ts'
 export * from '@playwright/test'
 
 const reads = (name: string) => {
-  for (const file of closure(name)) trace?.add(file)
+  for (const file of closure(name)) {
+    // A bundle of the built package needs the sources of its files.
+    if (file.startsWith('.tmp/package/')) trace?.read(file)
+    else trace?.add(file)
+  }
 }
 function request(address: string) {
   const { hostname, pathname } = new URL(address, 'http://127.0.0.1')

@@ -51,6 +51,7 @@ jobs:
       wasmFormats: ${{ steps.plan.outputs.wasmFormats }}
       smoke: ${{ steps.plan.outputs.smoke }}
       site: ${{ steps.plan.outputs.site }}
+      codeqlIgnore: ${{ steps.plan.outputs.codeqlIgnore }}
       lanes: ${{ steps.plan.outputs.lanes }}
     steps:
       - uses: actions/checkout@v7
@@ -201,6 +202,8 @@ jobs:
       contents: read
       security-events: write
     uses: ./.github/workflows/codeql.yml
+    with:
+      ignore: ${{ needs.changes.outputs.codeqlIgnore }}
 
   imazen:
     needs: changes
