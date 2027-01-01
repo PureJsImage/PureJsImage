@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { createGeneratedFourDStemFixture } from '../benchmark/four-d-stem/generated-fixture.ts'
+import { encodeGsf } from '../src/scientific/formats/gsf.ts'
 import { selectDirectory } from './directory-input.ts'
 
 const canvasSignature = async (page: Page): Promise<number> =>
@@ -65,7 +66,7 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   )
   await expect(page.locator('#scientific-metric-dimensions')).toHaveText('300 × 300')
   await expect(page.locator('#pin-summary')).toContainText('Full span 141.60 nm')
-  await expect(page.locator('#scientific-metric-range')).toHaveText('1337.99 – 1372.60 nm')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('1338.21 – 1372.51 nm')
   await expect(page.locator('#scientific-metric-native-range')).toHaveText('1288.22 – 1429.81 nm')
   await expect(page.locator('#pin-difference')).toHaveText('7.81 nm')
   await page.locator('#pin-a').press('ArrowRight')
@@ -92,6 +93,20 @@ test('opens, maps, and locally reloads GSF, ENVI, FITS, and MRC rasters', async 
   await expect(page.locator('#scientific-gsf-file')).toHaveValue('')
   await expect(page.locator('[data-raster-note="hela"]')).toBeHidden()
   await expect(page).toHaveURL(/\/scientific\/$/)
+
+  // The default 65,536 samples used to pick only the first of every four columns.
+  const stripes = encodeGsf({
+    width: 512,
+    height: 512,
+    values: Float32Array.from({ length: 512 * 512 }, (_, i) => i % 4),
+  })
+  await page.locator('#scientific-gsf-file').setInputFiles({
+    name: 'stripes.gsf',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(stripes),
+  })
+  await expect(page.locator('#scientific-metric-name')).toHaveText('stripes.gsf')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('0.00000–3.00000')
 
   await page.getByRole('tab', { name: 'ENVI raster' }).click()
   await expect(page.locator('#pin-traces')).toBeVisible()

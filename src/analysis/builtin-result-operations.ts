@@ -16,6 +16,7 @@ import type {
 } from '../operations/provider.ts'
 import type { OperationDefinition } from '../operations/registry.ts'
 import { createOperationDefinition } from '../operations/registry.ts'
+import { sampleKey } from '../sample-key.ts'
 import { remainder, SampleSum } from '../sample-sum.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
@@ -733,10 +734,7 @@ class PositionSample {
   }
 
   add(position: number, value: number): void {
-    let key = (position ^ Math.imul(Math.floor(position / 4_294_967_296), 2_654_435_761)) >>> 0
-    key = Math.imul(key ^ (key >>> 16), 2_246_822_507)
-    key = Math.imul(key ^ (key >>> 13), 3_266_489_909)
-    key = (key ^ (key >>> 16)) >>> 0
+    const key = sampleKey(position)
     if (this.#size < this.#keys.length) {
       this.#keys[this.#size] = key
       this.#values[this.#size] = value
