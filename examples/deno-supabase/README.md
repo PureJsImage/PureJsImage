@@ -18,13 +18,13 @@ deno task test
 deno task sample
 ```
 
-The first run downloads PureJsImage 0.30.0 from npm. No Supabase account
+The first run downloads PureJsImage 0.34.0 from npm. No Supabase account
 or native library is needed. Open the files written by the last command.
 
 | File | Dimensions | Bytes |
 | --- | --- | ---: |
 | [Sample photo](../../docs-astro/public/assets/readme/whole-slide-viewer.jpg) | 1400 × 864 | 231,879 |
-| `.output/thumb.jpg` | 256 × 158 | 11,759 |
+| `.output/thumb.jpg` | 256 × 158 | 11,897 |
 | `.output/web.jpg` | 1280 × 790 | 223,079 |
 
 [check.ts](check.ts) runs local Auth and Storage mocks on loopback with fake

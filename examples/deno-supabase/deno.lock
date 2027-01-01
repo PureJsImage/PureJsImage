@@ -1,17 +1,17 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:purejsimage@0.30.0": "0.30.0"
+    "npm:purejsimage@0.34.0": "0.34.0"
   },
   "npm": {
-    "purejsimage@0.30.0": {
-      "integrity": "sha512-2/fQmwcKSRfzPz8+a5ktJUfPyu2flvACsVWAjNif+TZUTHQsNHn0YookgTRDW9MrndmnFeAYKeProtk/C+I/Xg==",
+    "purejsimage@0.34.0": {
+      "integrity": "sha512-MAGxJHtkEGDLGPN3P1r3x0zii3BSUGHFlqAZbdt8jOqY8H0UT0oYgk1lBRFmhMZ6Xd8x5khiST+4Q/FuMl9nCw==",
       "bin": true
     }
   },
   "workspace": {
     "dependencies": [
-      "npm:purejsimage@0.30.0"
+      "npm:purejsimage@0.34.0"
     ]
   }
 }
