@@ -70,7 +70,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Core API | 110.6 KiB | 46.1 KiB | 41.4 KiB |
 | Common web codecs | 977.1 KiB | 378.1 KiB | 312.6 KiB |
 | All stable codecs | 1878.8 KiB | 689.5 KiB | 555.6 KiB |
-| Scientific platform | 280.1 KiB | 96.3 KiB | 82.3 KiB |
+| Scientific platform | 280.2 KiB | 96.4 KiB | 82.3 KiB |
 | All scientific readers | 2313.4 KiB | 762.7 KiB | 599.8 KiB |
 | Geo raster platform | 157.3 KiB | 45.8 KiB | 39.3 KiB |
 | All Geo readers | 1000.3 KiB | 322.8 KiB | 262.4 KiB |
