@@ -35,7 +35,7 @@ const mean = projectScientificVolume(volume, &#123;
     histogram: &#123; bins: 256 &#125;,
   &#125;,
 &#125;)</code></pre>
-<p>Mean and population standard deviation use a numerically stable running calculation. Percentiles use bounded systematic sampling and are approximate when the sample budget is smaller than the selected plane. A histogram uses an explicit range or the measured range and stores only its requested bins.</p>
+<p>Mean and population standard deviation use a numerically stable running calculation. Percentiles keep a fixed pseudorandom sample of the measured values. They are exact when all values fit in the sample budget and approximate otherwise. A histogram uses an explicit range or the measured range and stores only its requested bins.</p>
 <h2>Limitations</h2><p>Projection reduces one explicitly named non-display axis. Arbitrary oblique slices, interpolation between planes, segmentation, and GPU volume rendering are not implemented.</p>
 <p><a href="../">Scientific Raster Explorer</a> · <a href="../mrc/">MRC guide</a> · <a href="../fits/">FITS guide</a> · <a href="../../tiff/#scientific">OME-TIFF</a> · <a href="../../api/#scientific">API</a></p>
 </article></div></main></SiteLayout>

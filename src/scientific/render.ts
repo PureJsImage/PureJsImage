@@ -314,9 +314,9 @@ const samplePercentile = (samples: Float64Array, count: number, value: number): 
     samples[count - 1] = value
     return
   }
-  const draw = sampleKey(count) / 2 ** 32
-  const slot = Math.floor(draw * count)
-  if (slot < samples.length) samples[slot] = value
+  const draw = (sampleKey(count) / 2 ** 32) * count
+  // Round only the few draws that are kept. This runs for every pixel.
+  if (draw < samples.length) samples[Math.floor(draw)] = value
 }
 
 const displayRange = (min: number, max: number): ScientificRenderRange => {

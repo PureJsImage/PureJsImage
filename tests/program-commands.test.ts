@@ -11,6 +11,7 @@ import { runCommand } from '../src/blocks/cli/run.ts'
 import { compareCommand } from '../src/blocks/compare/cli.ts'
 import { commandArguments, nearest } from '../src/cli/arguments.ts'
 import { commandHelp, commandList, commandOf, runsProgram } from '../src/cli/help.ts'
+import { convertFlags } from '../src/convert/command.ts'
 import { convertCommand } from '../src/convert/cli.ts'
 import { selectionCommand } from '../src/inspect/action-cli.ts'
 import { scanCommand } from '../src/inspect/scan-cli.ts'
@@ -303,6 +304,10 @@ describe('commands for programs', () => {
     for (const line of commands) expect(line.length).toBeLessThan(90)
     expect(commandHelp('run').commands.filter((line) => line.includes('--plan'))).toHaveLength(2)
     expect(commandHelp('run').commands[0]).toMatch(/^run PROGRAM\.json/u)
+    const convert = commandHelp('convert')
+      .commands.join(' ')
+      .match(/--[a-z0-9-]+/gu)
+    expect(new Set(convert)).toEqual(new Set(Object.keys(convertFlags).map((flag) => `--${flag}`)))
   })
 
   it('tells a program from a measurement plan', () => {

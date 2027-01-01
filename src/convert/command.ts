@@ -18,7 +18,7 @@ import { ChoiceError } from './choice-error.ts'
 import { type ConvertRecipe, checkRecipe, isPictureFormat } from './recipe.ts'
 
 const string = { type: 'string' } as const
-const options = {
+export const convertFlags = {
   'max-managed-bytes': string,
   explain: { type: 'boolean' },
   describe: { type: 'boolean' },
@@ -72,7 +72,7 @@ const flagMessage = (message: string) =>
   cliMessage(message)
     .replace(/"([a-zA-Z0-9]+)"/gu, (quoted, name: string) => {
       const flag = name.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)
-      return Object.hasOwn(options, flag) ? `--${flag}` : quoted
+      return Object.hasOwn(convertFlags, flag) ? `--${flag}` : quoted
     })
     .replace(/\bmaxManagedBytes\b/gu, '--max-managed-bytes')
     .replace(
@@ -80,7 +80,7 @@ const flagMessage = (message: string) =>
       'With --fit inside, --max-bytes or --max-base64-bytes',
     )
 
-const argumentsFor = (args: readonly string[]) => commandArguments('convert', args, options)
+const argumentsFor = (args: readonly string[]) => commandArguments('convert', args, convertFlags)
 
 function readRecipe(
   { reader: _reader, limits: _limits, ...values }: ReturnType<typeof argumentsFor>['values'],

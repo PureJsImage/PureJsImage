@@ -4,6 +4,17 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Scientific images
+
+- Fix display ranges and percentiles of planes with more than 65,536 values when the values repeat.
+  A pattern of 256 columns could give a range of -1 to 1 instead of 2 to 253. Missing pixels could
+  also take the place of measured values. Previews and percentiles of other large planes can change
+  slightly.
+
+### Command line
+
+- List `--metadata`, `--color`, `--describe` and `--verify` in `convert --help`.
+
 ## [0.34.0] - 2026-12-30
 
 ### Uploads
