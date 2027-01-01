@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_56acb9fbee6501 7-17
+benchmark/generated/package-metrics.json
+  s_8ccd3553d86d61::t_5d9ba8c16b3bc5 190,1518-1519,1525,1657,1660,1744,1748-1749,1755,1764,1768-1769,1788-1789,1795,1804,1810,1819,1823-1824,1830,1839,1843-1845,1847,1850,1878-1879,1885,1894,1900,1909,1915,1924,1927,1930
+docs-astro/src/data/documentation-data.json
+  s_8ccd3553d86d61::t_86aec0baf85e82 241-242,251,256,258
+docs-astro/src/data/package-metrics.json
+  s_8ccd3553d86d61::t_55892b09ad1c2c 190,1518-1519,1525,1657,1660,1744,1748-1749,1755,1764,1768-1769,1788-1789,1795,1804,1810,1819,1823-1824,1830,1839,1843-1845,1847,1850,1878-1879,1885,1894,1900,1909,1915,1924,1927,1930
+docs-astro/src/pages/scientific/volumes.astro
+  s_8ccd3553d86d61::t_3ea0ba3dfcb8a1 38
+docs/performance-and-size.md
+  s_8ccd3553d86d61::t_b27f58656fd01f 73,92
+src/analysis/measurements/build-id.generated.ts
+  s_8ccd3553d86d61::t_8133d6fb26e799 5
+src/cli/help.ts
+  s_8ccd3553d86d61::t_897bfde505b2e8 108,116
+src/convert/command.ts
+  s_8ccd3553d86d61::t_6e9a1fae5fcf65 21,75,83
+src/scientific/render.ts
+  s_8ccd3553d86d61::t_1e6609e56085a0 317-319
+tests/program-commands.test.ts
+  s_8ccd3553d86d61::t_9384f9ef3bfaf2 14,307-310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15dc1e3281ad50c05cf82bfc3b9c64b6686fc25b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
