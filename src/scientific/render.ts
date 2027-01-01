@@ -2,6 +2,7 @@ import { combineAbortSignals } from '../abort.ts'
 import { invalidInput } from '../errors.ts'
 import type { EvidenceContext } from '../evidence.ts'
 import type { PixelBlock } from '../pixel.ts'
+import { sampleKey } from '../sample-key.ts'
 import type {
   NormalizedScientificPlaneReadRequest,
   ScientificAxisIndex,
@@ -305,6 +306,19 @@ interface StatisticsScan {
 const percentileIndex = (length: number, percentile: number): number =>
   Math.max(0, Math.min(length - 1, Math.round((percentile / 100) * (length - 1))))
 
+// Reservoir sampling over usable values. A fixed stride can hit the same column
+// of every repeated pattern. Mixing the row-major count keeps both scans
+// reproducible across strip boundaries without keeping a key per sample.
+const samplePercentile = (samples: Float64Array, count: number, value: number): void => {
+  if (count <= samples.length) {
+    samples[count - 1] = value
+    return
+  }
+  const draw = (sampleKey(count) / 2 ** 32) * count
+  // Round only the few draws that are kept. This runs for every pixel.
+  if (draw < samples.length) samples[Math.floor(draw)] = value
+}
+
 const displayRange = (min: number, max: number): ScientificRenderRange => {
   if (min === Number.POSITIVE_INFINITY)
     throw invalidInput('Scientific plane contains no finite display samples')
@@ -382,32 +396,26 @@ const scanRange = async (
     throw invalidInput('Scientific percentile maxSamples must be a safe integer of at least 2')
   }
   const totalPixels = plane.width * plane.height
-  const sampleStride =
-    range.mode === 'percentile' ? Math.max(1, Math.ceil(totalPixels / maxSamples)) : 1
   const samples = new Float64Array(Math.min(totalPixels, maxSamples))
-  let nextSample = 0
-  let sampledValues = 0
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY
   let finiteSamples = 0
-  let ordinal = 0
   for await (const row of scalarRows(plane)) {
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index += 1) {
       const value = row.values[index] ?? Number.NaN
       if (usableScalar(value, plane.missing)) {
         finiteSamples += 1
-        minimum = Math.min(minimum, value)
-        maximum = Math.max(maximum, value)
-        // Take the first usable value in each stride, even if it starts on missing data.
-        if (range.mode === 'percentile' && ordinal >= nextSample) {
-          samples[sampledValues++] = value
-          nextSample = (Math.floor(ordinal / sampleStride) + 1) * sampleStride
+        if (range.mode === 'percentile') {
+          samplePercentile(samples, finiteSamples, value)
+        } else {
+          minimum = Math.min(minimum, value)
+          maximum = Math.max(maximum, value)
         }
       }
-      ordinal += 1
     }
   }
+  const sampledValues = Math.min(finiteSamples, samples.length)
   if (sampledValues > 0) {
     const sorted = samples.subarray(0, sampledValues)
     sorted.sort()
@@ -492,25 +500,20 @@ const scanStatistics = async (
   let histogramUnderflow = 0
   let histogramOverflow = 0
   const totalPixels = plane.width * plane.height
-  const sampleStride = Math.max(1, Math.ceil(totalPixels / validated.percentileMaxSamples))
   const samples =
     validated.percentiles.length === 0
       ? undefined
       : new Float64Array(Math.min(totalPixels, validated.percentileMaxSamples))
-  let nextSample = 0
-  let sampledValues = 0
   let finiteSamples = 0
   let invalidSamples = 0
   let mean = 0
   let sumSquaredDifferences = 0
-  let ordinal = 0
   for await (const row of scalarRows(plane)) {
     const end = row.offset + row.width
     for (let index = row.offset; index < end; index += 1) {
       const value = row.values[index] ?? Number.NaN
       if (!usableScalar(value, plane.missing)) {
         invalidSamples += 1
-        ordinal += 1
         continue
       }
       finiteSamples += 1
@@ -529,15 +532,12 @@ const scanStatistics = async (
       const delta = value - mean
       mean += delta / finiteSamples
       sumSquaredDifferences += delta * (value - mean)
-      if (samples !== undefined && ordinal >= nextSample) {
-        samples[sampledValues++] = value
-        nextSample = (Math.floor(ordinal / sampleStride) + 1) * sampleStride
-      }
-      ordinal += 1
+      if (samples !== undefined) samplePercentile(samples, finiteSamples, value)
     }
   }
   let percentiles: readonly ScientificPercentile[] | undefined
   if (samples !== undefined) {
+    const sampledValues = Math.min(finiteSamples, samples.length)
     const sorted = samples.subarray(0, sampledValues)
     sorted.sort()
     percentiles = Object.freeze(

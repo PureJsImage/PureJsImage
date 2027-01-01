@@ -4,6 +4,7 @@ import {
   measureScientificPlane,
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
+  renderScientificPlane,
   type ScientificDataset,
   writeRasterSample,
 } from '../src/scientific/index.ts'
@@ -157,6 +158,48 @@ it.each([2, Number.MAX_SAFE_INTEGER])(
     })
   },
 )
+
+it('samples across periodic stripes for both the display range and reported percentiles', async () => {
+  // Every 16th pixel sees the same phase, even after a shift of the stripes.
+  for (const shift of [0, 5]) {
+    const { dataset } = fixture(Array.from({ length: 8192 }, (_, i) => (i + shift) % 16))
+    const options = {
+      plane,
+      range: { mode: 'percentile', maxSamples: 512 },
+      statistics: { percentiles: [1, 99], percentileMaxSamples: 512 },
+    } as const
+    const measured = await measureScientificPlane(dataset, options)
+    expect(measured).toMatchObject({
+      range: { min: 0, max: 15 },
+      sampledValues: 512,
+      percentiles: [
+        { percentile: 1, value: 0 },
+        { percentile: 99, value: 15 },
+      ],
+    })
+    const display = await renderScientificPlane(dataset, { plane, range: options.range })
+    expect(display.range).toEqual(measured.range)
+  }
+})
+
+it('keeps all usable samples when they fit the budget but cluster in one row', async () => {
+  const { dataset } = fixture([2, 8, -1, NaN, -1, -1, Infinity, -1])
+  const measured = await measureScientificPlane(dataset, {
+    plane,
+    range: { mode: 'percentile', maxSamples: 2 },
+    statistics: { percentiles: [0, 100], percentileMaxSamples: 2, invalidSamples: true },
+  })
+  expect(measured).toMatchObject({
+    finiteSamples: 2,
+    invalidSamples: 6,
+    sampledValues: 2,
+    range: { min: 2, max: 8 },
+    percentiles: [
+      { percentile: 0, value: 2 },
+      { percentile: 100, value: 8 },
+    ],
+  })
+})
 
 it('keeps empty statistics for explicit bounds and rejects a range with no valid samples', async () => {
   const { dataset } = fixture([NaN, -1, Infinity, -Infinity])

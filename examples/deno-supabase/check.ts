@@ -163,8 +163,8 @@ Deno.test('create photo previews with local Auth and Storage', async (t) => {
           'thumb',
           256,
           158,
-          11759,
-          'bdf7efdc982674aa2f4f18ec5beab9b75a599713f5e5b9a42543a426a31b7b44',
+          11897,
+          '48db04c40f116f0dd2d49cee879623da2df9af116c6149d57d1836ace62df939',
         )
         await verify(
           'web',

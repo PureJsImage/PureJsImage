@@ -1,5 +1,5 @@
 {
-  "imports": { "purejsimage": "npm:purejsimage@0.30.0" },
+  "imports": { "purejsimage": "npm:purejsimage@0.34.0" },
   "nodeModulesDir": "none",
   "compilerOptions": {
     "strict": true,
