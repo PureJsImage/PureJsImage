@@ -2,6 +2,11 @@ name: CodeQL
 
 on:
   workflow_call:
+    inputs:
+      # Folders without changes in this pull request, as a JSON list.
+      ignore:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -29,6 +34,8 @@ jobs:
           languages: javascript-typescript
           build-mode: none
           queries: security-extended
+          config: >-
+            ${{ inputs.ignore != '[]' && format('paths-ignore: {0}', inputs.ignore) || '' }}
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4

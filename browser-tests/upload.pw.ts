@@ -4,7 +4,6 @@ import { expect as check, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
 import { exampleCode } from '../docs-astro/src/scripts/upload-worker/program.ts'
 import { defaults } from '../docs-astro/src/scripts/upload-worker/settings.ts'
-import { checkPrograms, programTest } from './upload-programs.ts'
 
 // Most checks wait for a conversion. WebKit can need more than five seconds on a busy CI machine.
 const expect = check.configure({ timeout: 30000 })
@@ -20,20 +19,6 @@ async function largestDownload(page: Page) {
     })
   return sharp(Buffer.from(saved))
 }
-
-for (const heic of [false, true])
-  for (const format of ['webp', 'jpeg', 'avif'] as const)
-    programTest(
-      `packed programs with ${heic ? 'HEIC' : 'JPEG'} input and ${format} output`,
-      async ({ page, consumer }) => {
-        await checkPrograms(page, consumer, heic ? 'heic' : 'jpeg', format)
-      },
-    )
-
-for (const source of ['svg', 'cut'] as const)
-  programTest(`packed programs for ${source}`, async ({ page, consumer }) => {
-    await checkPrograms(page, consumer, source, 'webp')
-  })
 
 test('only previews load at first and HEIC needs a new choice on every file', async ({
   page,

@@ -7,7 +7,7 @@ import { balanceFiles, duration } from './test-schedule.ts'
 // get their own worker. Never split a file between recordings.
 export function distribute(files: string[], workers: number, estimate: (path: string) => number) {
   if (!files.length) return []
-  const limit = 200000
+  const limit = 240000
   const total = files.reduce((sum, file) => sum + Math.min(limit, estimate(file)), 0)
   let count = Math.max(1, Math.ceil(total / workers / limit))
   while (true) {
@@ -47,7 +47,9 @@ export function jobs(selected: string[], store: Store | undefined, older: boolea
       // Without a store, two compatibility jobs with four workers take about five minutes.
       const estimate = (file: string) =>
         recorded(`${browser}:${file}`) || (suite === 'compatibility' ? 13_000 : 210_000)
-      return distribute(files, suite === 'photos' ? 1 : 4, estimate).map((paths, index) => ({
+      // Playwright spreads the tests of one spec over the four workers of its job.
+      const share = suite === 'photos' ? 1 : 4
+      return distribute(files, 1, (file) => estimate(file) / share).map((paths, index) => ({
         browser,
         suite,
         shard: index + 1,

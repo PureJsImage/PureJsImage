@@ -51,13 +51,12 @@ export const packedFiles: Readonly<Record<string, string>> = {
 }
 
 /** Collect the built library, its guides and a short package.json. Run `npm run build` first. */
-export async function stagePackage(): Promise<string> {
-  await rm(stagedPackage, { recursive: true, force: true })
-  await mkdir(stagedPackage, { recursive: true })
+export async function stagePackage(folder = stagedPackage): Promise<void> {
+  await rm(folder, { recursive: true, force: true })
+  await mkdir(folder, { recursive: true })
   for (const [name, source] of Object.entries({ ...packedFiles, dist: 'dist' }))
-    await cp(join(root, source), join(stagedPackage, name), { recursive: true })
-  await writeFile(join(stagedPackage, 'package.json'), await packedManifest())
-  return stagedPackage
+    await cp(join(root, source), join(folder, name), { recursive: true })
+  await writeFile(join(folder, 'package.json'), await packedManifest())
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await stagePackage()
