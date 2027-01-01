@@ -5,6 +5,13 @@ export const blogDescription =
 
 export const blogPosts = [
   {
+    href: '/blog/openai-math-scientific-images/',
+    topic: 'Scientific imaging',
+    title: 'We tried four OpenAI math results on 804 MB of scientific images',
+    description:
+      'Why did 31 separate runs of TIFF tiles take fewer HTTP requests than 16? We tested tile order, mask compression, image filters and a check on sampled pixels.',
+  },
+  {
     href: '/blog/purejsimage-0-34/',
     topic: 'New versions',
     title: 'What is in the photos that people upload to your site?',

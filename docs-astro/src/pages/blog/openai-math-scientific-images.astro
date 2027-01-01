@@ -1,0 +1,231 @@
+---
+import TableWrap from '../../components/TableWrap.astro'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const title = 'We tried four OpenAI math results on 804 MB of scientific images'
+const description =
+  'Why did 31 separate runs of TIFF tiles take fewer HTTP requests than 16? We tested tile order, mask compression, image filters and a check on sampled pixels.'
+const corpus =
+  'https://github.com/PureJsImage/PureJsImage-corpus/blob/f3a53e505866243d9ba6957f02ee4257722df3c6/catalog/cases/scientific'
+const papers = 'https://github.com/openai/math/tree/main/preprints'
+
+// Zero-based 256 KiB blocks in the 11,923,793-byte TEAM repacks.
+// The two selections are held-out queries 45 and 2. Exclude the opening probe.
+const reads = [
+  {
+    selection: '234 consecutive energy channels, whole image',
+    layouts: [
+      { order: 'Plane first', runs: 1, blocks: [42, 43] },
+      { order: 'Groups of 256 planes', runs: 31, blocks: [41, 42, 43, 44] },
+      {
+        order: 'Position first',
+        runs: 16,
+        blocks: [6, 10, 12, 14, 18, 22, 26, 29, 33, 36, 40, 42, 43, 44, 45],
+      },
+    ],
+  },
+  {
+    selection: 'One 2 × 2 patch of tiles, all 2,500 energy channels',
+    layouts: [
+      { order: 'Plane first', runs: 5000, blocks: Array.from({ length: 44 }, (_, i) => i + 2) },
+      {
+        order: 'Groups of 256 planes',
+        runs: 20,
+        blocks: [
+          4, 5, 6, 8, 9, 10, 18, 19, 21, 22, 25, 27, 28, 29, 33, 34, 35, 36, 37, 38, 40, 41, 42, 43,
+          44, 45,
+        ],
+      },
+      {
+        order: 'Position first',
+        runs: 2,
+        blocks: [10, 11, 12, 13, 14, 23, 24, 25, 26, 27, 28, 29],
+      },
+    ],
+  },
+]
+---
+
+<SiteLayout
+  title={`${title} | PureJsImage`}
+  description={description}
+  canonical="https://purejsimage.com/blog/openai-math-scientific-images/"
+  current="blog/"
+>
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: title,
+    description,
+    datePublished: '2027-01-01',
+    url: 'https://purejsimage.com/blog/openai-math-scientific-images/',
+    author: { '@type': 'Organization', name: 'PureJsImage', url: 'https://purejsimage.com/' },
+  })} />
+  <main id="main">
+    <header class="page-hero">
+      <div class="container">
+        <p class="eyebrow"><a href="/blog/">PureJsImage blog</a> · January 1, 2027</p>
+        <h1>We tried four OpenAI math results on 804 MB of scientific images</h1>
+        <p class="page-lede">We needed 325,666 bytes from a tiled TIFF. When the tiles we wanted were scattered across 31 stretches of the file, four HTTP requests did the job. When we got that down to 16 stretches, it took 15 requests.</p>
+      </div>
+    </header>
+    <div class="container docs-layout">
+      <nav class="side-nav" aria-label="Scientific image experiments">
+        <div class="nav-group">
+          <strong>On this page</strong>
+          <a href="#tiles">Where the tiles go</a>
+          <a href="#tree">What the tree changed</a>
+          <a href="#masks">Sharing mask rows</a>
+          <a href="#filters">Skipping a filter pass</a>
+          <a href="#variance">Changing one sample</a>
+          <a href="#method">How we checked</a>
+        </div>
+      </nav>
+      <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>When reading over HTTP, PureJsImage fetches 256 KiB blocks by default. Several stretches of tiles can share one block. Across five datasets, choosing a familiar tile order by counting requests beat our tree planner by 209 requests.</p>
+          <p>We also tried three other results from <a href="https://github.com/openai/math">OpenAI’s math papers</a>. One helped prove that 39 more sets of mask rows were packed as tightly as possible. The savings were small enough that we kept all four experiments out of the library.</p>
+        </section>
+
+        <section id="tiles">
+          <h2>Where would you put 40,000 tiles?</h2>
+          <p>Pick a spot on an <a href={`${corpus}/scientific-edax-team-map.json`}>EDAX spectrum map</a>. Each pixel has 2,500 measurements, one for each energy channel. You can look at one channel across the whole image, or read all the channels at that spot to see its spectrum.</p>
+          <p>We wrote each channel as a plane in an OME-TIFF, with four rows of four tiles per plane. TIFF stores the address of every tile, so we could move the compressed tiles around without changing a single sample.</p>
+          <ul>
+            <li><strong>Plane first.</strong> Write all 16 tiles for one energy channel, then move to the next channel.</li>
+            <li><strong>Position first.</strong> Write the same tile position for all 2,500 channels before moving to the next position.</li>
+            <li><strong>Groups of 256 planes.</strong> Write by position within each group, reversing the order of the positions for the next group.</li>
+          </ul>
+          <p>Call a stretch of consecutive tiles we want a <strong>run</strong>. Two runs can be a few bytes apart or several megabytes apart. Here are two reads from our test.</p>
+          <figure class="block-map">
+            <figcaption>Each strip shows all 46 blocks of one copy of the file, in order. Filled marks show the blocks the reader fetched. The last block is shorter than 256 KiB.</figcaption>
+            {reads.map(({ selection, layouts }) => (
+              <div class="selection">
+                <strong>{selection}</strong>
+                {layouts.map(({ order, runs, blocks }) => (
+                  <div class="layout-row">
+                    <div class="read-label">
+                      <span>{order}</span>
+                      <span>{runs.toLocaleString('en-US')} {runs === 1 ? 'run' : 'runs'} · {blocks.length} requests</span>
+                    </div>
+                    <div class="file-blocks" aria-hidden="true">
+                      {Array.from({ length: 46 }, (_, i) => <span class:list={{ fetched: blocks.includes(i) }} />)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </figure>
+          <p>In the first read, all 31 runs in the middle strip fit in four neighboring blocks. The 16 runs below them spanned almost the whole file. In the second read, putting each position’s spectrum together saved 32 requests over plane order.</p>
+        </section>
+
+        <section id="tree">
+          <h2>Could one order handle both kinds of read?</h2>
+          <p>We wanted to reduce the largest number of runs any one query needed. Imagine a dot for each tile. Join two dots when the tiles sit next to each other in a proposed order. Give that link more weight when the pair stays together across several good orders.</p>
+          <p>Draw a line around the tiles you want. Start and finish at an extra dot outside the line. Each time you enter the set, a run starts. Each time you leave, a run ends. A <a href={`${papers}/A-polynomial-time-construction-of-strong-thin-trees-September-23-2026`}>strong thin tree</a> connects all the dots while limiting how many links cross <em>any</em> such boundary. We walked the tree and wrote each tile on its first visit.</p>
+          <p>We generated 72 queries per dataset to choose the weights. They included whole planes, spectra and small patches. For comparison, we picked the familiar order that used the fewest requests on those same queries. The table counts requests on 72 different queries per dataset.</p>
+          <TableWrap>
+            <table>
+              <thead><tr><th scope="col">Dataset</th><th scope="col">Plane first</th><th scope="col">Chosen order</th><th scope="col">Chosen order requests</th><th scope="col">Weighted tree</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">EDAX TEAM</th><td>844</td><td>256 planes</td><td>573</td><td>717</td></tr>
+                <tr><th scope="row"><a href={`${corpus}/scientific-edax-xrf-map.json`}>EDAX XRF</a></th><td>1,702</td><td>256 planes</td><td>964</td><td>946</td></tr>
+                <tr><th scope="row"><a href={`${corpus}/scientific-fits-hubble-m16-f657n.json`}>Hubble M16</a></th><td>7,689</td><td>Column first</td><td>7,578</td><td>7,578</td></tr>
+                <tr><th scope="row"><a href={`${corpus}/scientific-mrc-mrc-4dstemscan-mrc.json`}>4D-STEM</a></th><td>1,100</td><td>32 planes</td><td>721</td><td>804</td></tr>
+                <tr><th scope="row"><a href={`${corpus}/scientific-fits-tutorials-fits-cubes-reduced-tan-c14-fits.json`}>H I radio cube</a></th><td>2,181</td><td>Position first</td><td>1,037</td><td>1,037</td></tr>
+                <tr><th scope="row">Total</th><td>13,516</td><td></td><td><strong>10,873</strong></td><td>11,082</td></tr>
+              </tbody>
+            </table>
+          </TableWrap>
+          <p>XRF looked like a win for the tree. We checked the order of all 32,000 tiles. It was identical to position first, which also took 946 requests. In fact, the weighted tree reproduced a familiar order on every dataset.</p>
+          <h3>The part of the proof we never reached</h3>
+          <p>The paper’s algorithm removes links in rounds. At each round it needs to keep enough links for many spanning trees that share no edges. With the constant in Lemma 5.2, the estimate in equation (6.5) needs more than 2<sup>168</sup> such trees at the start to guarantee even one survives. Our largest starting count was 800,040,000.</p>
+          <p>We implemented the paper’s rounding step and the branch for smaller inputs. That branch skips every round and allows any spanning tree. We tried a breadth-first tree and a tree that kept as much total link weight as possible. The table shows the latter. Removing the rounding step left both orders unchanged on all five datasets.</p>
+          <p>On a smaller grid of 64 regions, we could optimize every pair of regions directly. Across ten 3D workloads, our worst query averaged 4.8 runs on the reads we planned for and 9.7 on new reads. Plane order averaged eight both times. Simply rounding the weights to three decimal places gave the same results as the paper’s rounding rule.</p>
+          <p>We also tried the paper’s balancing idea on smaller graphs with our own approximation. The proof gives no guarantee for that substitution. In that separate test, we counted 47,614 requests for the approximation and 46,558 for ordinary layouts.</p>
+        </section>
+
+        <section id="masks">
+          <h2>How much space can two rows share?</h2>
+          <p>A row of 64 black or white pixels fits in eight bytes. Suppose two rows contain <code>ABCDEFGH</code> and <code>EFGHIJKL</code>. Store <code>ABCDEFGHIJKL</code> once. Read eight bytes starting at offset 0 or 4 to get either row back.</p>
+          <p>The <a href={`${papers}/A-Polynomial-Time-2-Approximation-for-Shortest-Common-Superstring-September-24-2026`}>shortest common superstring paper</a> gives a way to count how often a pattern must appear in any string that contains every row. Sometimes the shortest length you can prove is exactly the length you managed to write. Then you know you can stop searching.</p>
+          <p>We marked the pixels above each plane’s 90th percentile and split the resulting black and white masks into 96,646 tiles. We tested the counting rule from section 2 with our own way of joining disconnected groups of rows. The rule proved that 39 strings were as short as possible in cases where our other checks couldn’t settle the question.</p>
+          <p>For each tile we kept the smallest of a bitmap, a table of unique rows and several ways of overlapping rows. Adding the new rule as another choice brought the total from 23,408,858 to 23,406,264 bytes, including the row indexes. That saved <strong>2,594 bytes, or 0.011%</strong>. Compressing each tile with Deflate used only 12,880,113 bytes, but reading one row then required decompression.</p>
+        </section>
+
+        <section id="filters">
+          <h2>Can we skip a pass over the pixels?</h2>
+          <p>Each pass of our experimental filter mixes a pixel with its neighbors. We gave more weight to some directions than others. The longer we ran it, the farther a pixel could influence the result. We wanted to know how early we could stop and still guarantee a chosen error limit across three output bands.</p>
+          <p>We tested <a href="https://github.com/openai/math/blob/main/lean/docs/325.md">OpenAI’s result on the Crouzeix conjecture</a> on 48 filter settings. It saved one pass in seven cases compared with the <a href="https://doi.org/10.1137/17M1116672">older general bound</a>. A more specific calculation using <a href="https://arxiv.org/abs/2611.01503">Faber polynomials</a> matched the new result in 46 cases and needed one fewer pass in the other two.</p>
+          <p>The math bounds the error from skipping passes. We checked the effect of rounding in JavaScript by running two settings on 180 patches of 128 × 128 pixels. For one setting, the new bound required 17 passes. The more specific bound allowed 16. Both outputs stayed within the limit when we compared them with all 32 passes.</p>
+        </section>
+
+        <section id="variance">
+          <h2>Can one sample change the answer?</h2>
+          <p>Give each pixel an independent coin flip to decide whether to include it. Does the variance of the selected pixels reach a fixed threshold? Now pick one pixel uniformly at random and reverse its coin flip.</p>
+          <p>OpenAI’s <a href={`${papers}/Average-Sensitivity-of-Polynomial-Threshold-Functions-September-25-2026`}>average sensitivity result</a> puts an upper bound on the chance the answer changes. For this variance test, all you need is the number of pixels. Try this in a browser console for Hubble’s 8,000 × 8,400 image.</p>
+          <pre><code>100 * Math.min(1, 16 / Math.sqrt(8000 * 8400))</code></pre>
+          <p>That gives about <strong>0.1952%</strong>. Our bound using the actual histogram was 0.2237%. Hubble was the only dataset where the count alone gave the tighter guarantee.</p>
+          <p>We used an eight-bit preview of M16 and set the threshold to its full-image variance. In 100,000 trials, the answer changed once. The bound covers one random flip. It says nothing about how close the sample variance is to the true value, or what happens if you pick a whole new sample.</p>
+        </section>
+
+        <section id="method">
+          <h2>How we checked the results</h2>
+          <p>Our five datasets came from nine files totaling 804,052,516 bytes in the <a href="https://github.com/PureJsImage/PureJsImage-corpus/tree/f3a53e505866243d9ba6957f02ee4257722df3c6">PureJsImage corpus</a>. We repacked 324,502,216 samples as lossless Deflate tiles and checked the decoded samples against the originals. For the two EDAX files, we used the lower-level OME-TIFF reader with a 3,000-frame limit because the default limit of 1,000 stopped the read.</p>
+          <p>We replayed the queries through <a href="https://github.com/PureJsImage/PureJsImage/blob/6620e8da6a4abf1ce1f7df59a3832b22d6327dc2/src/sources/http-range.ts">HttpRangeSource</a> with an in-memory server. Each query started with an empty 1 MiB cache and a known tile index. We read tiles in file order and counted the requests for their bytes, excluding the opening probe and metadata. These counts tell us how much work the reader asked the server to do. We didn’t measure network latency.</p>
+          <p>If you’re choosing how to store a volume, save a few reads that matter to you. Count which blocks they touch. Then try a second set of reads you didn’t use to choose the layout. On our spectrum map, the order that won for 234 whole planes lost by 32 requests on a small patch.</p>
+          <p>For experiments that did change the library, see <a href="/blog/faster-javascript-image-codecs/">how we use math and research papers to speed up JavaScript image codecs</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  .block-map {
+    margin: 24px 0;
+    padding: clamp(14px, 3vw, 24px);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: 0.9rem;
+  }
+  .block-map figcaption {
+    color: var(--text-soft);
+  }
+  .selection {
+    margin-top: 20px;
+  }
+  .selection + .selection {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .layout-row {
+    margin-top: 12px;
+  }
+  .read-label {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 12px;
+    color: var(--text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .file-blocks {
+    display: grid;
+    grid-template-columns: repeat(46, minmax(0, 1fr));
+    gap: 2px;
+    margin-top: 4px;
+  }
+  .file-blocks span {
+    height: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    background: var(--surface-soft);
+  }
+  .file-blocks .fetched {
+    background: var(--brand-strong);
+    border-color: var(--brand-strong);
+  }
+</style>
