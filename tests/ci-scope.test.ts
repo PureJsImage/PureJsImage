@@ -138,7 +138,7 @@ describe('CI on pull requests and pushes', () => {
     ])
     expect(jobs([], undefined, false)).toEqual({ node: [], browser: [] })
   })
-  it('counts the whole time of a long browser spec and starts WebKit first', () => {
+  it('counts the whole time of a long browser spec', () => {
     const times = { long: 600_000, a: 300_000, b: 300_000, c: 300_000, d: 300_000 }
     const checks = Object.fromEntries(
       Object.entries(times).map(([name, ms]) => {
@@ -150,11 +150,11 @@ describe('CI on pull requests and pushes', () => {
     const { browser } = jobs([chromium, ...Object.keys(checks)], { ...store, checks }, false)
     // 1,800 seconds of tests on four workers need two jobs of 225 seconds.
     expect(browser.map(({ browser, files }) => [browser, files.length])).toEqual([
+      ['chromium', 1],
       ['webkit', 2],
       ['webkit', 3],
-      ['chromium', 1],
     ])
-    expect(browser[0]?.files).toContain('long.pw.ts')
+    expect(browser[1]?.files).toContain('long.pw.ts')
   })
   it('leaves only unchanged test and benchmark folders out of the scan of a pull request', () => {
     expect(unchangedFolders(['src/image.ts'])).toEqual(['tests', 'browser-tests', 'benchmark'])

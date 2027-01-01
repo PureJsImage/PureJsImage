@@ -2,9 +2,10 @@
 import { spawn } from 'node:child_process'
 import { availableParallelism } from 'node:os'
 
+// Most of these commands use more than one core. With one command per core, npm was too slow in CI.
 export async function runTogether(
   commands: readonly string[],
-  limit = availableParallelism(),
+  limit = Math.max(2, Math.floor(availableParallelism() / 2)),
   print: (text: string) => void = (text) => process.stdout.write(text),
 ) {
   const waiting = [...commands]

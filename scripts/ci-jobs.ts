@@ -33,8 +33,7 @@ export function jobs(selected: string[], store: Store | undefined, older: boolea
   )
   // The nightly run gives the original photos a job with one worker.
   const suites = exhaustive ? ['compatibility', 'pipeline', 'photos'] : ['compatibility', 'jpegxl']
-  // WebKit is the slowest, so its jobs come first. GitHub runs only 20 jobs at the same time.
-  const browser = browsers.toReversed().flatMap((browser) =>
+  const browser = browsers.flatMap((browser) =>
     suites.flatMap((suite) => {
       const { testMatch, testIgnore } = browserFiles(suite)
       const files = selected
